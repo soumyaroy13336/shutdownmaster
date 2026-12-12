@@ -27,6 +27,12 @@
 
   const NO_MASTER_REQUIRED = new Set(['home', 'payslip', 'joining', 'accounts', 'rooms', 'cashbook']);
 
+  function closeSide() {
+    $('#side')?.classList.remove('open');
+    const bd = $('#side-backdrop');
+    if (bd) bd.hidden = true;
+  }
+
   function route(v) {
     if (!MV[v]) v = 'home';
     if (!NO_MASTER_REQUIRED.has(v) && !HR.D) {
@@ -38,7 +44,7 @@
     HR.$$('.view').forEach((x) => { x.hidden = x.id !== MV[v]; });
     HR.$$('.nv[data-go]').forEach((a) => a.classList.toggle('on', a.dataset.go === v));
     $('#pt').textContent = TT[v];
-    $('#side').classList.remove('open');
+    closeSide();
     w.scrollTo(0, 0);
 
     if (v === 'summary' || v === 'export') {
@@ -300,6 +306,7 @@
         e.preventDefault();
         openCmd();
       } else if (e.key === 'Escape') {
+        closeSide();
         $('#emp-drawer').hidden = true;
         $('#cmd-modal').hidden = true;
         $('#cfg-modal').hidden = true;
@@ -309,7 +316,23 @@
   }
 
   async function boot() {
-    $('#mb').onclick = () => $('#side').classList.toggle('open');
+    $('#mb').onclick = (e) => {
+      e.stopPropagation();
+      const open = $('#side').classList.toggle('open');
+      const bd = $('#side-backdrop');
+      if (bd) bd.hidden = !open;
+    };
+    const bd = $('#side-backdrop');
+    if (bd) bd.onclick = closeSide;
+    $('#side').addEventListener('click', (e) => {
+      if (e.target.closest('a')) closeSide();
+    });
+    document.addEventListener('click', (e) => {
+      const side = $('#side');
+      if (side && side.classList.contains('open') && !side.contains(e.target) && !e.target.closest('#mb')) {
+        closeSide();
+      }
+    });
     $('#tdy').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     $('#th').onclick = () => {
       const r = document.documentElement;

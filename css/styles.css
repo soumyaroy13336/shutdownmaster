@@ -327,6 +327,8 @@ body {
   text-align: center;
 }
 
+.sd-backdrop { display: none; }
+
 @media (max-width: 980px) {
   .app { grid-template-columns: 1fr; }
   .sd {
@@ -340,7 +342,15 @@ body {
   }
   .sd.open {
     transform: none;
-    box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.5);
+    box-shadow: 4px 0 28px rgba(0, 0, 0, 0.45);
+  }
+  .sd-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(9, 16, 29, 0.5);
+    backdrop-filter: blur(2px);
+    z-index: 35;
   }
   .mb { display: grid; }
   .tbar { padding: 0 14px; }
