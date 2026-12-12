@@ -111,10 +111,8 @@
     $('#sv').innerHTML = `
       <div class="ps-paper">
         <div style="text-align:center;margin-bottom:8px">
-          <img src="${HR.LOGO}" alt="Company Logo" style="height:44px">
-          <div style="font-size:16px;font-weight:700">${HR.E(HR.CO.n)}</div>
-          <div style="font-size:11px;text-decoration:underline;margin-bottom:6px">${HR.E(HR.CO.a)}</div>
-          <div style="font-size:14px;font-weight:700">Pay Slip for the Month of ${HR.E(p.mon)}</div>
+          <div style="font-size:18px;font-weight:700;letter-spacing:0.04em;margin-bottom:2px">Payslip</div>
+          <div style="font-size:13px;font-weight:600">For the Month of ${HR.E(p.mon)}</div>
         </div>
         <table>
           <tbody>
@@ -153,20 +151,12 @@
     d.setLineWidth(0.25);
     d.setDrawColor(0);
     d.setTextColor(0);
-    d.addImage(HR.LOGO, 'PNG', 90, 12, 30, 20.8);
     d.setFont('helvetica', 'bold');
-    d.setFontSize(15);
-    T(HR.CO.n, 105, 40, { align: 'center' });
-    d.setFontSize(8);
-    const al = d.splitTextToSize(HR.CO.a, W - 8);
-    al.forEach((s, i) => {
-      const yLine = 45.5 + i * 4, tw = d.getTextWidth(s);
-      T(s, 105, yLine, { align: 'center' });
-      d.line(105 - tw / 2, yLine + 0.8, 105 + tw / 2, yLine + 0.8);
-    });
-    const ty = 45.5 + al.length * 4 + 4.5;
-    d.setFontSize(13);
-    T('Pay Slip for the Month of ' + p.mon, 105, ty, { align: 'center' });
+    d.setFontSize(16);
+    T('Payslip', 105, 17, { align: 'center' });
+    const ty = 23;
+    d.setFontSize(11);
+    T('For the Month of ' + p.mon, 105, ty, { align: 'center' });
     let y = ty + 3;
     hl(y);
 
