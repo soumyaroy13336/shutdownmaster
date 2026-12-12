@@ -242,21 +242,21 @@
       'GATE PASS STATUS', 'ACCOUNT  CHECK', 'Remarks'
     ];
     const suppliers = [
-      'SHREE SAI ENTERPRISES', 'RADHESHYAM  ', 'BUNTY  ', 'AAMIYA ENTERPRISES',
-      'OM CONSTRUCTION', 'NAVIN ENGINEERING', 'R.K. FABRICATORS'
+      'APEX MECH CONTRACTORS', 'ALPHA PIPING WORKS  ', 'NOVA STEEL ERECTORS  ',
+      'VERTEX INDUSTRIAL SERVICES', 'ZENITH RIGGING CO', 'ORBIT PLANT MAINT', 'PRIME WELD TECH'
     ];
     const trades = [
       'FITTER', 'Static Fitter', 'Fabrication Fitter', 'RIGGER', 'WELDER',
       'ARC WELDER', 'HELPER', 'SAFETY SUPERVISOR', 'Safety Supervisor', 'FOREMAN', 'SCAFFOLDER', 'ELECTRICIAN'
     ];
-    const workOrders = ['0230267731', '0230249501', '0230249366', '0230272784', '0230234199'];
+    const workOrders = ['WO-DEMO-101', 'WO-DEMO-102', 'WO-DEMO-103', 'WO-DEMO-104', 'WO-DEMO-105'];
     const banks = [
       ['SBIN', 'STATE BANK OF INDIA'], ['PUNB', 'PUNJAB NATIONAL BANK'],
       ['BARB', 'BANK OF BARODA'], ['UBIN', 'UNION BANK OF INDIA'],
       ['HDFC', 'HDFC BANK'], ['ICIC', 'ICICI BANK'], ['FINO', 'FINO PAYMENTS BANK']
     ];
-    const firstNames = ['RAMESH', 'SURESH', 'MAHESH', 'RAJESH', 'VIKASH', 'ARJUN', 'DEEPAK', 'SANJAY', 'AMIT', 'RAHUL', 'DINESH', 'PRADEEP', 'NITISH', 'MANOJ', 'PAWAN'];
-    const lastNames = ['KUMAR', 'YADAV', 'SINGH', 'SHARMA', 'PATEL', 'VERMA', 'MANDAL', 'PASWAN', 'DAS', 'SAHU', 'CHAUHAN', 'MAURYA'];
+    const firstNames = ['AARAV', 'VIVAAN', 'REYANS', 'ISHAAN', 'KABIR', 'DEVANSH', 'NIHAL', 'RYAN', 'TANMAY', 'SUYASH', 'PARTH', 'KUSHAL', 'CHIRAG'];
+    const lastNames = ['KULKARNI', 'DESHMUKH', 'BANSAL', 'CHOPRA', 'MALHOTRA', 'SHETTY', 'HEGDE', 'KAMAT', 'GADGIL', 'PHADKE', 'GOKHALE', 'BHATNAGAR'];
 
     const rows = [];
     for (let i = 1; i <= 90; i++) {
@@ -268,13 +268,13 @@
       const bk = banks[i % banks.length];
       const dob = i === 18 ? '02-04-199' : `${String((i % 27) + 1).padStart(2, '0')}-${String((i % 12) + 1).padStart(2, '0')}-${1978 + (i % 24)}`;
       const doj = i % 3 === 0 ? `10/${String((i % 28) + 1).padStart(2, '0')}/2026` : `${String((i % 27) + 1).padStart(2, '0')}.11.2026`;
-      const ep = 'EP' + String(10000 + i);
+      const ep = 'DM' + String(10000 + i);
       const aadhar = i % 23 === 0 ? '9876543210' : String(450011220000 + i * 137).slice(0, 12);
       const uan = i % 13 === 0 ? '' : String(101200300000 + i * 71).slice(0, 12);
       const phone = i % 15 === 0 ? '+9198200100' + String(i % 100).padStart(2, '0') : '98' + String(10000000 + i * 12345).slice(0, 8);
       const acNo = i % 25 === 0 ? '203040506070' : i === 7 ? '' : String(300010002000 + i * 97);
       let ifsc = bk[0] + '000' + String(1000 + i);
-      if (i === 11) ifsc = 'SBIN0008480\'';
+      if (i === 11) ifsc = 'SBIN0009999\'';
       if (i === 22) ifsc = 'FINO-0000001';
       const gp = i % 7 === 0 ? 'Applied' : i % 11 === 0 ? '' : 'Valid';
       const acChk = gp === 'Valid' && acNo ? 'CHECK' : 'DOC MISSING';
