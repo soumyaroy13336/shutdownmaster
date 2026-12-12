@@ -174,10 +174,10 @@
         const d = new w.jspdf.jsPDF();
         d.setFont('helvetica', 'bold');
         d.setFontSize(14);
-        d.text(HR.CO.n, 105, 14, { align: 'center' });
+        d.text(HR.CO.n || 'Employee 360 Profile', 105, 14, { align: 'center' });
         d.setFontSize(10);
         d.setFont('helvetica', 'normal');
-        d.text('Employee 360 Profile Record', 105, 20, { align: 'center' });
+        d.text(HR.CO.n ? 'Employee 360 Profile Record' : 'Workforce Directory Extract', 105, 20, { align: 'center' });
         d.autoTable({
           startY: 25,
           theme: 'grid',
@@ -252,11 +252,11 @@
       $('#cfg-modal').hidden = true;
     };
     $('#cfg-reset').onclick = () => {
-      HR.saveCO(HR.DEFAULT_CO.n, HR.DEFAULT_CO.a);
-      $('#cfg-co-n').value = HR.CO.n;
-      $('#cfg-co-a').value = HR.CO.a;
+      HR.saveCO('', '');
+      $('#cfg-co-n').value = '';
+      $('#cfg-co-a').value = '';
       HR.payslip.refresh();
-      HR.toast('Reset to Rotostat default letterhead');
+      HR.toast('Company details cleared');
     };
     $('#cfg-clear-idb').onclick = async () => {
       await HR.idbDel('masterWorkbook');

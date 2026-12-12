@@ -14,7 +14,7 @@
   };
 
   HR.meta = () => {
-    const src = HR.D ? HR.D.name : HR.CO.n;
+    const src = HR.D ? HR.D.name : (HR.CO.n || 'Shutdown HR Dashboard');
     return `Source: ${src} | Generated: ${new Date().toLocaleDateString('en-GB')}`;
   };
 
@@ -124,7 +124,7 @@
   HR.xl = async function (hd, body, sheetName = 'Data') {
     if (!w.ExcelJS) throw new Error('Excel engine not loaded yet.');
     const wb = new w.ExcelJS.Workbook();
-    wb.creator = HR.CO.n;
+    wb.creator = HR.CO.n || 'Shutdown HR Dashboard';
     addStyledSheet(wb, sheetName, hd, body);
     return new Blob([await wb.xlsx.writeBuffer()], { type: HR.XT });
   };
@@ -132,7 +132,7 @@
   HR.xlMulti = async function (sheets) {
     if (!w.ExcelJS) throw new Error('Excel engine not loaded yet.');
     const wb = new w.ExcelJS.Workbook();
-    wb.creator = HR.CO.n;
+    wb.creator = HR.CO.n || 'Shutdown HR Dashboard';
     const used = new Set();
     sheets.forEach((s, i) => {
       let nm = String(s.name || ('Sheet' + (i + 1))).replace(/[\\/?*[\]:]/g, '_').slice(0, 28) || ('Sheet' + (i + 1));
@@ -210,7 +210,7 @@
         doc.setFontSize(8);
         doc.setTextColor(90, 103, 133);
         doc.text(String(sub || ''), 8, 15);
-        doc.text(HR.CO.n, PW - 8, 10, { align: 'right' });
+        if (HR.CO.n) doc.text(HR.CO.n, PW - 8, 10, { align: 'right' });
       }
     });
 
@@ -221,7 +221,7 @@
       doc.setFontSize(7.5);
       doc.setTextColor(90, 103, 133);
       doc.text(`Page ${i} of ${pages}`, PW - 8, PH - 5, { align: 'right' });
-      doc.text(HR.CO.n + ' | Shutdown HR & Payroll System', 8, PH - 5);
+      doc.text((HR.CO.n ? HR.CO.n + ' | ' : '') + 'Shutdown HR & Payroll System', 8, PH - 5);
     }
 
     if (opts.signature) {

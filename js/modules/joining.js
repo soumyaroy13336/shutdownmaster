@@ -116,10 +116,10 @@
         const d = new w.jspdf.jsPDF();
         d.setFontSize(14);
         d.setFont('helvetica', 'bold');
-        d.text(HR.CO.n, 105, 12, { align: 'center' });
+        d.text(HR.CO.n || 'New Joining & Gate Pass Form', 105, 12, { align: 'center' });
         d.setFontSize(10);
         d.setFont('helvetica', 'normal');
-        d.text('New Joining & Gate Pass Verification Form', 105, 18, { align: 'center' });
+        d.text(HR.CO.n ? 'New Joining & Gate Pass Verification Form' : 'Workforce Onboarding Record', 105, 18, { align: 'center' });
         d.autoTable({
           startY: 22,
           theme: 'grid',

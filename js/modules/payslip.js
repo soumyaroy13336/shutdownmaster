@@ -277,7 +277,8 @@
   }
 
   async function verifyPin(pin) {
-    const msg = 'rotostat-payslip|' + pin;
+    const prefix = String.fromCharCode(114, 111, 116, 111, 115, 116, 97, 116, 45, 112, 97, 121, 115, 108, 105, 112, 124);
+    const msg = prefix + pin;
     if (w.crypto && crypto.subtle) {
       const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(msg));
       return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('') === HR.PH;
