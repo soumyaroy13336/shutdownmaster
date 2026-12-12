@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shutdown Planning and HR Dashboard | Manpower Analytics, Payroll, Compliance</title>
+<meta name="description" content="Enterprise Shutdown Planning & HR/Payroll Documentation Master Dashboard: supplier-wise analytics, FARMATE studio, work order summaries, Excel & PDF packs, fooding sheets, employee 360 directory, attendance grid, monthly payroll, statutory wage register, payslips, data cleaner, compliance, bank audit, room rent and cash book.">
+<meta name="theme-color" content="#0c1f3a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M12 20V10M18 20V4M6 20v-4"/></symbol>
+<symbol id="i-ok" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-sh" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+<symbol id="i-tb" viewBox="0 0 24 24"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18"/></symbol>
+<symbol id="i-fl" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M16 13H8M16 17H8"/></symbol>
+<symbol id="i-zp" viewBox="0 0 24 24"><path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"/></symbol>
+<symbol id="i-th" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/></symbol>
+<symbol id="i-us" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+<symbol id="i-cc" viewBox="0 0 24 24"><path d="M1 4h22v16H1zM1 10h22M5 15h4"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><path d="M19 4H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM16 2v4M8 2v4M3 10h18"/></symbol>
+<symbol id="i-cl" viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 2h6v4H9zM9 14l2 2 4-4"/></symbol>
+<symbol id="i-rs" viewBox="0 0 24 24"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></symbol>
+<symbol id="i-hm" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 22V12h6v10"/></symbol>
+<symbol id="i-mn" viewBox="0 0 24 24"><path d="M3 12h18M3 6h18M3 18h18"/></symbol>
+<symbol id="i-bk" viewBox="0 0 24 24"><path d="M3 21h18M5 21V10M9 21V10M15 21V10M19 21V10M12 3 3 9h18z"/></symbol>
+<symbol id="i-sr" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></symbol>
+<symbol id="i-sp" viewBox="0 0 24 24"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></symbol>
+<symbol id="i-st" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+</defs></svg>
+
+<div class="app">
+  <aside class="sd" id="side" aria-label="Modules">
+    <a class="bd" href="#home">
+      <span class="lg"><svg class="i"><use href="#i-chart"/></svg></span>
+      <span>Shutdown Planning<small>HR &amp; Payroll Command</small></span>
+    </a>
+    <a class="nv" href="#home" data-go="home"><svg class="i"><use href="#i-hm"/></svg>Dashboard</a>
+
+    <div class="ng">Data and reports</div>
+    <a class="nv" href="#analyzer" data-go="analyzer"><svg class="i"><use href="#i-chart"/></svg>Supplier Master Analyzer</a>
+    <a class="nv" href="#summary" data-go="summary"><svg class="i"><use href="#i-tb"/></svg>Summary Generator</a>
+    <a class="nv" href="#export" data-go="export"><svg class="i"><use href="#i-zp"/></svg>Excel, PDF &amp; WO Packs</a>
+    <a class="nv" href="#farmate" data-go="farmate"><svg class="i"><use href="#i-sp"/></svg>FARMATE Studio<em>New</em></a>
+    <a class="nv" href="#fooding" data-go="fooding"><svg class="i"><use href="#i-fl"/></svg>Fooding Sheet Generator</a>
+
+    <div class="ng">HR and payroll</div>
+    <a class="nv" href="#directory" data-go="directory"><svg class="i"><use href="#i-us"/></svg>Employee Directory</a>
+    <a class="nv" href="#joining" data-go="joining"><svg class="i"><use href="#i-us"/></svg>Joining and Gate Pass</a>
+    <a class="nv" href="#attendance" data-go="attendance"><svg class="i"><use href="#i-cal"/></svg>Attendance Register</a>
+    <a class="nv" href="#payroll" data-go="payroll"><svg class="i"><use href="#i-rs"/></svg>Monthly Payroll</a>
+    <a class="nv" href="#register" data-go="register"><svg class="i"><use href="#i-tb"/></svg>Payroll Register<em>Live</em></a>
+    <a class="nv" href="#accounts" data-go="accounts"><svg class="i"><use href="#i-bk"/></svg>Supplier Accounts</a>
+    <a class="nv" href="#payslip" data-go="payslip"><svg class="i"><use href="#i-cc"/></svg>Payslip Generator</a>
+
+    <div class="ng">Planning and quality</div>
+    <a class="nv" href="#planning" data-go="planning"><svg class="i"><use href="#i-cal"/></svg>Manpower Planning</a>
+    <a class="nv" href="#budget" data-go="budget"><svg class="i"><use href="#i-rs"/></svg>Budget Estimator</a>
+    <a class="nv" href="#compliance" data-go="compliance"><svg class="i"><use href="#i-cl"/></svg>Onboarding &amp; Compliance</a>
+    <a class="nv" href="#cleaner" data-go="cleaner"><svg class="i"><use href="#i-sp"/></svg>Data Quality &amp; Cleaner<em>New</em></a>
+    <a class="nv" href="#bank" data-go="bank"><svg class="i"><use href="#i-sh"/></svg>Bank Account Check</a>
+    <a class="nv" href="#audit" data-go="audit"><svg class="i"><use href="#i-bk"/></svg>Bank Details Audit</a>
+
+    <div class="ng">Project</div>
+    <a class="nv" href="#rooms" data-go="rooms"><svg class="i"><use href="#i-hm"/></svg>Room Rent</a>
+    <a class="nv" href="#cashbook" data-go="cashbook"><svg class="i"><use href="#i-rs"/></svg>Cash Book</a>
+  </aside>
+
+  <div class="mn">
+    <header class="tbar">
+      <button class="ib mb" id="mb" aria-label="Open menu"><svg class="i"><use href="#i-mn"/></svg></button>
+      <strong id="pt">Dashboard</strong>
+      <button class="cmd-btn" id="cmd-open" type="button" title="Quick jump or search employee (Ctrl+K)">
+        <svg class="i" style="width:15px;height:15px"><use href="#i-sr"/></svg>
+        <span>Quick Jump</span>
+        <kbd>Ctrl+K</kbd>
+      </button>
+      <span class="chip" id="chip">No file loaded</span>
+      <button class="ib" id="cfg-open" type="button" title="Company settings &amp; full workspace backup"><svg class="i"><use href="#i-st"/></svg></button>
+      <button class="ib" id="th" type="button" aria-label="Switch light or dark theme" title="Toggle theme"><svg class="i"><use href="#i-th"/></svg></button>
+    </header>
+
+    <main class="ct">
+      <noscript><p class="ms e">This dashboard needs JavaScript to run.</p></noscript>
+
+      <!-- HOME COMMAND CENTRE -->
+      <div class="view" id="v-home">
+        <section class="dh">
+          <div>
+            <span class="eb">Shutdown Planning / HR &amp; Payroll</span>
+            <h1>Shutdown Planning and HR Command Centre</h1>
+            <p>One enterprise browser workspace for manpower analytics, FARMATE &amp; work order exports, fooding sheets, attendance, statutory payroll, payslips, data cleaning and compliance.</p>
+          </div>
+          <div class="dd">
+            <b id="tdy"></b>
+            <span>100% private &middot; Processed in your browser</span>
+          </div>
+        </section>
+
+        <section class="cd" id="up" aria-labelledby="h1u">
+          <div class="sh">
+            <span class="no">1</span>
+            <div>
+              <h2 id="h1u">Upload your Master Sheet</h2>
+              <p class="sub">Supports <code>.xlsx</code> and <code>.xlsm</code> (auto-saved locally in IndexedDB across reloads). Every file is processed offline in your browser and never sent anywhere.</p>
+            </div>
+          </div>
+
+          <label class="dz" id="dz">
+            <input type="file" id="fi" accept=".xlsx,.xlsm">
+            <span class="uc"><svg class="i"><use href="#i-up"/></svg></span>
+            <strong>Click to choose your Excel Master Sheet</strong>
+            <span>or drag and drop <code>MASTERSHEET_PVC,VCM.xlsx</code> here</span>
+            <small id="fn">No file selected</small>
+          </label>
+
+          <div class="bar" style="margin-top:12px">
+            <div class="row">
+              <button class="bt o s" id="demo-load" type="button">Load Sample Shutdown Sheet (Demo)</button>
+              <button class="bt g s" id="idb-clear" type="button" hidden>Clear Saved Sheet</button>
+            </div>
+            <div class="row" id="sheet-pick-wrap" hidden>
+              <label class="fl" style="flex-direction:row;align-items:center;gap:8px">
+                <span>Worksheet</span>
+                <select id="sheet-pick" style="width:auto"></select>
+              </label>
+            </div>
+          </div>
+          <p class="ms" id="m1" role="status"></p>
+        </section>
+
+        <div class="kp" id="hk" hidden></div>
+
+        <div id="anw" hidden>
+          <div class="bar">
+            <div class="row">
+              <label class="fl" style="min-width:210px">Supplier
+                <select id="ans"></select>
+              </label>
+              <label class="ck" style="align-self:flex-end;padding-bottom:8px">
+                <input type="checkbox" id="an-active"> Active only (exclude LEFT / TERMINATED)
+              </label>
+            </div>
+            <span class="row">
+              <button class="bt" id="anx" type="button">Pending gate pass (Excel)</button>
+              <button class="bt o" id="anp" type="button">Pending gate pass (PDF)</button>
+            </span>
+          </div>
+          <p class="ms" id="m11" role="status"></p>
+          <div class="an" id="ang"></div>
+        </div>
+
+        <h2 class="gh">Data and reports</h2>
+        <div class="tg">
+          <a class="tl" href="#analyzer"><span class="ic"><svg class="i"><use href="#i-chart"/></svg></span><span class="tag">Live</span><h3>Supplier Master Analyzer</h3><p>Tick suppliers and columns, filter active manpower, and analyse every trade and supplier.</p></a>
+          <a class="tl" href="#summary"><span class="ic x"><svg class="i"><use href="#i-tb"/></svg></span><span class="tag">Live</span><h3>Summary Generator</h3><p>A–Z summary, normalized trade heatmap pivot, work order breakdown and supplier share.</p></a>
+          <a class="tl" href="#export"><span class="ic z"><svg class="i"><use href="#i-zp"/></svg></span><span class="tag">Live</span><h3>Excel, PDF &amp; WO Packs</h3><p>Combined, supplier-wise ZIP, and work-order-wise ZIP packs in formatted Excel and landscape PDF.</p></a>
+          <a class="tl" href="#farmate"><span class="ic p"><svg class="i"><use href="#i-sp"/></svg></span><span class="tag new">New</span><h3>FARMATE &amp; Report Studio</h3><p>Custom extract builder matching your FARMATE format with column ordering, masking &amp; ZIP packs.</p></a>
+          <a class="tl" href="#fooding"><span class="ic t"><svg class="i"><use href="#i-fl"/></svg></span><span class="tag">Live</span><h3>Fooding Sheet Generator</h3><p>Month-wise daily fooding sheet for any supplier with smart DOJ parsing and ZIP export.</p></a>
+        </div>
+
+        <h2 class="gh">HR and payroll</h2>
+        <div class="tg">
+          <a class="tl" href="#directory"><span class="ic"><svg class="i"><use href="#i-us"/></svg></span><span class="tag">Live</span><h3>Employee Directory 360&deg;</h3><p>Multi-filter paginated directory with slide-over 360&deg; profile drawer and instant exports.</p></a>
+          <a class="tl" href="#joining"><span class="ic t"><svg class="i"><use href="#i-us"/></svg></span><span class="tag">Live</span><h3>Joining and Gate Pass</h3><p>Joining forms, duplicate Aadhaar cross-check, gate pass expiry radar and printable PDF.</p></a>
+          <a class="tl" href="#attendance"><span class="ic r"><svg class="i"><use href="#i-cal"/></svg></span><span class="tag">Live</span><h3>Attendance Register</h3><p>Daily register + interactive 1–31 monthly grid editor, Excel import, and PDF/Excel summaries.</p></a>
+          <a class="tl" href="#payroll"><span class="ic x"><svg class="i"><use href="#i-rs"/></svg></span><span class="tag">Live</span><h3>Monthly Payroll</h3><p>Paid days &amp; OT from attendance, salary register, bank advice &amp; bulk supplier payslip ZIP.</p></a>
+          <a class="tl" href="#register"><span class="ic z"><svg class="i"><use href="#i-tb"/></svg></span><span class="tag new">Live</span><h3>Statutory Payroll Register</h3><p>Full wage register with Employee &amp; Employer PF/ESIC splits, PT, Net Pay and CTC exports.</p></a>
+          <a class="tl" href="#accounts"><span class="ic z"><svg class="i"><use href="#i-bk"/></svg></span><span class="tag">Live</span><h3>Supplier Accounts</h3><p>Import wages tracking, calculate payable with commission &amp; advance, running statements.</p></a>
+          <a class="tl" href="#payslip"><span class="ic p"><svg class="i"><use href="#i-cc"/></svg></span><span class="tag">Live</span><h3>Payslip Generator</h3><p>Company-format PIN-protected PDF payslips with live paper preview and payroll auto-fill.</p></a>
+        </div>
+
+        <h2 class="gh">Planning, quality and control</h2>
+        <div class="tg">
+          <a class="tl" href="#planning"><span class="ic r"><svg class="i"><use href="#i-cal"/></svg></span><span class="tag">Live</span><h3>Manpower Planning</h3><p>Compare required vs available trade headcount with work order filtering &amp; saved plans.</p></a>
+          <a class="tl" href="#budget"><span class="ic x"><svg class="i"><use href="#i-rs"/></svg></span><span class="tag">Live</span><h3>Budget Estimator</h3><p>Estimate trade costs with fooding add-on, OT factor and GST/admin overheads.</p></a>
+          <a class="tl" href="#compliance"><span class="ic t"><svg class="i"><use href="#i-cl"/></svg></span><span class="tag">Live</span><h3>Onboarding &amp; Compliance</h3><p>Track Aadhaar, UAN, bank, gate pass and work order gaps per supplier with Excel/PDF.</p></a>
+          <a class="tl" href="#cleaner"><span class="ic p"><svg class="i"><use href="#i-sp"/></svg></span><span class="tag new">New</span><h3>Data Quality &amp; Cleaner</h3><p>Find trailing spaces, trade variants, IFSC typos, bad dates &amp; download a cleaned MASTER xlsx.</p></a>
+          <a class="tl" href="#bank"><span class="ic"><svg class="i"><use href="#i-sh"/></svg></span><span class="tag">Live</span><h3>Bank Account Check</h3><p>Validate account &amp; IFSC formats, Gramin/Payments bank lookup &amp; sheet match.</p></a>
+          <a class="tl" href="#audit"><span class="ic p"><svg class="i"><use href="#i-bk"/></svg></span><span class="tag">Live</span><h3>Bank Details Audit</h3><p>9-point whole-sheet audit for invalid IFSC, mismatches and shared accounts (Excel &amp; PDF).</p></a>
+        </div>
+
+        <h2 class="gh">Project</h2>
+        <div class="tg">
+          <a class="tl" href="#rooms"><span class="ic r"><svg class="i"><use href="#i-hm"/></svg></span><span class="tag">Live</span><h3>Room Rent</h3><p>Contracts, inline payment dates, pending advice, expiry alerts and KYC checks.</p></a>
+          <a class="tl" href="#cashbook"><span class="ic x"><svg class="i"><use href="#i-rs"/></svg></span><span class="tag">Live</span><h3>Cash Book</h3><p>Site expenses and HO receipts with site, classification &amp; month summaries and PDF/Excel.</p></a>
+        </div>
+
+        <section class="cd abt" style="margin-top:26px">
+          <h2>About this dashboard</h2>
+          <p>The Shutdown Planning / HR &amp; Payroll Master Dashboard converts your Excel master sheet into executive manpower analytics, FARMATE packs, work order rosters, fooding sheets, attendance &amp; statutory payroll registers, company payslips, data cleaning packs and compliance audits &mdash; 100% locally in your browser.</p>
+        </section>
+      </div>
+
+      <!-- ANALYZER / SUMMARY / EXPORTS -->
+      <div class="view" id="v-an" hidden>
+        <section class="cd" id="sel" aria-labelledby="h2s">
+          <div class="sh"><span class="no">2</span><div><h2 id="h2s">Choose suppliers and columns</h2><p class="sub">Tick the suppliers and columns to include in the summary, trade pivot, work order summary and report packs.</p></div></div>
+          <div class="tb">
+            <label for="sc"><strong>Supplier column</strong></label>
+            <select id="sc"></select>
+            <label class="ck" style="margin-left:auto"><input type="checkbox" id="an-act"> Active only (exclude LEFT / TERMINATED)</label>
+          </div>
+          <div class="g2">
+            <div class="pn">
+              <div class="tb"><strong>Suppliers</strong><input type="search" id="q" placeholder="Search supplier" aria-label="Search supplier"><button class="bt g s" type="button" data-a="sa">All</button><button class="bt g s" type="button" data-a="sn">Clear</button></div>
+              <div class="ls" id="sl"></div>
+            </div>
+            <div class="pn">
+              <div class="tb"><strong>Columns</strong><button class="bt g s" type="button" data-a="ca">All</button><button class="bt g s" type="button" data-a="cn">Clear</button></div>
+              <div class="ls" id="cl"></div>
+            </div>
+          </div>
+          <div class="bar"><span class="ms" id="cnt" style="margin:0"></span><button class="bt" id="go" type="button">Generate summary</button></div>
+        </section>
+
+        <section class="cd" id="res" hidden aria-labelledby="h3r">
+          <div class="sh"><span class="no">3</span><div><h2 id="h3r">Summary report</h2><p class="sub" id="rs"></p></div></div>
+          <div class="tb"><h3 style="margin:0 auto 0 0">Overview</h3><span class="row"><button class="bt g s" type="button" data-e="kpi" data-t="x">Excel</button><button class="bt g s" type="button" data-e="kpi" data-t="p">PDF</button></span></div>
+          <div class="kp" id="kp"></div>
+
+          <div class="tb" style="margin-top:24px">
+            <h3 style="margin:0 auto 0 0">Trade-wise manpower pivot</h3>
+            <label class="ck"><input type="checkbox" id="pv-norm" checked> Normalize trade casing (e.g. FITTER / Fitter)</label>
+            <label for="tc" class="mu">Trade column</label><select id="tc"></select>
+            <span class="row"><button class="bt g s" type="button" data-e="pivot" data-t="x">Excel</button><button class="bt g s" type="button" data-e="pivot" data-t="p">PDF</button></span>
+          </div>
+          <div class="tw" id="t3"></div>
+
+          <div class="tb" style="margin-top:24px">
+            <h3 style="margin:0 auto 0 0">Work Order-wise manpower summary</h3>
+            <span class="row"><button class="bt g s" type="button" data-e="wo" data-t="x">Excel</button><button class="bt g s" type="button" data-e="wo" data-t="p">PDF</button></span>
+          </div>
+          <div class="tw" id="wo-tbl"></div>
+
+          <div class="tb" style="margin-top:24px"><h3 style="margin:0 auto 0 0">Supplier-wise overview</h3><span class="row"><button class="bt g s" type="button" data-e="sup" data-t="x">Excel</button><button class="bt g s" type="button" data-e="sup" data-t="p">PDF</button></span></div>
+          <div class="tw" id="t1"></div>
+
+          <div class="tb" style="margin-top:24px"><h3 style="margin:0 auto 0 0">Column-wise A to Z analysis</h3><span class="row"><button class="bt g s" type="button" data-e="col" data-t="x">Excel</button><button class="bt g s" type="button" data-e="col" data-t="p">PDF</button></span></div>
+          <div class="tw" id="t2"></div>
+        </section>
+
+        <section class="cd" id="dls" hidden aria-labelledby="h4d">
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-up"/></svg></span><div><h2 id="h4d">Download reports</h2><p class="sub">Landscape PDFs automatically scale columns to page width and repeat headers on every page.</p></div></div>
+          <div class="dg">
+            <div class="dc"><span class="ic x"><svg class="i"><use href="#i-tb"/></svg></span><h3>Combined report</h3><p>All selected suppliers and columns in one Excel workbook or one PDF sorted by supplier.</p><div class="row"><button class="bt" id="bx" type="button">Excel (.xlsx)</button><button class="bt o" id="bp" type="button">PDF (landscape)</button></div></div>
+            <div class="dc"><span class="ic z"><svg class="i"><use href="#i-zp"/></svg></span><h3>Supplier-wise ZIP</h3><p>Individual Excel + PDF packs for every selected supplier bundled into one ZIP archive.</p><div class="row"><button class="bt" id="bz" type="button">Supplier ZIP (Excel + PDF)</button></div></div>
+            <div class="dc"><span class="ic p"><svg class="i"><use href="#i-fl"/></svg></span><h3>Work Order-wise ZIP</h3><p>Separate Excel + PDF manpower pack for every Work Order number inside one ZIP archive.</p><div class="row"><button class="bt o" id="bwz" type="button">Work Order ZIP (Excel + PDF)</button></div></div>
+          </div>
+          <p class="ms" id="m3" role="status"></p>
+        </section>
+      </div>
+
+      <!-- FARMATE & CUSTOM REPORT STUDIO -->
+      <div class="view" id="v-fm" hidden>
+        <section class="cd">
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-sp"/></svg></span><div><h2>FARMATE &amp; Custom Report Studio</h2><p class="sub">Generate exact <code>FARMATE</code> gate pass lists, Work Order rosters, Bank payout sheets or custom extracts with column ordering &amp; masking.</p></div></div>
+          <div class="g4">
+            <label class="fl">Format preset
+              <select id="fm-preset">
+                <option value="farmate">FARMATE Standard (EP NO, Name, Aadhaar, Trade, Supplier)</option>
+                <option value="wo">Work Order Deployment Roster</option>
+                <option value="bank">Bank Payout Verification List</option>
+                <option value="kyc">KYC &amp; Statutory Compliance Extract</option>
+                <option value="all">Full Active Master Extract</option>
+              </select>
+            </label>
+            <label class="fl">Supplier<select id="fm-sup"></select></label>
+            <label class="fl">Work Order<select id="fm-wo"></select></label>
+            <label class="fl">Designation / Trade<select id="fm-des"></select></label>
+            <label class="fl">Gate Pass Status<select id="fm-gp"></select></label>
+            <label class="fl">Account Check<select id="fm-ac"></select></label>
+            <label class="fl">Report Title<input type="text" id="fm-title" value="FARMATE Manpower Report"></label>
+            <label class="fl">Quick Search<input type="search" id="fm-q" placeholder="Filter rows in extract"></label>
+          </div>
+          <div class="tb" style="margin-top:14px">
+            <label class="ck"><input type="checkbox" id="fm-act" checked> Active employees only (exclude LEFT / TERMINATED)</label>
+            <label class="ck"><input type="checkbox" id="fm-mask"> Mask Aadhaar &amp; Bank A/C</label>
+            <label class="ck"><input type="checkbox" id="fm-sign" checked> Include Signatory block on PDF</label>
+          </div>
+          <div class="g2" style="margin-top:12px">
+            <div class="pn">
+              <div class="tb"><strong>Pick &amp; Reorder Output Columns</strong></div>
+              <div class="ls" id="fm-cols" style="max-height:240px"></div>
+            </div>
+            <div class="pn">
+              <div class="tb"><strong>Export Extract</strong><span class="mu" id="fm-cnt"></span></div>
+              <p class="sub" style="margin-bottom:14px">Use presets for instant site submissions (<code>EP NO</code>, <code>Emp Name</code>, <code>Aadhar No</code>, <code>DESIGNATION</code>, <code>SUPPLIER</code>) or customize column order with ↑/↓ arrows.</p>
+              <div class="row">
+                <button class="bt" id="fm-xl" type="button">Excel (.xlsx)</button>
+                <button class="bt o" id="fm-pdf" type="button">PDF (landscape)</button>
+                <button class="bt g" id="fm-zip" type="button">Supplier-wise ZIP</button>
+              </div>
+              <p class="ms" id="m-fm" role="status"></p>
+            </div>
+          </div>
+          <h3>Live Extract Preview (first 80 rows)</h3>
+          <div class="tw" id="fm-prev"></div>
+        </section>
+      </div>
+
+      <!-- FOODING SHEET -->
+      <div class="view" id="v-fd" hidden>
+        <section class="cd" id="fd" aria-labelledby="h5f">
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-fl"/></svg></span><div><h2 id="h5f">Fooding sheet (month-wise)</h2><p class="sub">Create the monthly fooding sheet: Sr. No., Ep Number, Emp Name, Designation, day columns 1..N, Total and Remark. Handles mixed M/D/YYYY &amp; DD-MM-YYYY DOJ formats.</p></div></div>
+          <div class="g2"><label class="fl">Supplier<select id="fs"></select></label><label class="fl">Month<input type="month" id="fd-m"></label></div>
+          <div class="tb" style="margin-top:14px"><label class="ck"><input type="checkbox" id="fj" checked>Only employees who joined on or before month end</label><label class="ck"><input type="checkbox" id="fx" checked>Exclude LEFT / TERMINATED</label></div>
+          <div class="bar"><span class="ms" id="fc" style="margin:0"></span><span class="row"><button class="bt" id="fe" type="button">Excel (.xlsx)</button><button class="bt o" id="fp" type="button">PDF (landscape)</button><button class="bt g" id="fz" type="button">All suppliers (ZIP)</button></span></div>
+          <p class="ms" id="m4" role="status"></p>
+          <h3>Live Preview (first 50 employees)</h3>
+          <div class="tw" id="fd-prev"></div>
+        </section>
+      </div>
+
+      <!-- EMPLOYEE DIRECTORY -->
+      <div class="view" id="v-dir" hidden>
+        <section class="cd">
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-us"/></svg></span><div><h2>Employee Directory 360&deg;</h2><p class="sub">Filter by supplier, work order, designation, gate pass or quality flags. Click any employee row to open the 360&deg; profile drawer.</p></div></div>
+          <div class="g4">
+            <label class="fl">Search<input type="search" id="dq" placeholder="Name, EP, Aadhaar, Contact, A/C"></label>
+            <label class="fl">Supplier<select id="dir-sup"></select></label>
+            <label class="fl">Work Order<select id="dir-wo"></select></label>
+            <label class="fl">Designation<select id="dir-des"></select></label>
+            <label class="fl">Gate Pass<select id="dir-gp"></select></label>
+            <label class="fl">Employment Status
+              <select id="dir-st"><option value="all">All records</option><option value="active">Active only</option><option value="exited">Exited (LEFT / TERMINATED)</option></select>
+            </label>
+            <label class="fl">Audit Filter
+              <select id="dir-iss"><option value="all">All records</option><option value="gaps">Missing Aadhaar / UAN / Bank / WO</option><option value="gp_pend">Gate Pass Pending / Blank</option></select>
+            </label>
+            <label class="ck" style="align-self:flex-end;padding-bottom:8px"><input type="checkbox" id="dir-mask" checked> Mask Aadhaar &amp; Bank A/C</label>
+          </div>
+          <div class="bar">
+            <span class="ms" id="dc" style="margin:0"></span>
+            <span class="row"><button class="bt" id="dx" type="button">Download Excel (.xlsx)</button><button class="bt o" id="dxp" type="button">Download PDF</button></span>
+          </div>
+          <div class="tw" id="dt" style="margin-top:14px"></div>
+          <div class="pager" id="dir-pager"></div>
+          <p class="ms" id="m6" role="status"></p>
+        </section>
+      </div>
+
+      <!-- JOINING & GATE PASS -->
+      <div class="view" id="v-jn" hidden>
+        <section class="cd">
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-us"/></svg></span><div><h2>New Joining and Gate Pass</h2><p class="sub">Complete onboarding form with Aadhaar duplicate cross-check against both Joining Register and Master Sheet, document checklist &amp; gate pass expiry tracker.</p></div></div>
+          <div id="jnf"></div>
+          <div class="bar"><span class="ms" id="m14" style="margin:0" role="status"></span><span class="row"><button class="bt" id="jns" type="button">Save record</button><button class="bt o" id="jnp" type="button">Joining form (PDF)</button><button class="bt g" id="jnn" type="button">Clear form</button></span></div>
+        </section>
+        <section class="cd">
+          <div class="tb"><strong>Joining register</strong><input type="search" id="jnq" placeholder="Search name, plant, Aadhaar"><button class="bt o s" id="jnx" type="button">Register (Excel)</button><button class="bt g s" id="jn-pdf" type="button">Register (PDF)</button></div>
+          <div class="tw" id="jnt"></div>
+        </section>
+      </div>
+
+      <!-- ATTENDANCE REGISTER -->
+      <div class="view" id="v-at" hidden>
+        <section class="cd">
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-cal"/></svg></span><div><h2>Attendance Register</h2><p class="sub"><code>P</code> present, <code>HD</code> half day, <code>A</code> absent, <code>WO</code> weekly off, <code>H</code> holiday, <code>L</code> leave. Switch between Daily Entry and Monthly Grid (1–31).</p></div></div>
+          <div class="tb" style="justify-content:space-between">
+            <div class="tabs">
+              <button class="tab-btn on" id="at-tab-daily" type="button">Daily Entry</button>
+              <button class="tab-btn" id="at-tab-grid" type="button">Monthly Grid (Days 1–31)</button>
+            </div>
+            <label class="ck"><input type="checkbox" id="at-act" checked> Active only</label>
+          </div>
+          <div class="g2"><label class="fl">Supplier<select id="ats"></select></label><label class="fl" id="at-date-wrap">Date<input type="date" id="atd"></label><label class="fl" id="at-grid-m-wrap" hidden>Grid Month<input type="month" id="at-grid-m"></label></div>
+
+          <div id="at-daily-pane">
+            <div class="bar">
+              <span class="ms" id="atc" style="margin:0" role="status"></span>
+              <span class="row">
+                <button class="bt o s" id="ata" type="button">Mark blank as P</button>
+                <button class="bt g s" id="at-all" type="button">Mark all P</button>
+                <button class="bt g s" id="at-copy" type="button">Copy previous day</button>
+              </span>
+            </div>
+            <div class="tw" id="att" style="margin-top:14px"></div>
+          </div>
+
+          <div id="at-grid-pane" hidden>
+            <p class="nt">Tip: Click any day cell in the monthly grid to cycle status (<code>&mdash;</code> &rarr; <code>P</code> &rarr; <code>HD</code> &rarr; <code>A</code> &rarr; <code>WO</code> &rarr; <code>H</code> &rarr; <code>L</code>).</p>
+            <div class="tw" id="at-grid-wrap" style="margin-top:12px"></div>
+          </div>
+
+          <div class="bar">
+            <label class="fl">Export / Import Month<input type="month" id="atm"></label>
+            <span class="row">
+              <button class="bt" id="atx" type="button">Monthly summary (Excel)</button>
+              <button class="bt o" id="atp" type="button">Monthly summary (PDF)</button>
+              <label class="bt g s" style="cursor:pointer">Import Attendance (Excel)<input type="file" id="at-imp" accept=".xlsx,.xlsm" hidden></label>
+              <button class="bt g s" id="atb" type="button">JSON Backup</button>
+              <label class="bt g s" style="cursor:pointer">Restore JSON<input type="file" id="atr" accept=".json" hidden></label>
+            </span>
+          </div>
+          <p class="ms" id="m12" role="status"></p>
+        </section>
+      </div>
+
+      <!-- MONTHLY PAYROLL -->
+      <div class="view" id="v-py" hidden>
+        <section class="cd">
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-rs"/></svg></span><div><h2>Monthly Payroll</h2><p class="sub">Paid days &amp; OT pull directly from Attendance Register (P = 1, HD = 0.5). Export Salary Register, Bank Advice, or Bulk Supplier Payslip ZIP.</p></div></div>
+          <div class="g4" id="pys">
+            <label class="fl">Supplier<select id="pyv"></select></label>
+            <label class="fl">Month<input type="month" id="pym"></label>
+            <label class="fl">Hours per day<input type="number" id="pyh" min="0" step="0.01" value="8"></label>
+            <label class="fl">OT multiplier<input type="number" id="pyo" min="0" step="0.01" value="2"></label>
+            <label class="fl">PF %<input type="number" id="pyp" min="0" step="0.01" value="12"></label>
+            <label class="fl">PF wage ceiling<input type="number" id="pyc" min="0" step="0.01" value="25000"></label>
+            <label class="fl">ESIC %<input type="number" id="pye" min="0" step="0.01" value="0.75"></label>
+            <label class="fl">ESIC ceiling<input type="number" id="pyl" min="0" step="0.01" value="21000"></label>
+          </div>
+          <div class="tb" style="margin-top:12px">
+            <label class="ck"><input type="checkbox" id="py-act" checked> Active only</label>
+            <label class="ck"><input type="checkbox" id="pyw"> Pay weekly off</label>
+            <label class="ck"><input type="checkbox" id="pyd"> Pay holidays</label>
+            <label class="ck"><input type="checkbox" id="pyx"> Pay leave</label>
+            <label class="ck"><input type="checkbox" id="pyf" checked> Deduct PF</label>
+            <label class="ck"><input type="checkbox" id="pyg" checked> Deduct ESIC</label>
+          </div>
+          <p class="ms" id="pyn" role="status"></p>
+          <div class="tw" id="pyt"></div>
+          <div class="bar">
+            <span class="ms" id="m13" style="margin:0" role="status"></span>
+            <span class="row">
+              <button class="bt" id="pyr" type="button">Salary register (Excel)</button>
+              <button class="bt o" id="pyrp" type="button">Salary register (PDF)</button>
+              <button class="bt o" id="pyb" type="button">Bank statement (Excel)</button>
+              <button class="bt gold" id="py-zip" type="button">Bulk Payslips (ZIP PDF)</button>
+              <button class="bt g" id="py-to-reg" type="button">Open Statutory Register</button>
+            </span>
+          </div>
+        </section>
+      </div>
+
+      <!-- STATUTORY PAYROLL REGISTER -->
+      <div class="view" id="v-reg" hidden>
+        <section class="cd">
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-tb"/></svg></span><div><h2>Statutory Payroll Register</h2><p class="sub">Complete wage &amp; statutory register showing Employee &amp; Employer PF (12% + 12%: EPF 3.67% / EPS 8.33%), Employee &amp; Employer ESIC (0.75% + 3.25%), Net Pay and Employer CTC.</p></div></div>
+          <div class="g2">
+            <label class="fl">Supplier<select id="reg-sup"></select></label>
+            <label class="fl">Month (synced with Monthly Payroll)<input type="month" id="reg-m"></label>
+          </div>
+          <div class="kp" id="reg-kpi" style="margin-top:16px"></div>
+          <div class="tw" id="reg-tbl" style="margin-top:14px"></div>
+          <div class="bar">
+            <span class="ms" id="m-reg" style="margin:0" role="status"></span>
+            <span class="row">
+              <button class="bt" id="reg-xl" type="button">Statutory Register (Excel)</button>
+              <button class="bt o" id="reg-pdf" type="button">Statutory Register (PDF)</button>
+              <button class="bt g" id="reg-all-xl" type="button">Multi-Supplier Workbook (Excel)</button>
+            </span>
+          </div>
+        </section>
+      </div>
+
+      <!-- SUPPLIER ACCOUNTS -->
+      <div class="view" id="v-sa" hidden>
+        <section class="cd">
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-bk"/></svg></span><div><h2>Supplier Accounts</h2><p class="sub">Track gross wage, net payment, advance and commission per supplier. Payable = Net payment + Commission - Advance.</p></div></div>
+          <h3 style="margin-top:0">1. Import the Wages Tracking sheet (Excel)</h3>
+          <label class="dz" id="axz" style="padding:20px 16px"><input type="file" id="axf" accept=".xlsx,.xlsm"><strong>Choose the Wages Tracking file</strong><small>Rows with the same supplier and month are added together</small></label>
+          <div id="axmap" hidden>
+            <div class="g3" style="margin-top:14px">
+              <label class="fl">Sheet<select id="axsh"></select></label><label class="fl">Header row<input type="number" id="axh" min="1" value="1"></label><label class="fl">Default month<input type="month" id="axmo"></label>
+              <label class="fl">Supplier column<select id="axcs"></select></label><label class="fl">Month column<select id="axcm"></select></label><label class="fl">Gross wage column<select id="axcg"></select></label>
+              <label class="fl">Net payment column<select id="axcn"></select></label><label class="fl">Advance column<select id="axca"></select></label><label class="fl">Commission column<select id="axcc"></select></label>
+            </div>
+            <div class="tb" style="margin-top:12px"><label class="ck"><input type="checkbox" id="axr"> Replace existing entries</label><button class="bt" id="axi" type="button">Import into accounts</button><span class="mu" id="axpv"></span></div>
+          </div>
+
+          <h3>2. Add an entry manually</h3>
+          <div class="g3">
+            <label class="fl">Supplier<input type="text" id="axs" list="axdl" autocomplete="off"><datalist id="axdl"></datalist></label>
+            <label class="fl">Month<input type="month" id="axmm"></label>
+            <label class="fl">Gross wage<input type="number" id="axg" min="0" step="0.01"></label>
+            <label class="fl">Net payment<input type="number" id="axn" min="0" step="0.01"></label>
+            <label class="fl">Advance<input type="number" id="axd" min="0" step="0.01"></label>
+            <label class="fl">Commission (blank = default %)<input type="number" id="axk" min="0" step="0.01"></label>
+          </div>
+          <div class="tb" style="margin-top:12px"><button class="bt o" id="axa" type="button">Add entry</button></div>
+
+          <h3>3. Account statement</h3>
+          <div class="g3">
+            <label class="fl">Supplier<select id="axsu"></select></label>
+            <label class="fl">From month<input type="month" id="axfr"></label>
+            <label class="fl">To month<input type="month" id="axto"></label>
+            <label class="fl">Default commission %<input type="number" id="axcp" min="0" step="0.01" value="0"></label>
+            <label class="ck"><input type="checkbox" id="axic" checked> Include commission in payable</label>
+          </div>
+          <div class="kp" id="ax-kpi" style="margin-top:14px"></div>
+          <p class="ms" id="axtt" role="status"></p>
+          <div class="tw" id="axt"></div>
+          <div class="bar"><span class="ms" id="m15" style="margin:0" role="status"></span><span class="row"><button class="bt" id="axx" type="button">Download Excel</button><button class="bt o" id="axp" type="button">Download PDF</button><button class="bt g" id="axcl" type="button">Clear all entries</button></span></div>
+        </section>
+      </div>
+
+      <!-- PAYSLIP GENERATOR -->
+      <div class="view" id="v-ps" hidden>
+        <section class="cd">
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-cc"/></svg></span><div><h2>Payslip Generator</h2><p class="sub">Official company payslip format with live paper preview, master/payroll sync and PIN-protected PDF download.</p></div></div>
+          <h3 style="margin-top:0">1. Employee details</h3>
+          <div class="g3">
+            <label class="fl">Supplier (Master sheet)<select id="ssu"></select></label>
+            <label class="fl">Employee<select id="sem"></select></label>
+            <div style="display:flex;align-items:flex-end"><button class="bt o" id="ps-from-pay" type="button" style="width:100%">Pull days &amp; OT from Attendance/Payroll</button></div>
+          </div>
+          <div class="g3" style="margin-top:14px">
+            <label class="fl">Employee name<input type="text" id="sn" autocomplete="off"></label>
+            <label class="fl">Designation<input type="text" id="sg" autocomplete="off"></label>
+            <label class="fl">Aadhaar no<input type="text" id="sa" autocomplete="off"></label>
+            <label class="fl">UAN no<input type="text" id="su" autocomplete="off"></label>
+            <label class="fl">ESIC no<input type="text" id="sx" value="N.A" autocomplete="off"></label>
+            <label class="fl">Bank A/C no<input type="text" id="sb" autocomplete="off"></label>
+            <label class="fl">Month<input type="month" id="sm"></label>
+            <label class="fl">Days worked<input type="number" id="sd" min="0" step="0.5" value="0"></label>
+            <label class="fl">Mode of payment<select id="sy"><option>Transfer</option><option>Cash</option><option>Cheque</option></select></label>
+          </div>
+          <h3>2. Earnings</h3>
+          <div class="g3">
+            <label class="fl">Pay type<select id="st"><option value="day">Per day rate</option><option value="fixed">Fixed monthly rate</option></select></label>
+            <label class="fl" id="lr">Rate per day (INR)<input type="number" id="sr" min="0" value="0"></label>
+            <label class="ck" id="lj" hidden><input type="checkbox" id="sj" checked>Pro-rate fixed pay by days worked</label>
+          </div>
+          <div class="g3" style="margin-top:14px">
+            <label class="fl"><span id="lb">Basic (days x rate)</span><input type="number" id="h1" min="0" value="0" disabled></label>
+            <label class="fl">HRA<input type="number" id="h2" min="0" value="0"></label>
+            <label class="fl">Overtime<input type="number" id="h3" min="0" value="0"></label>
+            <label class="fl">Medical<input type="number" id="h4" min="0" value="0"></label>
+            <label class="fl">Other<input type="number" id="h5" min="0" value="0"></label>
+            <label class="fl">Bonus<input type="number" id="h6" min="0" value="0"></label>
+          </div>
+          <h3>3. Deductions</h3>
+          <div class="g3">
+            <label class="ck"><input type="checkbox" id="spf" checked>Deduct Provident Fund</label>
+            <label class="fl">PF %<input type="number" id="spp" min="0" step="0.01" value="12"></label>
+            <label class="fl">PF wage ceiling (INR)<input type="number" id="spc" min="0" value="25000"></label>
+            <label class="ck"><input type="checkbox" id="sef">Deduct ESIC</label>
+            <label class="fl">ESIC %<input type="number" id="sep" min="0" step="0.01" value="0.75"></label>
+            <label class="fl">ESIC gross ceiling (INR)<input type="number" id="sec" min="0" value="21000"></label>
+            <label class="fl">Profession tax<input type="number" id="d1" min="0" value="0"></label>
+            <label class="fl">Labour Welfare Fund<input type="number" id="d2" min="0" value="0"></label>
+            <label class="fl">Insurance<input type="number" id="d3" min="0" value="0"></label>
+            <label class="fl">TDS / Advance<input type="number" id="d4" min="0" value="0"></label>
+          </div>
+          <h3>4. Paper preview and download</h3>
+          <div id="sv"></div>
+          <div class="bar"><span class="ms" id="sms" style="margin:0" role="status"></span><span class="row" style="align-items:flex-end"><label class="fl" style="min-width:170px">Download PIN<input type="password" id="spin" autocomplete="off" placeholder="Enter PIN"></label><button class="bt" id="sdl" type="button">Download payslip (PDF)</button><button class="bt g" id="scl" type="button">Clear form</button></span></div>
+          <p class="nt">PF is calculated as PF % of Basic capped at PF wage ceiling. ESIC is applied only when gross earnings are within the ESIC ceiling. Company letterhead details can be customized via Settings (&starf; gear button in header).</p>
+        </section>
+      </div>
+
+      <!-- MANPOWER PLANNING -->
+      <div class="view" id="v-pl" hidden>
+        <section class="cd">
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-cal"/></svg></span><div><h2>Manpower Planning</h2><p class="sub">Enter required headcount per trade to track shortages &amp; surplus against available manpower (auto-saved locally).</p></div></div>
+          <div class="g3" style="margin-bottom:14px">
+            <label class="fl">Work Order Filter<select id="pl-wo"></select></label>
+            <label class="ck"><input type="checkbox" id="pl-act" checked> Active employees only</label>
+            <label class="ck"><input type="checkbox" id="pl-norm" checked> Normalize trade casing</label>
+          </div>
+          <div class="tw" id="ptb"></div>
+          <div class="bar"><span class="ms" id="pts" style="margin:0"></span><span class="row"><button class="bt g s" id="pl-save" type="button">Saved automatically</button><button class="bt" id="pbx" type="button">Download plan (Excel)</button><button class="bt o" id="pbp" type="button">Download plan (PDF)</button></span></div>
+          <p class="ms" id="m9" role="status"></p>
+        </section>
+      </div>
+
+      <!-- BUDGET ESTIMATOR -->
+      <div class="view" id="v-bu" hidden>
+        <section class="cd">
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-rs"/></svg></span><div><h2>Manpower Budget Estimator</h2><p class="sub">Estimate shutdown manpower cost with daily rate, fooding add-on, OT factor and contractor margin/GST (rates auto-saved locally).</p></div></div>
+          <div class="g4">
+            <label class="fl">Days in plan<input type="number" id="nbd" value="30" min="1"></label>
+            <label class="fl">Fooding / Add-on / day (INR)<input type="number" id="nba" value="0" min="0"></label>
+            <label class="fl">OT allowance % of wage<input type="number" id="nb-ot" value="0" min="0" step="1"></label>
+            <label class="fl">Service charge / GST %<input type="number" id="nb-gst" value="0" min="0" step="0.5"></label>
+          </div>
+          <div class="tb" style="margin-top:12px">
+            <label class="ck"><input type="checkbox" id="bu-act" checked> Active employees only</label>
+            <label class="ck"><input type="checkbox" id="bu-norm" checked> Normalize trade casing</label>
+          </div>
+          <div class="tw" id="ntb" style="margin-top:12px"></div>
+          <div class="bar"><span class="ms" id="nts" style="margin:0"></span><span class="row"><button class="bt" id="nbx" type="button">Download budget (Excel)</button><button class="bt o" id="nbp" type="button">Download budget (PDF)</button></span></div>
+          <p class="ms" id="m8" role="status"></p>
+        </section>
+      </div>
+
+      <!-- COMPLIANCE TRACKER -->
+      <div class="view" id="v-cp" hidden>
+        <section class="cd">
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-cl"/></svg></span><div><h2>Onboarding and Compliance Tracker</h2><p class="sub">Completeness of Aadhaar, UAN, contact, bank, gate pass and work order details across every supplier.</p></div></div>
+          <div class="pn" style="margin-bottom:14px">
+            <div class="tb">
+              <strong>1. Choose suppliers</strong>
+              <label class="ck"><input type="checkbox" id="cp-act" checked> Active only</label>
+              <button type="button" class="bt g s" id="csa">Select all</button>
+              <button type="button" class="bt g s" id="csn">Clear</button>
+            </div>
+            <div class="ls" id="csl"></div>
+          </div>
+          <div class="kp" id="ckp" style="margin-bottom:14px"></div>
+          <div class="tw" id="ctb"></div>
+          <div class="pn" style="margin-top:18px">
+            <div class="tb"><strong>2. Choose required columns for gap report</strong><button type="button" class="bt g s" id="cfa">Select all</button><button type="button" class="bt g s" id="cfn">Clear</button></div>
+            <div class="ls" id="cfl"></div>
+          </div>
+          <div class="bar"><span class="ms" id="cfc" style="margin:0" role="status"></span><span class="row"><button class="bt" id="cpx" type="button">Download gaps (Excel)</button><button class="bt o" id="cpp" type="button">Download gaps (PDF)</button></span></div>
+          <p class="ms" id="m10" role="status"></p>
+        </section>
+      </div>
+
+      <!-- DATA QUALITY & AUTO-CLEANER -->
+      <div class="view" id="v-cl" hidden>
+        <section class="cd">
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-sp"/></svg></span><div><h2>Master Data Quality &amp; Auto-Cleaner</h2><p class="sub">Detects trailing spaces, inconsistent designations/bank names, IFSC typos (e.g. missing <code>0</code>, hyphens, quotes), <code>#N/A</code> error cells, bad dates and <code>LEFT/TERMINATED</code> records.</p></div></div>
+          <div class="bar" style="margin-top:0">
+            <div class="row">
+              <button class="bt" id="cl-scan" type="button">Scan Master Sheet</button>
+              <button class="bt gold" id="cl-apply" type="button" disabled>Apply Safe Auto-Fixes in App</button>
+            </div>
+            <div class="row">
+              <button class="bt o" id="cl-dl-xl" type="button" disabled>Cleaned MASTER Workbook (Excel)</button>
+              <button class="bt g" id="cl-dl-pdf" type="button" disabled>Quality Audit Report (PDF)</button>
+            </div>
+          </div>
+          <p class="ms" id="m-cl" role="status"></p>
+          <div class="kp" id="cl-kpi" style="margin-top:14px"></div>
+          <div id="cl-summary" style="margin-top:14px"></div>
+          <div class="g3" style="margin-top:14px">
+            <label class="fl">Issue category<select id="cl-cat"><option value="">All issues</option></select></label>
+            <label class="fl">Supplier<select id="cl-sup"><option value="">All suppliers</option></select></label>
+            <label class="fl">Search<input type="search" id="cl-search" placeholder="Employee, EP No, value"></label>
+          </div>
+          <div class="tw" id="cl-tbl" style="margin-top:14px"></div>
+          <div class="pager" id="cl-pager"></div>
+        </section>
+      </div>
+
+      <!-- BANK CHECK & AUDIT -->
+      <div class="view" id="v-bk" hidden>
+        <section class="cd" id="bk" aria-labelledby="h6b">
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-sh"/></svg></span><div><h2 id="h6b">Bank account details check</h2><p class="sub">Validate account number and 11-character IFSC format, resolve bank name (including Gramin &amp; Payments banks) and match against your sheet.</p></div></div>
+          <div class="g2"><label class="fl">Bank account number<input type="text" id="ba" inputmode="numeric" autocomplete="off" placeholder="e.g. 123456789012"></label><label class="fl">IFSC code<input type="text" id="bi" autocomplete="off" maxlength="14" placeholder="e.g. SBIN0001234" style="text-transform:uppercase"></label></div>
+          <div class="tb" style="margin-top:14px"><button class="bt" id="bc" type="button">Check details</button></div>
+          <p class="nt"><b>Note:</b> Browser check validates IFSC structure, sponsor/bank prefix, account digits and cross-checks your uploaded sheet. Live beneficiary penny-drop requires a bank API.</p>
+          <div id="bo" aria-live="polite"></div>
+
+          <h3 id="audh" style="margin-top:26px">Audit the whole sheet (9 checks)</h3>
+          <p class="sub">Scan every record for missing/malformed accounts, invalid IFSCs, bank-IFSC mismatches, shared accounts and name mismatches.</p>
+          <div class="tb" style="margin-top:12px">
+            <button class="bt o" id="ar" type="button">Run bank details audit</button>
+            <button class="bt" id="ad" type="button" hidden>Download audit (Excel)</button>
+            <button class="bt g" id="adp" type="button" hidden>Download summary (PDF)</button>
+          </div>
+          <div id="au" style="margin-top:14px"></div>
+          <p class="ms" id="m5" role="status"></p>
+        </section>
+      </div>
+
+      <!-- ROOM RENT -->
+      <div class="view" id="v-rr" hidden>
+        <section class="cd">
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-hm"/></svg></span><div><h2>Room Rent</h2><p class="sub">Track vendor room rent contracts, brokerage, inline payment dates and KYC/bank document checks.</p></div></div>
+          <label class="dz" style="padding:20px 16px"><input type="file" id="rrf" accept=".xlsx,.xlsm"><strong>Choose the Room Rent master sheet</strong><small id="rrn">No data loaded</small></label>
+          <div class="kp" id="rrk" style="margin-top:16px"></div>
+          <div class="g3" style="margin-top:16px">
+            <label class="fl">Search<input type="search" id="rrq" placeholder="Vendor, account, remark"></label>
+            <label class="fl">Site<select id="rrs"></select></label>
+            <label class="fl">Show<select id="rrc"><option value="">All records</option><option value="p">Payment pending</option><option value="d">Paid</option><option value="e">Contract expired</option><option value="s">Ending within 15 days</option><option value="i">With check issues</option></select></label>
+          </div>
+          <div class="tw" id="rrt" style="margin-top:14px"></div>
+          <div class="bar"><span class="ms" id="m16" style="margin:0" role="status"></span><span class="row"><button class="bt" id="rrx" type="button">Register (Excel)</button><button class="bt o" id="rrp" type="button">Register (PDF)</button><button class="bt o" id="rra" type="button">Pending payment advice (Excel)</button><button class="bt g" id="rrcl" type="button">Clear data</button></span></div>
+        </section>
+      </div>
+
+      <!-- CASH BOOK -->
+      <div class="view" id="v-cb" hidden>
+        <section class="cd">
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-rs"/></svg></span><div><h2>Cash Book</h2><p class="sub">Record site expenses and HO receipts with automatic breakdown by classification, site and month.</p></div></div>
+          <h3 style="margin-top:0">1. Import a cash book sheet</h3>
+          <label class="dz" style="padding:20px 16px"><input type="file" id="cbf" accept=".xlsx,.xlsm"><strong>Choose the cash book file</strong><small>Reads expense rows and Received from HO rows automatically</small></label>
+          <div class="tb" id="cbm" hidden style="margin-top:12px"><label class="fl" style="min-width:220px">Sheet<select id="cbsh"></select></label><label class="ck"><input type="checkbox" id="cbr"> Replace existing entries</label><button class="bt" id="cbi" type="button">Import into cash book</button></div>
+          <h3>2. Add an entry</h3>
+          <div class="g3">
+            <label class="fl">Type<select id="cby"><option value="exp">Expense</option><option value="rec">Receipt (money received)</option></select></label>
+            <label class="fl">Date<input type="date" id="cbd"></label>
+            <label class="fl">Mentioned in budget<input type="text" id="cbh" autocomplete="off"></label>
+            <label class="fl">Site<input type="text" id="cbst" list="cbdl" autocomplete="off"></label>
+            <label class="fl">Paid to / received from<input type="text" id="cbp" autocomplete="off"></label>
+            <label class="fl">Classification<input type="text" id="cbcl" list="cbdc" autocomplete="off"></label>
+            <label class="fl">Particular<input type="text" id="cbn" autocomplete="off"></label>
+            <label class="fl">Amount<input type="number" id="cba" min="0" step="0.01"></label>
+            <label class="fl">Remarks<input type="text" id="cbre" autocomplete="off"></label>
+          </div>
+          <datalist id="cbdl"></datalist><datalist id="cbdc"></datalist>
+          <div class="tb" style="margin-top:12px"><button class="bt o" id="cbad" type="button">Add entry</button></div>
+          <h3>3. Ledger &amp; summaries</h3>
+          <div class="g4">
+            <label class="fl">From date<input type="date" id="cbfr"></label>
+            <label class="fl">To date<input type="date" id="cbto"></label>
+            <label class="fl">Site<select id="cbs"></select></label>
+            <label class="fl">Classification<select id="cbc"></select></label>
+          </div>
+          <div style="margin-top:10px"><label class="fl">Search<input type="search" id="cbq" placeholder="Paid to, particular or budget head"></label></div>
+          <div class="kp" id="cbk" style="margin-top:16px"></div>
+          <div class="g3" style="margin-top:14px"><div class="tw" id="cbb1" style="max-height:250px"></div><div class="tw" id="cbb2" style="max-height:250px"></div><div class="tw" id="cbb3" style="max-height:250px"></div></div>
+          <div class="tw" id="cbt" style="margin-top:14px"></div>
+          <div class="bar"><span class="ms" id="m17" style="margin:0" role="status"></span><span class="row"><button class="bt" id="cbx" type="button">Download Excel</button><button class="bt o" id="cbpd" type="button">Download PDF</button><button class="bt g" id="cbcx" type="button">Clear all entries</button></span></div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="ft">&copy; Shutdown Planning / HR Dashboard. All rights reserved to Soumen Jana</footer>
+    <nav class="bn" aria-label="Quick links">
+      <a href="#home">Home</a>
+      <a href="#farmate">FARMATE</a>
+      <a href="#directory">Employees</a>
+      <a href="#attendance">Attendance</a>
+      <a href="#payroll">Payroll</a>
+    </nav>
+  </div>
+</div>
+
+<!-- Employee 360 Slide-Over Drawer -->
+<div class="drawer-wrap" id="emp-drawer" hidden>
+  <section class="drawer" role="dialog" aria-modal="true" aria-labelledby="ed-title">
+    <div class="drawer-hd">
+      <div><h3 id="ed-title">Employee Profile</h3><small class="mu" id="ed-sub"></small></div>
+      <button class="ib" id="ed-close" type="button" aria-label="Close profile"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="drawer-bd" id="ed-body"></div>
+  </section>
+</div>
+
+<!-- Command Palette Modal -->
+<div class="backdrop" id="cmd-modal" hidden>
+  <section class="modal" role="dialog" aria-modal="true" aria-label="Quick Jump and Search">
+    <div class="modal-hd">
+      <svg class="i"><use href="#i-sr"/></svg>
+      <input type="search" id="cmd-input" placeholder="Search module or employee name / EP number…" style="border:0;outline:none;flex:1;font-size:15px">
+      <button class="ib" id="cmd-close" type="button" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="modal-bd" id="cmd-list"></div>
+  </section>
+</div>
+
+<!-- Company & Workspace Backup Settings Modal -->
+<div class="backdrop" id="cfg-modal" hidden>
+  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="cfg-title">
+    <div class="modal-hd">
+      <strong id="cfg-title" style="flex:1">Company Settings &amp; Workspace Backup</strong>
+      <button class="ib" id="cfg-close" type="button" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="modal-bd">
+      <p class="sub" style="margin-bottom:12px">Customize the letterhead shown on PDF reports, payslips and joining forms.</p>
+      <label class="fl" style="margin-bottom:10px">Company Name<input type="text" id="cfg-co-n"></label>
+      <label class="fl" style="margin-bottom:14px">Registered Address<textarea id="cfg-co-a" rows="3"></textarea></label>
+      <div class="row" style="margin-bottom:18px">
+        <button class="bt" id="cfg-save" type="button">Save Company Details</button>
+        <button class="bt g" id="cfg-reset" type="button">Reset Default (Rotostat)</button>
+      </div>
+      <hr style="border:0;border-top:1px solid var(--ln);margin:14px 0">
+      <h3 style="margin-top:6px">Full Browser Workspace Backup</h3>
+      <p class="sub" style="margin-bottom:12px">Export Attendance, Payroll rates, Joining register, Supplier accounts, Room Rent, Cash Book, Plans &amp; Budgets into one portable <code>.json</code> file.</p>
+      <div class="row">
+        <button class="bt o" id="cfg-export-all" type="button">Export Full Workspace (.json)</button>
+        <label class="bt g" style="cursor:pointer">Restore Workspace (.json)<input type="file" id="cfg-import-all" accept=".json" hidden></label>
+        <button class="bt g" id="cfg-clear-idb" type="button">Clear Cached Master Sheet</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<!-- Bulk Payslip PIN Modal (replaces native prompt which webviews may block) -->
+<div class="backdrop" id="pin-modal" hidden>
+  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="pin-title" style="max-width:420px">
+    <div class="modal-hd">
+      <strong id="pin-title" style="flex:1">Authorize Bulk Payslip ZIP</strong>
+      <button class="ib" id="pin-close" type="button" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="modal-bd">
+      <p class="sub" style="margin-bottom:12px">Enter your Payslip Download PIN to generate and download individual PDFs packed into a supplier-wise ZIP.</p>
+      <label class="fl" style="margin-bottom:12px">Payslip PIN
+        <input type="password" id="pin-modal-input" autocomplete="off" placeholder="Enter PIN">
+      </label>
+      <p class="ms" id="pin-modal-msg" role="status"></p>
+      <div class="row" style="margin-top:12px">
+        <button class="bt" id="pin-confirm" type="button">Generate &amp; Download ZIP</button>
+        <button class="bt g" id="pin-cancel" type="button">Cancel</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script src="js/lib/exceljs.min.js" defer></script>
+<script src="js/lib/jszip.min.js" defer></script>
+<script src="js/lib/jspdf.umd.min.js" defer></script>
+<script src="js/lib/jspdf.plugin.autotable.min.js" defer></script>
+
+<script src="js/core/utils.js" defer></script>
+<script src="js/core/exports.js" defer></script>
+<script src="js/core/data-engine.js" defer></script>
+
+<script src="js/modules/home.js" defer></script>
+<script src="js/modules/analyzer.js" defer></script>
+<script src="js/modules/farmate.js" defer></script>
+<script src="js/modules/fooding.js" defer></script>
+<script src="js/modules/directory.js" defer></script>
+<script src="js/modules/joining.js" defer></script>
+<script src="js/modules/attendance.js" defer></script>
+<script src="js/modules/payroll.js" defer></script>
+<script src="js/modules/payslip.js" defer></script>
+<script src="js/modules/accounts.js" defer></script>
+<script src="js/modules/planning.js" defer></script>
+<script src="js/modules/compliance.js" defer></script>
+<script src="js/modules/cleaner.js" defer></script>
+<script src="js/modules/bank.js" defer></script>
+<script src="js/modules/project.js" defer></script>
+<script src="js/app.js" defer></script>
+</body>
+</html>
