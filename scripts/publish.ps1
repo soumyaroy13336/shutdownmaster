@@ -117,6 +117,12 @@ foreach ($f in $files) {
   }
 }
 
+if ($uploaded -eq 0 -and $treeEntries.Count -eq $remoteMap.Count) {
+  Write-Host "No file changes detected ($skipped files checked). Live site is already up to date!"
+  Write-Host "Live URL: https://$Owner.github.io/$Repo/"
+  exit 0
+}
+
 Write-Host "Uploaded $uploaded file(s), reused $skipped unchanged file(s). Creating commit..."
 $newTree = Invoke-GhJson 'POST' "repos/$Owner/$Repo/git/trees" @{ tree = $treeEntries }
 $newCommit = Invoke-GhJson 'POST' "repos/$Owner/$Repo/git/commits" @{
