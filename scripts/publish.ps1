@@ -86,7 +86,7 @@ try {
 
 $files = Get-ChildItem -Path $root -Recurse -File | Where-Object {
   $rel = $_.FullName.Substring($root.Length + 1).Replace('\', '/')
-  -not $rel.StartsWith('.git/') -and -not $rel.StartsWith('node_modules/')
+  -not $rel.StartsWith('.git/') -and -not $rel.StartsWith('node_modules/') -and -not $rel.StartsWith('.reference/') -and -not $rel.StartsWith('.antigravity/') -and -not $rel.StartsWith('.vscode/')
 }
 
 $treeEntries = @()

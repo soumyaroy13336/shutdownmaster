@@ -9,7 +9,7 @@
     farmate: 'v-fm', fooding: 'v-fd', directory: 'v-dir', joining: 'v-jn',
     attendance: 'v-at', payroll: 'v-py', register: 'v-reg', accounts: 'v-sa',
     payslip: 'v-ps', planning: 'v-pl', budget: 'v-bu', compliance: 'v-cp',
-    cleaner: 'v-cl', bank: 'v-bk', audit: 'v-bk', rooms: 'v-rr', cashbook: 'v-cb'
+    cleaner: 'v-cl', bank: 'v-bk', audit: 'v-bk', rooms: 'v-rr', cashbook: 'v-cb', uan: 'v-uan'
   };
 
   const TT = {
@@ -22,10 +22,10 @@
     planning: 'Manpower Planning', budget: 'Budget Estimator',
     compliance: 'Onboarding and Compliance', cleaner: 'Data Quality & Auto-Cleaner',
     bank: 'Bank Account Check', audit: 'Bank Details Audit',
-    rooms: 'Room Rent', cashbook: 'Cash Book'
+    rooms: 'Room Rent', cashbook: 'Cash Book', uan: 'UAN & Aadhar Directory'
   };
 
-  const NO_MASTER_REQUIRED = new Set(['home', 'payslip', 'joining', 'accounts', 'rooms', 'cashbook']);
+  const NO_MASTER_REQUIRED = new Set(['home', 'payslip', 'joining', 'accounts', 'rooms', 'cashbook', 'uan']);
 
   function closeSide() {
     $('#side')?.classList.remove('open');
@@ -111,7 +111,8 @@
       compliance: () => HR.compliance.refresh(),
       cleaner: () => HR.cleaner.refresh(),
       rooms: () => HR.project.refreshRooms(),
-      cashbook: () => HR.project.refreshCash()
+      cashbook: () => HR.project.refreshCash(),
+      uan: () => HR.uan?.refresh?.()
     };
     actions[v]?.();
   }
@@ -621,6 +622,7 @@
     HR.cleaner.init();
     HR.bank.init();
     HR.project.init();
+    HR.uan?.init?.();
     HR.bindImportModal?.();
     initModals();
     applyRoleUI(HR.getRole());

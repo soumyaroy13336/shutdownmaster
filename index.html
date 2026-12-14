@@ -57,6 +57,7 @@
 
     <div class="ng">HR and payroll</div>
     <a class="nv" href="#directory" data-go="directory"><svg class="i"><use href="#i-us"/></svg>Employee Directory</a>
+    <a class="nv" href="#uan" data-go="uan"><svg class="i"><use href="#i-sh"/></svg>UAN Directory<em>Lock</em></a>
     <a class="nv" href="#joining" data-go="joining"><svg class="i"><use href="#i-us"/></svg>Joining and Gate Pass</a>
     <a class="nv" href="#attendance" data-go="attendance"><svg class="i"><use href="#i-cal"/></svg>Attendance Register</a>
     <a class="nv" href="#payroll" data-go="payroll"><svg class="i"><use href="#i-rs"/></svg>Monthly Payroll</a>
@@ -182,6 +183,7 @@
         <h2 class="gh">HR and payroll</h2>
         <div class="tg">
           <a class="tl" href="#directory"><span class="ic"><svg class="i"><use href="#i-us"/></svg></span><span class="tag">Live</span><h3>Employee Directory 360&deg;</h3><p>Multi-filter paginated directory with slide-over 360&deg; profile drawer and instant exports.</p></a>
+          <a class="tl" href="#uan"><span class="ic p"><svg class="i"><use href="#i-sh"/></svg></span><span class="tag new">Locked</span><h3>UAN &amp; Aadhar Directory</h3><p>Password-protected UAN &harr; Aadhaar lookup, local Excel/CSV/PDF upload, upload history &amp; 5-sheet Excel export.</p></a>
           <a class="tl" href="#joining"><span class="ic t"><svg class="i"><use href="#i-us"/></svg></span><span class="tag">Live</span><h3>Joining and Gate Pass</h3><p>Joining forms, duplicate Aadhaar cross-check, gate pass expiry radar and printable PDF.</p></a>
           <a class="tl" href="#attendance"><span class="ic r"><svg class="i"><use href="#i-cal"/></svg></span><span class="tag">Live</span><h3>Attendance Register</h3><p>Daily register + interactive 1–31 monthly grid editor, Excel import, and PDF/Excel summaries.</p></a>
           <a class="tl" href="#payroll"><span class="ic x"><svg class="i"><use href="#i-rs"/></svg></span><span class="tag">Live</span><h3>Monthly Payroll</h3><p>Paid days &amp; OT from attendance, salary register, bank advice &amp; bulk supplier payslip ZIP.</p></a>
@@ -844,6 +846,87 @@
           <div class="bar"><span class="ms" id="m17" style="margin:0" role="status"></span><span class="row"><button class="bt" id="cbx" type="button">Download Excel</button><button class="bt o" id="cbpd" type="button">Download PDF</button><button class="bt g" id="cbcx" type="button">Clear all entries</button></span></div>
         </section>
       </div>
+
+      <!-- UAN & AADHAR DIRECTORY -->
+      <div class="view" id="v-uan" hidden>
+        <section class="cd">
+          <div class="sh">
+            <span class="no"><svg class="i"><use href="#i-sh"/></svg></span>
+            <div style="flex:1">
+              <h2>UAN &amp; Aadhar Directory</h2>
+              <p class="sub">Password-protected Aadhar &harr; UAN directory. Unlock to search records, upload Excel/CSV/PDF files, view history &amp; export.</p>
+            </div>
+            <button class="bt g s" id="uan-lk" type="button" hidden>Lock Directory</button>
+          </div>
+
+          <div class="pn uan-gate" id="uan-lp">
+            <strong id="uan-lp-title">UAN Directory is Password Protected</strong>
+            <p class="sub" id="uan-lp-desc" style="margin:4px 0 10px">Enter the password to access Search, Local Import, Upload History, and Excel Export.</p>
+            <div class="row">
+              <input id="uan-pw" type="password" placeholder="Enter directory password" autocomplete="off" style="flex:1;min-width:200px">
+              <button id="uan-go" class="bt" type="button">Unlock</button>
+            </div>
+            <p id="uan-gerr" class="ms e" style="min-height:18px;margin-top:6px" role="status"></p>
+          </div>
+
+          <div id="uan-body" hidden>
+            <div id="uan-msg"></div>
+            <div class="uan-stats" id="uan-st"></div>
+
+            <div class="uan-tabs" id="uan-tabs" role="tablist">
+              <button type="button" id="uan-bs" class="on" role="tab">Search</button>
+              <button type="button" id="uan-bi" role="tab">Import (Local Upload)</button>
+              <button type="button" id="uan-bh" role="tab">History &amp; Export</button>
+            </div>
+
+            <!-- Search Tab -->
+            <section id="uan-ts" style="margin-top:14px">
+              <div class="pn">
+                <div class="tb" style="justify-content:space-between;margin-bottom:8px">
+                  <strong style="margin-right:0">Search Saved UAN &amp; Aadhar Records</strong>
+                  <label class="ck"><input type="checkbox" id="uan-mask"> Mask numbers (show last 4 digits only)</label>
+                </div>
+                <input id="uan-q" type="search" inputmode="search" placeholder="Type any Aadhar digits, UAN digits, or name for live suggestions..." autocomplete="off" style="width:100%;margin-bottom:8px">
+                <div class="uan-sug" id="uan-sug" hidden></div>
+                <div class="tw" id="uan-res" style="margin-top:8px"></div>
+              </div>
+              <p class="nt" style="margin-top:10px"><b>Conflict rule:</b> Conflict means the same Aadhar has different UANs, or the same UAN has different Aadhars. All rows are kept for review; nothing is merged or deleted automatically.</p>
+            </section>
+
+            <!-- Local Import Tab -->
+            <section id="uan-ti" hidden style="margin-top:14px">
+              <div class="pn">
+                <label class="dz" id="uan-dz">
+                  <span class="uc"><svg class="i"><use href="#i-up"/></svg></span>
+                  <strong>Drop raw files here or click to choose</strong>
+                  <small>Excel (.xlsx, .xls), CSV or text-based PDF &middot; multiple files and all worksheets are read locally</small>
+                  <input id="uan-fi" type="file" multiple accept=".xlsx,.xls,.csv,.pdf" hidden>
+                </label>
+                <p class="sub" style="margin-top:10px">Aadhar and UAN are checked for 12 digits only (format check, not official UIDAI/EPFO verification). Nothing is saved until you confirm.</p>
+                <label class="ck" style="margin-top:8px"><input type="checkbox" id="uan-re"> Import files again even if already imported (repeat counts will increase)</label>
+              </div>
+              <div id="uan-imp" style="margin-top:12px"></div>
+            </section>
+
+            <!-- History & Export Tab -->
+            <section id="uan-th" hidden style="margin-top:14px">
+              <div class="pn" style="margin-bottom:12px">
+                <div class="row" style="justify-content:space-between">
+                  <div>
+                    <strong>Export Full UAN Directory (5-Sheet Excel)</strong>
+                    <p class="sub" style="margin-top:3px">Sheets: <code>UAN Directory</code>, <code>Conflicts</code>, <code>Missing Aadhar or UAN</code>, <code>Summary</code>, and <code>Upload History</code>.</p>
+                  </div>
+                  <button class="bt" id="uan-ex" type="button">Download full directory as Excel</button>
+                </div>
+              </div>
+              <div class="pn">
+                <strong style="display:block;margin-bottom:8px">Upload History</strong>
+                <div class="tw" id="uan-hist"></div>
+              </div>
+            </section>
+          </div>
+        </section>
+      </div>
     </main>
 
     <footer class="ft">&copy; Shutdown Planning / HR Dashboard. All rights reserved to Soumen Jana</footer>
@@ -1128,6 +1211,8 @@
 </div>
 
 <script src="js/lib/exceljs.min.js" defer></script>
+<script src="js/lib/xlsx.full.min.js" defer></script>
+<script src="js/lib/pdf.min.js" defer></script>
 <script src="js/lib/jszip.min.js" defer></script>
 <script src="js/lib/jspdf.umd.min.js" defer></script>
 <script src="js/lib/jspdf.plugin.autotable.min.js" defer></script>
@@ -1151,6 +1236,7 @@
 <script src="js/modules/cleaner.js" defer></script>
 <script src="js/modules/bank.js" defer></script>
 <script src="js/modules/project.js" defer></script>
+<script src="js/modules/uan.js" defer></script>
 <script src="js/app.js" defer></script>
 </body>
 </html>
