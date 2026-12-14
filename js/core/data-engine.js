@@ -34,11 +34,9 @@
     const ix = (a, b) => headers.findIndex((h) => a.test(h) && !(b && b.test(h)));
     let sc = ix(/^supplier$/i);
     if (sc < 0) sc = ix(/supplier|contractor|vendor/i);
-    sc = Math.max(sc, 0);
 
     let tc = ix(/^(trade|designation)$/i);
     if (tc < 0) tc = ix(/trade|designation|skill|category/i);
-    if (tc < 0) tc = Math.max(headers.findIndex((_, i) => i !== sc), 0);
 
     let fn = ix(/^emp(loyee)?\s*name$/i);
     if (fn < 0) fn = ix(/name/i, /father|bank|supplier/i);
@@ -64,21 +62,76 @@
       ac: ix(/account\s*check/i),
       fr: ix(/^remarks?$/i),
       es: ix(/esic/i),
-      dr: ix(/(day|daily)\s*(rate|wage)|rate\s*(per|\/)\s*day|^rate$/i)
+      dr: ix(/(day|daily)\s*(rate|wage)|rate\s*(per|\/)\s*day|^rate$/i),
+      gp_exp: ix(/(pass|gp).*exp|expiry\s*date/i),
+      gp_iss: ix(/(pass|gp).*iss|issue\s*date/i)
     };
   };
 
-  HR.buildDataset = function (fileName, headers, rows, sheetNames = ['MASTER'], activeSheetIdx = 0, isSample = false) {
+  HR.computeFingerprint = (name, headers, rows) => {
+    const sample = rows.slice(0, 5).map((r) => r.slice(0, 6).join('|')).join('~');
+    return `${String(name || '')}::${headers.join(',')}::${rows.length}::${sample}`;
+  };
+
+  HR.assignRowUids = function (D) {
+    const pid = D.projectId || HR.getProjectId() || 'default';
+    const epSeen = new Map();
+    const nmSeen = new Map();
+    let dupEpCount = 0;
+    let blankEpCount = 0;
+    const uids = [];
+    const uidMap = new Map();
+
+    D.rows.forEach((r, idx) => {
+      const ep = D.fe >= 0 ? String(r[D.fe] ?? '').trim() : '';
+      let uid;
+      if (ep) {
+        const occ = (epSeen.get(ep) || 0) + 1;
+        epSeen.set(ep, occ);
+        if (occ > 1) dupEpCount++;
+        uid = occ === 1 ? `${pid}::ep:${ep}` : `${pid}::ep:${ep}#${occ}`;
+      } else {
+        blankEpCount++;
+        const nmk = [D.fn >= 0 ? r[D.fn] : '', D.sc >= 0 ? r[D.sc] : ''].map((x) => HR.key(x ?? '')).join('|') || ('ROW' + idx);
+        const occ = (nmSeen.get(nmk) || 0) + 1;
+        nmSeen.set(nmk, occ);
+        uid = `${pid}::nm:${nmk}#${occ}`;
+      }
+      uids.push(uid);
+      uidMap.set(uid, r);
+      try {
+        Object.defineProperty(r, '_uid', { value: uid, writable: true, configurable: true, enumerable: false });
+      } catch (e) {
+        r._uid = uid;
+      }
+    });
+
+    D.uids = uids;
+    D.uidMap = uidMap;
+    D.epStats = { dupEpCount, blankEpCount };
+    return D;
+  };
+
+  HR.buildDataset = function (fileName, headers, rows, sheetNames = ['MASTER'], activeSheetIdx = 0, isSample = false, colOverride = null, projMeta = {}) {
     const cleanHeaders = headers.map((h, i) => String(h || '').trim() || ('Column ' + (i + 1)));
-    const cols = HR.detectColumns(cleanHeaders);
+    const detected = HR.detectColumns(cleanHeaders);
+    const cols = colOverride ? { ...detected, ...colOverride } : detected;
+    if (cols.tc >= 0 && cols.fg !== cols.tc) cols.fg = cols.tc;
+    const base = fileName.replace(/\.[^.]+$/, '');
+    const projectId = projMeta.projectId || (isSample ? 'demo-sample' : ('proj-' + (base.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'default')));
+    const projectName = projMeta.projectName || (isSample ? 'Demo Shutdown Project' : base);
+
     const D = {
       name: fileName,
-      base: fileName.replace(/\.[^.]+$/, ''),
+      base,
       headers: cleanHeaders,
       rows,
       sheetNames,
       activeSheetIdx,
       isSample,
+      projectId,
+      projectName,
+      fingerprint: HR.computeFingerprint(fileName, cleanHeaders, rows),
       ...cols
     };
     D._bi = null;
@@ -87,6 +140,13 @@
     HR.D = D;
     HR.S = null;
     HR.selC = new Set(cleanHeaders.keys());
+    HR.setActiveProject(projectId, projectName, {
+      fileName,
+      sheetName: sheetNames[activeSheetIdx] || 'MASTER',
+      rowCount: rows.length,
+      fingerprint: D.fingerprint
+    });
+    HR.assignRowUids(D);
     HR.groupSuppliers();
     return D;
   };
@@ -98,7 +158,7 @@
     HR.G = new Map();
     const list = activeOnly ? D.rows.filter((r) => !HR.isExitedRow(r, D)) : D.rows;
     list.forEach((r) => {
-      const k = HR.key(r[D.sc]);
+      const k = HR.key(D.sc >= 0 ? r[D.sc] : '');
       if (!HR.G.has(k)) HR.G.set(k, []);
       HR.G.get(k).push(r);
     });
@@ -148,6 +208,17 @@
         name: D.name,
         headers: D.headers,
         rows: D.rows.map((r) => [...r]),
+        uids: D.uids ? [...D.uids] : null,
+        cols: {
+          sc: D.sc, tc: D.tc, fg: D.fg, fe: D.fe, fn: D.fn, ff: D.ff, fdb: D.fdb,
+          fa: D.fa, fc: D.fc, fu: D.fu, fo: D.fo, fw: D.fw, bp: D.bp, ba: D.ba,
+          bf: D.bf, bn: D.bn, fg_st: D.fg_st, ac: D.ac, fr: D.fr, es: D.es, dr: D.dr,
+          gp_exp: D.gp_exp, gp_iss: D.gp_iss
+        },
+        projectId: D.projectId,
+        projectName: D.projectName,
+        datePref: HR.datePref,
+        fingerprint: D.fingerprint,
         sheetNames: D.sheetNames,
         activeSheetIdx: D.activeSheetIdx,
         savedAt: Date.now()
@@ -157,6 +228,106 @@
 
     // Trigger all listeners / modules safely
     HR.onMasterLoaded?.();
+  };
+
+  HR.persistCurrentMaster = async function () {
+    const D = HR.D;
+    if (!D) return;
+    HR.groupSuppliers();
+    HR.assignRowUids(D);
+    if (!D.isSample) {
+      await HR.idbSet('masterWorkbook', {
+        name: D.name,
+        headers: D.headers,
+        rows: D.rows.map((r) => [...r]),
+        uids: D.uids ? [...D.uids] : null,
+        cols: {
+          sc: D.sc, tc: D.tc, fg: D.fg, fe: D.fe, fn: D.fn, ff: D.ff, fdb: D.fdb,
+          fa: D.fa, fc: D.fc, fu: D.fu, fo: D.fo, fw: D.fw, bp: D.bp, ba: D.ba,
+          bf: D.bf, bn: D.bn, fg_st: D.fg_st, ac: D.ac, fr: D.fr, es: D.es, dr: D.dr,
+          gp_exp: D.gp_exp, gp_iss: D.gp_iss
+        },
+        projectId: D.projectId,
+        projectName: D.projectName,
+        datePref: HR.datePref,
+        fingerprint: D.fingerprint,
+        sheetNames: D.sheetNames,
+        activeSheetIdx: D.activeSheetIdx,
+        savedAt: Date.now()
+      });
+    }
+    HR.onMasterLoaded?.();
+  };
+
+  HR.syncJoiningRecord = async function (jn) {
+    const D = HR.D;
+    if (!D || !jn || !jn['Emp name']) return { linked: false, reason: 'Load a Master Sheet first or upload one to link workforce.' };
+    const cleanNum = (s) => String(s || '').replace(/\D/g, '');
+    const aad = cleanNum(jn['Aadhaar no']);
+    const ep = String(jn['EP no'] || '').trim();
+
+    let hitIdx = -1;
+    if (ep && D.fe >= 0) {
+      hitIdx = D.rows.findIndex((r) => String(r[D.fe] ?? '').trim().toLowerCase() === ep.toLowerCase());
+    }
+    if (hitIdx < 0 && aad && D.fa >= 0) {
+      hitIdx = D.rows.findIndex((r) => cleanNum(r[D.fa]) === aad);
+    }
+
+    const ensureCol = (key, label) => {
+      if (D[key] != null && D[key] >= 0) return D[key];
+      const idx = D.headers.length;
+      D.headers.push(label);
+      D[key] = idx;
+      D.rows.forEach((r) => r.push(''));
+      HR.selC.add(idx);
+      return idx;
+    };
+
+    const gCol = ensureCol('fg_st', 'GATE PASS STATUS');
+    const expCol = ensureCol('gp_exp', 'Gate Pass Expiry');
+    const issCol = ensureCol('gp_iss', 'Gate Pass Issue Date');
+    const gpVal = jn['Pass status'] === 'Issued' ? 'Valid' : (jn['Pass status'] || 'Pending');
+
+    const applyFields = (row) => {
+      const setIf = (idx, val) => { if (idx >= 0 && val) row[idx] = val; };
+      setIf(D.fn, jn['Emp name']);
+      setIf(D.ff, jn['Father name']);
+      setIf(D.fdb, jn['DOB']);
+      setIf(D.fa, jn['Aadhaar no']);
+      setIf(D.fc, jn['Mobile 1']);
+      setIf(D.fu, jn['UAN no']);
+      setIf(D.es, jn['ESIC no']);
+      setIf(D.fw, jn['Work Order']);
+      setIf(D.tc, jn['Worker type']);
+      if (jn['Supplier']) setIf(D.sc, jn['Supplier']);
+      setIf(D.ba, jn['Bank account no']);
+      setIf(D.bf, jn['IFSC code']);
+      setIf(D.bn, jn['Bank name']);
+      row[gCol] = gpVal;
+      if (jn['Issue date']) row[issCol] = jn['Issue date'];
+      if (jn['Expiry date']) row[expCol] = jn['Expiry date'];
+    };
+
+    if (hitIdx >= 0) {
+      const target = D.rows[hitIdx];
+      const prevStatus = target[gCol] || '';
+      applyFields(target);
+      HR.audit('JOINING_SYNC_UPDATE', `${jn['Emp name']} (Row ${hitIdx + 1})`, prevStatus, gpVal, 'Synced from Joining & Gate Pass');
+      await HR.persistCurrentMaster();
+      return { linked: true, mode: 'updated', rowIdx: hitIdx, uid: HR.getRowUid(target, hitIdx) };
+    }
+
+    const row = Array(D.headers.length).fill('');
+    if (D.fe >= 0) row[D.fe] = ep || ('JN' + String(D.rows.length + 1).padStart(4, '0'));
+    if (D.fo >= 0) row[D.fo] = jn['Issue date'] || HR.fmtDate(new Date());
+    if (D.sc >= 0 && !row[D.sc]) row[D.sc] = jn['Supplier'] || jn['Plant name'] || 'DIRECT / SITE JOINING';
+    applyFields(row);
+    row.rn = D.rows.length + 2;
+    D.rows.push(row);
+    HR.audit('JOINING_SYNC_ADD', `${jn['Emp name']}`, 'New Joining', gpVal, 'Added active worker from Joining Register');
+    await HR.persistCurrentMaster();
+    return { linked: true, mode: 'added', rowIdx: D.rows.length - 1, uid: HR.getRowUid(row, D.rows.length - 1) };
   };
 
   HR.parseWorksheetAt = function (wb, idx) {
@@ -183,7 +354,231 @@
     return { headers, rows: projected, sheetNames: sheets.map((s) => s.name) };
   };
 
-  HR.loadWorkbookFile = async function (file) {
+  let PENDING_IMPORT = null;
+
+  const IMPORT_MAP_FIELDS = [
+    ['sc', 'Supplier *', true],
+    ['fn', 'Emp Name *', true],
+    ['fe', 'EP Number', false],
+    ['tc', 'Designation / Trade', false],
+    ['fw', 'Work Order', false],
+    ['fo', 'Date of Joining (DOJ)', false],
+    ['fdb', 'Date of Birth (DOB)', false],
+    ['fa', 'Aadhaar No', false],
+    ['fu', 'UAN No', false],
+    ['es', 'ESIC No', false],
+    ['fc', 'Contact No', false],
+    ['dr', 'Daily Rate', false],
+    ['ba', 'Bank Account No', false],
+    ['bf', 'IFSC Code', false],
+    ['bn', 'Bank Name', false],
+    ['bp', 'Name as per Bank', false],
+    ['fg_st', 'Gate Pass Status', false],
+    ['fr', 'Remarks / Exit Status', false]
+  ];
+
+  function analyzeImportPreview(fileName, headers, rows, cols, datePref, targetProjId) {
+    const diagnostics = {
+      missingReq: IMPORT_MAP_FIELDS.filter(([k, , req]) => req && (cols[k] == null || cols[k] < 0)).map((x) => x[1]),
+      blankEp: 0,
+      dupEp: 0,
+      sciIds: 0,
+      badDates: 0
+    };
+    const epSeen = new Map();
+    const idCols = [cols.fe, cols.fa, cols.fu, cols.ba].filter((c) => c >= 0);
+
+    rows.forEach((r) => {
+      const ep = cols.fe >= 0 ? String(r[cols.fe] ?? '').trim() : '';
+      if (!ep) diagnostics.blankEp++;
+      else {
+        const occ = (epSeen.get(ep) || 0) + 1;
+        epSeen.set(ep, occ);
+        if (occ > 1) diagnostics.dupEp++;
+      }
+      idCols.forEach((ci) => {
+        const val = String(r[ci] ?? '').trim();
+        if (/e\+\d+/i.test(val) || (ci === cols.fa && /^\d{12,16}$/.test(val) && /0000$/.test(val))) diagnostics.sciIds++;
+      });
+      if (cols.fo >= 0 && r[cols.fo] && !HR.parseDateSmart(r[cols.fo], datePref)) diagnostics.badDates++;
+    });
+
+    // Diff against existing dataset if same project
+    let diff = null;
+    if (HR.D && !HR.D.isSample && HR.D.projectId === targetProjId) {
+      const curEps = new Set(HR.D.rows.map((r) => HR.D.fe >= 0 ? String(r[HR.D.fe] ?? '').trim() : '').filter(Boolean));
+      const newEps = new Set(rows.map((r) => cols.fe >= 0 ? String(r[cols.fe] ?? '').trim() : '').filter(Boolean));
+      let added = 0, kept = 0, removed = 0;
+      newEps.forEach((e) => (curEps.has(e) ? kept++ : added++));
+      curEps.forEach((e) => { if (!newEps.has(e)) removed++; });
+      diff = { added, kept, removed, curTotal: HR.D.rows.length, newTotal: rows.length };
+    }
+    return { diagnostics, diff };
+  }
+
+  function renderImportPreviewModal() {
+    if (!PENDING_IMPORT) return;
+    const { fileName, wb, parsed, sheetIdx, cols, datePref, projId, linkExisting } = PENDING_IMPORT;
+    const $ = HR.$;
+    const headers = parsed.headers;
+    const rows = parsed.rows;
+    const targetPid = linkExisting && $('#imp-link-pid')?.value ? $('#imp-link-pid').value : projId;
+    const { diagnostics, diff } = analyzeImportPreview(fileName, headers, rows, cols, datePref, targetPid);
+
+    $('#imp-meta').textContent = `${fileName} \u00B7 ${HR.N(rows.length)} rows \u00B7 ${headers.length} columns`;
+
+    const selSh = $('#imp-sheet');
+    if (selSh) {
+      selSh.innerHTML = parsed.sheetNames.map((nm, i) => `<option value="${i}"${i === sheetIdx ? ' selected' : ''}>${HR.E(nm)}</option>`).join('');
+    }
+    if ($('#imp-datefmt')) $('#imp-datefmt').value = datePref;
+
+    // Project selector
+    const projects = Object.values(HR.getProjects()).filter((p) => p.id && p.id !== 'demo-sample');
+    if ($('#imp-link-pid')) {
+      $('#imp-link-pid').innerHTML = projects.length
+        ? projects.map((p) => `<option value="${HR.E(p.id)}">${HR.E(p.name || p.id)} (${p.id})</option>`).join('')
+        : '<option value="default">Default Project (default)</option>';
+    }
+    if ($('#imp-proj-name') && !$('#imp-proj-name').dataset.edited) {
+      $('#imp-proj-name').value = PENDING_IMPORT.projName;
+    }
+    $('#imp-link-wrap').hidden = !linkExisting;
+    $('#imp-new-wrap').hidden = !!linkExisting;
+
+    // Column mapper selects
+    const optHtml = '<option value="-1">(Not Mapped)</option>' + headers.map((h, i) => `<option value="${i}">${HR.E(h)} (Col ${i + 1})</option>`).join('');
+    $('#imp-map-grid').innerHTML = IMPORT_MAP_FIELDS.map(([key, label, req]) => {
+      const val = cols[key] ?? -1;
+      const bad = req && val < 0;
+      return `<label class="fl" style="${bad ? 'color:var(--er)' : ''}">${HR.E(label)}${bad ? ' [MISSING]' : ''}<select data-imp-col="${key}" style="${bad ? 'border-color:var(--er)' : ''}">${optHtml}</select></label>`;
+    }).join('');
+    IMPORT_MAP_FIELDS.forEach(([key]) => {
+      const el = $(`[data-imp-col="${key}"]`);
+      if (el) {
+        el.value = String(cols[key] ?? -1);
+        el.onchange = () => {
+          PENDING_IMPORT.cols[key] = +el.value;
+          renderImportPreviewModal();
+        };
+      }
+    });
+
+    // Diagnostics & diff alerts
+    const alerts = [];
+    if (diagnostics.missingReq.length) alerts.push(`<span class="pl no">Missing required: ${HR.E(diagnostics.missingReq.join(', '))}</span>`);
+    if (diagnostics.dupEp) alerts.push(`<span class="pl wn">${diagnostics.dupEp} Duplicate EP rows (isolated per assignment ID)</span>`);
+    if (diagnostics.blankEp) alerts.push(`<span class="pl wn">${diagnostics.blankEp} Blank EP rows</span>`);
+    if (diagnostics.sciIds) alerts.push(`<span class="pl no">${diagnostics.sciIds} IDs in scientific notation / lost digits &mdash; format Aadhaar/A/C as Text in Excel!</span>`);
+    if (diagnostics.badDates) alerts.push(`<span class="pl wn">${diagnostics.badDates} dates could not be parsed with ${datePref}</span>`);
+    if (!alerts.length) alerts.push('<span class="pl ok">All required columns &amp; ID formats look clean</span>');
+    if (diff) alerts.push(`<span class="pl in">Diff vs current project: +${diff.added} new \u00B7 ${diff.kept} matched \u00B7 ${diff.removed} removed</span>`);
+    $('#imp-alerts').innerHTML = alerts.join(' ');
+
+    // First 5 rows preview with parsed Date preview
+    const previewCols = ['sc', 'fe', 'fn', 'tc', 'fw', 'fo', 'fdb', 'fa', 'ba', 'bf']
+      .map((k) => [k, cols[k], IMPORT_MAP_FIELDS.find((x) => x[0] === k)?.[1] || k])
+      .filter((x) => x[1] >= 0);
+    const sampleRows = rows.slice(0, 5);
+    $('#imp-preview').innerHTML = previewCols.length && sampleRows.length
+      ? `<table><thead><tr><th>#</th>${previewCols.map(([, , lbl]) => `<th>${HR.E(lbl.replace(' *', ''))}</th>`).join('')}</tr></thead><tbody>` +
+        sampleRows.map((r, ri) => `<tr><td>${ri + 1}</td>${previewCols.map(([k, ci]) => {
+          const raw = String(r[ci] ?? '');
+          if (k === 'fo' || k === 'fdb') {
+            const parsedDt = HR.fmtDateReadable(r[ci], datePref);
+            return `<td>${HR.E(raw)}${parsedDt ? ` <br><small style="color:var(--ok)">&rarr; ${HR.E(parsedDt)}</small>` : (raw ? ' <small style="color:var(--er)">(Invalid)</small>' : '')}</td>`;
+          }
+          return `<td>${HR.E(raw)}</td>`;
+        }).join('')}</tr>`).join('') + '</tbody></table>'
+      : '<p class="mu" style="padding:10px">Map at least Supplier and Employee Name to preview rows.</p>';
+
+    $('#imp-confirm').disabled = diagnostics.missingReq.length > 0 || (linkExisting && !$('#imp-link-confirm')?.checked);
+  }
+
+  HR.openImportPreview = function (fileName, wb, sheetIdx) {
+    const $ = HR.$;
+    const parsed = HR.parseWorksheetAt(wb, sheetIdx);
+    const cols = HR.detectColumns(parsed.headers);
+    const base = fileName.replace(/\.[^.]+$/, '');
+    const defaultPid = 'proj-' + (base.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'default');
+    const existsSame = !!(HR.D && !HR.D.isSample && (HR.D.projectId === defaultPid || HR.D.name === fileName));
+
+    PENDING_IMPORT = {
+      fileName,
+      wb,
+      parsed,
+      sheetIdx,
+      cols,
+      datePref: HR.datePref || 'auto',
+      projId: defaultPid,
+      projName: base,
+      linkExisting: existsSame && HR.D?.projectId !== defaultPid
+    };
+
+    if (!$('#imp-modal')) return false;
+    $('#imp-mode-new').checked = !PENDING_IMPORT.linkExisting;
+    $('#imp-mode-link').checked = !!PENDING_IMPORT.linkExisting;
+    if ($('#imp-link-confirm')) $('#imp-link-confirm').checked = false;
+    if ($('#imp-proj-name')) delete $('#imp-proj-name').dataset.edited;
+
+    renderImportPreviewModal();
+    $('#imp-modal').hidden = false;
+    return true;
+  };
+
+  HR.bindImportModal = function () {
+    const $ = HR.$;
+    if (!$('#imp-modal')) return;
+    $('#imp-close').onclick = $('#imp-cancel').onclick = () => {
+      $('#imp-modal').hidden = true;
+      PENDING_IMPORT = null;
+    };
+    $('#imp-sheet').onchange = () => {
+      if (!PENDING_IMPORT) return;
+      const idx = +$('#imp-sheet').value;
+      PENDING_IMPORT.sheetIdx = idx;
+      PENDING_IMPORT.parsed = HR.parseWorksheetAt(PENDING_IMPORT.wb, idx);
+      PENDING_IMPORT.cols = HR.detectColumns(PENDING_IMPORT.parsed.headers);
+      renderImportPreviewModal();
+    };
+    $('#imp-datefmt').onchange = () => {
+      if (!PENDING_IMPORT) return;
+      PENDING_IMPORT.datePref = $('#imp-datefmt').value;
+      renderImportPreviewModal();
+    };
+    $('#imp-mode-new').onchange = $('#imp-mode-link').onchange = () => {
+      if (!PENDING_IMPORT) return;
+      PENDING_IMPORT.linkExisting = $('#imp-mode-link').checked;
+      renderImportPreviewModal();
+    };
+    if ($('#imp-link-confirm')) $('#imp-link-confirm').onchange = renderImportPreviewModal;
+    if ($('#imp-link-pid')) $('#imp-link-pid').onchange = renderImportPreviewModal;
+    if ($('#imp-proj-name')) {
+      $('#imp-proj-name').oninput = () => {
+        if (!PENDING_IMPORT) return;
+        $('#imp-proj-name').dataset.edited = '1';
+        PENDING_IMPORT.projName = $('#imp-proj-name').value.trim() || PENDING_IMPORT.fileName.replace(/\.[^.]+$/, '');
+        PENDING_IMPORT.projId = 'proj-' + (PENDING_IMPORT.projName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'default');
+      };
+    }
+    $('#imp-confirm').onclick = async () => {
+      if (!PENDING_IMPORT) return;
+      const P = PENDING_IMPORT;
+      HR.setDatePref(P.datePref);
+      const pid = P.linkExisting ? ($('#imp-link-pid').value || 'default') : P.projId;
+      const pname = P.linkExisting ? (HR.getProjects()[pid]?.name || pid) : P.projName;
+      HR.rawWorkbook = P.wb;
+      HR.buildDataset(P.fileName, P.parsed.headers, P.parsed.rows, P.parsed.sheetNames, P.sheetIdx, false, P.cols, { projectId: pid, projectName: pname });
+      $('#imp-modal').hidden = true;
+      PENDING_IMPORT = null;
+      HR.audit('MASTER_IMPORT', `${HR.D.name} (${pid})`, '', `${HR.D.rows.length} rows (${HR.D.epStats.dupEpCount} dup EP, ${HR.D.epStats.blankEpCount} blank EP)`, `Date format: ${HR.datePref}`);
+      await HR.applyParsedSheetToUI(true);
+      HR.say('#m1', `Loaded ${HR.N(HR.D.rows.length)} records (${HR.N(HR.G.size)} suppliers) into project "${pname}".`, 'ok');
+      HR.toast(`Imported ${HR.N(HR.D.rows.length)} records into ${pname}`, 'ok');
+    };
+  };
+
+  HR.loadWorkbookFile = async function (file, opts = {}) {
     if (!/\.xls[xm]$/i.test(file.name)) {
       return HR.say('#m1', 'Please choose an .xlsx or .xlsm file.', 1);
     }
@@ -197,11 +592,18 @@
       if (!sheets.length) throw new Error('No worksheets with data rows were found.');
       let idx = sheets.findIndex((s) => /^master$/i.test(s.name.trim()));
       if (idx < 0) idx = 0;
+
+      if (!opts.skipPreview && HR.$('#imp-modal')) {
+        HR.openImportPreview(file.name, wb, idx);
+        HR.say('#m1', 'Preview ready — verify column mapping, date format & project scope to confirm import.');
+        return;
+      }
+
       HR.rawWorkbook = wb;
       const parsed = HR.parseWorksheetAt(wb, idx);
       HR.buildDataset(file.name, parsed.headers, parsed.rows, parsed.sheetNames, idx, false);
       await HR.applyParsedSheetToUI(true);
-      HR.say('#m1', `Loaded ${HR.N(HR.D.rows.length)} records across ${HR.N(HR.G.size)} suppliers (${HR.D.headers.length} columns) from "${parsed.sheetNames[idx]}". Auto-saved in browser cache.`, 'ok');
+      HR.say('#m1', `Loaded ${HR.N(HR.D.rows.length)} records across ${HR.N(HR.G.size)} suppliers (${HR.D.headers.length} columns) from "${parsed.sheetNames[idx]}".`, 'ok');
       HR.toast(`Loaded ${HR.N(HR.D.rows.length)} employee records`, 'ok');
     } catch (e) {
       HR.say('#m1', 'Could not read file: ' + (e && e.message ? e.message : e), 1);
@@ -212,7 +614,7 @@
     if (!HR.rawWorkbook || !HR.D) return;
     try {
       const parsed = HR.parseWorksheetAt(HR.rawWorkbook, idx);
-      HR.buildDataset(HR.D.name, parsed.headers, parsed.rows, parsed.sheetNames, idx, false);
+      HR.buildDataset(HR.D.name, parsed.headers, parsed.rows, parsed.sheetNames, idx, false, null, { projectId: HR.D.projectId, projectName: HR.D.projectName });
       await HR.applyParsedSheetToUI(true);
       HR.say('#m1', `Switched to "${parsed.sheetNames[idx]}" (${HR.N(HR.D.rows.length)} records).`, 'ok');
     } catch (e) {
@@ -223,14 +625,20 @@
   HR.restoreCachedMaster = async function () {
     const cached = await HR.idbGet('masterWorkbook');
     if (!cached || !cached.headers || !cached.rows) return false;
+    if (cached.datePref) HR.setDatePref(cached.datePref);
     const rows = cached.rows.map((r, i) => {
       const a = [...r];
       a.rn = i + 2;
       return a;
     });
-    HR.buildDataset(cached.name, cached.headers, rows, cached.sheetNames || ['MASTER'], cached.activeSheetIdx || 0, false);
+    HR.buildDataset(
+      cached.name, cached.headers, rows,
+      cached.sheetNames || ['MASTER'], cached.activeSheetIdx || 0, false,
+      cached.cols || null,
+      { projectId: cached.projectId, projectName: cached.projectName }
+    );
     await HR.applyParsedSheetToUI(false);
-    HR.say('#m1', `Restored "${cached.name}" from browser cache (${HR.N(rows.length)} records). Upload a new file anytime to replace.`, 'ok');
+    HR.say('#m1', `Restored "${cached.name}" (${HR.D.projectName}) from browser cache (${HR.N(rows.length)} records). Upload a new file anytime to replace.`, 'ok');
     return true;
   };
 

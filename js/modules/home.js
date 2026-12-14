@@ -32,7 +32,7 @@
     const R = sel.value === '*' ? baseRows : (Gmap.get(sel.value) || []);
     const has = (r, i) => i >= 0 && String(r[i] ?? '').trim() !== '' && String(r[i]).trim() !== '#N/A';
     const g = D.fg_st;
-    const valid = (r) => HR.isValidGatePass(r[g]);
+    const valid = (r) => HR.isWorkerCurrentlyValidGatePass(r, D);
 
     const checks = [
       ['Aadhaar', D.fa],

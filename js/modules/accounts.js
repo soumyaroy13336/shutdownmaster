@@ -196,6 +196,42 @@
       ? { title, sub: `Period: ${f || 'start'} to ${t || 'latest'} | Payable = Net ${ic ? '+ Commission ' : ''}- Advance | ${HR.meta()}`, hd, rows: [...rows, tot], su }
       : null;
     $('#axx').disabled = $('#axp').disabled = !AXV;
+
+    // Cross-compare against Monthly Payroll when Master Sheet is loaded
+    if ($('#ax-recon')) {
+      if (HR.D && HR.payroll?.getApprovedTotalsBySupplier) {
+        const payM = f || t || $('#pym')?.value || new Date().toISOString().slice(0, 7);
+        const payMap = HR.payroll.getApprovedTotalsBySupplier(payM);
+        const stmtBySup = new Map();
+        L.forEach((e) => {
+          const prev = stmtBySup.get(e.s) || { g: 0, pay: 0 };
+          prev.g = r2(prev.g + e.g);
+          prev.pay = r2(prev.pay + e.pay);
+          stmtBySup.set(e.s, prev);
+        });
+        const allSups = [...new Set([...payMap.keys(), ...stmtBySup.keys()])].sort(HR.ord);
+        const compRows = allSups
+          .filter((k) => su === '*' || k === su)
+          .map((k) => {
+            const pRec = payMap.get(k) || { gross: 0, net: 0, ctc: 0 };
+            const sRec = stmtBySup.get(k) || { g: 0, pay: 0 };
+            const diff = r2(sRec.pay - pRec.net);
+            return [HR.lab(k), pRec.gross, pRec.net, sRec.g, sRec.pay, diff];
+          })
+          .filter((x) => x[1] || x[2] || x[3] || x[4]);
+
+        $('#ax-recon').innerHTML = compRows.length
+          ? `<h3 style="margin-bottom:6px">Approved Payroll vs Supplier Statement Check (Payroll Month: ${HR.E(payM)})</h3>` +
+            `<div class="tw"><table><thead><tr><th>Supplier</th><th class="num">Payroll Gross</th><th class="num">Payroll Net</th><th class="num">Statement Gross</th><th class="num">Statement Payable</th><th class="num">Difference (Stmt - Pay Net)</th></tr></thead><tbody>` +
+            compRows.map(([sName, pg, pn, sg, sp, df]) =>
+              `<tr><td><b>${HR.E(sName)}</b></td><td class="num">${HR.RS(pg)}</td><td class="num">${HR.RS(pn)}</td><td class="num">${HR.RS(sg)}</td><td class="num">${HR.RS(sp)}</td>` +
+              `<td class="num"><span class="pl ${Math.abs(df) < 1 ? 'ok' : 'wn'}">${df > 0 ? '+' : ''}${HR.RS(df)}</span></td></tr>`
+            ).join('') + '</tbody></table></div>'
+          : '';
+      } else {
+        $('#ax-recon').innerHTML = '';
+      }
+    }
   }
 
   function init() {

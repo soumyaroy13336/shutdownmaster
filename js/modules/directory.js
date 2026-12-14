@@ -46,7 +46,12 @@
     const gp = $('#dir-gp').value;
     const st = $('#dir-st').value;
     const iss = $('#dir-iss').value;
-    const mask = $('#dir-mask').checked;
+    const isSup = HR.getRole() === 'supervisor';
+    if ($('#dir-mask')) {
+      if (isSup) $('#dir-mask').checked = true;
+      $('#dir-mask').disabled = isSup;
+    }
+    const mask = isSup || $('#dir-mask').checked;
 
     const filtered = D.rows.filter((r) => {
       const exited = HR.isExitedRow(r, D);
@@ -57,7 +62,7 @@
       if (des !== '*' && D.tc >= 0 && HR.normalizeTrade(r[D.tc]) !== des) return false;
       if (gp !== '*' && D.fg_st >= 0 && (String(r[D.fg_st] ?? '').trim() || '(Blank)') !== gp) return false;
       if (iss === 'gaps' && !hasGap(r, D)) return false;
-      if (iss === 'gp_pend' && D.fg_st >= 0 && HR.isValidGatePass(r[D.fg_st])) return false;
+      if (iss === 'gp_pend' && D.fg_st >= 0 && HR.isWorkerCurrentlyValidGatePass(r, D)) return false;
       if (q && !r.join('|').toLowerCase().includes(q)) return false;
       return true;
     });
@@ -84,7 +89,9 @@
           return `<tr class="clickable" data-emp-idx="${origIdx}">${cols.map((c) => {
             const raw = fmtVal(r, c);
             if (c === D.fg_st) {
-              return `<td><span class="pl ${HR.isValidGatePass(r[c]) ? 'ok' : 'wn'}">${HR.E(raw || 'Blank')}</span></td>`;
+              const okGp = HR.isWorkerCurrentlyValidGatePass(r, D);
+              const expDt = D.gp_exp >= 0 && r[D.gp_exp] ? ` (Exp: ${r[D.gp_exp]})` : '';
+              return `<td><span class="pl ${okGp ? 'ok' : 'wn'}">${HR.E((raw || 'Blank') + (okGp ? '' : expDt))}</span></td>`;
             }
             if (c === D.fr && HR.isExitedRow(r, D)) {
               return `<td><span class="pl no">${HR.E(raw)}</span></td>`;
@@ -104,20 +111,25 @@
   function exportFiltered(type) {
     const D = HR.D;
     if (!D || !lastFiltered.length) return HR.say('#m6', 'No rows to export.', 1);
-    const mask = $('#dir-mask').checked;
-    const cols = [D.fe, D.fn, D.ff, D.fdb, D.fa, D.fc, D.fu, D.tc, D.fo, D.sc, D.fw, D.ba, D.bf, D.bn, D.fg_st, D.ac, D.fr].filter((i, j, a) => i >= 0 && a.indexOf(i) === j);
+    const isSup = HR.getRole() === 'supervisor';
+    const mask = isSup || $('#dir-mask').checked;
+    const cols = (isSup
+      ? [D.fe, D.fn, D.tc, D.sc, D.fw, D.fg_st, D.fr]
+      : [D.fe, D.fn, D.ff, D.fdb, D.fa, D.fc, D.fu, D.tc, D.fo, D.sc, D.fw, D.ba, D.bf, D.bn, D.fg_st, D.ac, D.fr]
+    ).filter((i, j, a) => i >= 0 && a.indexOf(i) === j);
     const hd = ['Sr No', ...cols.map((c) => D.headers[c])];
     const rows = lastFiltered.map((r, idx) => [idx + 1, ...cols.map((c) => {
       const v = r[c] ?? '';
       if (mask && c === D.fa) return HR.maskAadhaar(v);
       if (mask && c === D.ba) return HR.maskBank(v);
+      if (mask && c === D.fu && v) return 'XXXXXXXX' + String(v).slice(-4);
       return v;
     })]);
 
     if (type === 'xl') {
       HR.xo('#m6', D.base + '_Directory_Filtered.xlsx', () => HR.xl(hd, rows, 'Employees'));
     } else {
-      HR.xo('#m6', D.base + '_Directory_Filtered.pdf', () => HR.pdf(D.base + ' | Employee Directory', `${HR.N(rows.length)} employees | ${HR.meta()}`, hd, rows));
+      HR.xo('#m6', D.base + '_Directory_Filtered.pdf', () => HR.pdf(D.base + ' | Employee Directory', `${HR.N(rows.length)} employees${isSup ? ' (Supervisor PII-Safe)' : ''} | ${HR.meta()}`, hd, rows));
     }
   }
 

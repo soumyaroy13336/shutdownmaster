@@ -25,12 +25,62 @@
       rs.map((r, i) => `<option value="${i}">${HR.E(r[D.fn] || '-')} (${HR.E(r[D.fe] || '-')})</option>`).join('');
   }
 
+  function selectedRow() {
+    const rs = HR.G && $('#ssu').value !== '' ? HR.G.get($('#ssu').value) || [] : [];
+    return $('#sem').value !== '' ? rs[+$('#sem').value] || null : null;
+  }
+
+  function isSynced() {
+    return ($('#ps-mode')?.value || 'synced') === 'synced' && !!selectedRow();
+  }
+
+  function applyPayrollSync(showToast = false) {
+    const r = selectedRow();
+    if (!r) return false;
+    const ym = $('#sm').value || $('#pym')?.value || new Date().toISOString().slice(0, 7);
+    if (!$('#sm').value) $('#sm').value = ym;
+    const c = HR.payroll?.computeForRow(r, ym);
+    const rules = HR.payroll?.getRules ? HR.payroll.getRules() : null;
+    if (!c) return false;
+
+    $('#st').value = 'day';
+    $('#sd').value = c.days;
+    $('#sr').value = c.rate;
+    $('#h2').value = 0;
+    $('#h3').value = c.otp;
+    $('#h4').value = 0;
+    $('#h5').value = 0;
+    $('#h6').value = 0;
+    $('#d1').value = 0;
+    $('#d2').value = 0;
+    $('#d3').value = 0;
+    $('#d5').value = c.adv;
+    $('#d6').value = c.oth;
+    $('#d4').value = 0;
+
+    if (rules) {
+      $('#spf').checked = !!rules.fPF;
+      $('#spp').value = rules.pfPct;
+      $('#spc').value = rules.pfCap;
+      $('#sef').checked = !!rules.fESIC;
+      $('#sep').value = rules.esicPct;
+      $('#sec').value = rules.esicCap;
+    }
+
+    if ($('#ps-sync-note')) {
+      $('#ps-sync-note').textContent = c.locked
+        ? `Locked Payroll Rev #${c.revision} (${ym}) \u2014 exact approved figures synced.`
+        : `Live Payroll Rules (${ym}) synced \u2014 matches Monthly Payroll & Register to \u20B90.`;
+    }
+    if (showToast) HR.toast(`Synced ${c.days} days & rate \u20B9${c.rate} (PF/ESIC matched to Payroll)`, 'ok');
+    return true;
+  }
+
   function fillFromMaster() {
     const D = HR.D;
     if (!D) return;
-    const rs = HR.G.get($('#ssu').value) || [];
-    const r = rs[+$('#sem').value];
-    if (!r || $('#sem').value === '') return;
+    const r = selectedRow();
+    if (!r) return;
     const v = (i) => (i >= 0 ? String(r[i] ?? '') : '');
     $('#sn').value = v(D.fn);
     $('#sg').value = v(D.tc);
@@ -38,31 +88,37 @@
     $('#su').value = v(D.fu);
     $('#sx').value = v(D.es) || 'N.A';
     $('#sb').value = v(D.ba);
+    if ($('#ps-mode')?.value === 'synced') applyPayrollSync(false);
     calcAndPreview();
   }
 
   function pullFromPayroll() {
-    const D = HR.D;
-    if (!D) return HR.say('#sms', 'Upload the master sheet first.', 1);
-    const rs = HR.G.get($('#ssu').value) || [];
-    const r = rs[+$('#sem').value];
-    if (!r || $('#sem').value === '') return HR.say('#sms', 'Choose a supplier and employee above first.', 1);
-    const ym = $('#sm').value || new Date().toISOString().slice(0, 7);
-    const calc = HR.payroll?.computeForRow(r, ym);
-    if (!calc) return;
-    $('#sd').value = calc.days;
-    $('#st').value = 'day';
-    $('#sr').value = calc.rate;
-    $('#h3').value = calc.otp;
-    $('#d4').value = HR.r2(calc.adv + calc.oth);
+    if (!HR.D) return HR.say('#sms', 'Upload the master sheet first.', 1);
+    if (!selectedRow()) return HR.say('#sms', 'Choose a supplier and employee above first.', 1);
+    if ($('#ps-mode')) $('#ps-mode').value = 'synced';
+    applyPayrollSync(true);
     calcAndPreview();
-    HR.toast(`Synced ${calc.days} days & rate \u20B9${calc.rate} from Attendance/Payroll`, 'ok');
   }
 
   function readFormData() {
-    const n = (id) => +$(id).value || 0;
-    const [y, m] = ($('#sm').value || '2026-01').split('-').map(Number);
+    const n = (id) => (+$(id)?.value || 0);
+    const ym = $('#sm').value || '2026-01';
+    const [y, m] = ym.split('-').map(Number);
     const dn = new Date(y, m, 0).getDate();
+    const maskPII = !!$('#ps-mask')?.checked || HR.getRole() === 'supervisor';
+
+    const row = isSynced() ? selectedRow() : null;
+    if (row && HR.payroll?.computePayslipModel) {
+      const synced = HR.payroll.computePayslipModel(row, ym, { maskPII });
+      // Allow user overrides for Manual mode only; Synced preserves approved/payroll truth!
+      return {
+        ...synced,
+        nm: $('#sn').value.trim() || synced.nm,
+        dg: $('#sg').value.trim() || synced.dg,
+        md: $('#sy').value || synced.md
+      };
+    }
+
     const dw = n('#sd');
     const fixed = $('#st').value === 'fixed';
     const f = fixed && $('#sj').checked ? dw / dn : 1;
@@ -72,41 +128,69 @@
     const md = n('#h4') * (fixed ? f : 1);
     const ot2 = n('#h5') * (fixed ? f : 1);
     const bn = n('#h6');
-    const gross = bs + hra + ot + md + ot2 + bn;
-    const pf = $('#spf').checked ? (Math.min(bs, n('#spc')) * n('#spp')) / 100 : 0;
-    const es = $('#sef').checked && gross <= n('#sec') ? (gross * n('#sep')) / 100 : 0;
-    const pt = n('#d1'), lw = n('#d2'), ins = n('#d3'), td = n('#d4');
-    const ded = pf + es + pt + lw + ins + td;
+    const gross = HR.r2(bs + hra + ot + md + ot2 + bn);
+    const pf = $('#spf').checked ? HR.r2((Math.min(bs, n('#spc')) * n('#spp')) / 100) : 0;
+    const es = $('#sef').checked && gross > 0 && gross <= n('#sec') ? HR.r2((gross * n('#sep')) / 100) : 0;
+    const pt = n('#d1'), lw = n('#d2'), ins = n('#d3'), adv = n('#d5'), oth = n('#d6'), td = n('#d4');
+    const ded = HR.r2(pf + es + pt + lw + ins + adv + oth + td);
+
+    const aaRaw = $('#sa').value.trim();
+    const uaRaw = $('#su').value.trim() || '-';
+    const bkRaw = $('#sb').value.trim();
 
     return {
       nm: $('#sn').value.trim(),
       dg: $('#sg').value.trim(),
-      aa: $('#sa').value.trim(),
-      ua: $('#su').value.trim() || '-',
+      aa: maskPII && aaRaw ? HR.maskAadhaar(aaRaw) : aaRaw,
+      ua: maskPII && uaRaw !== '-' && uaRaw.length > 4 ? ('XXXXXXXX' + uaRaw.slice(-4)) : uaRaw,
       es: $('#sx').value.trim() || 'N.A',
-      bk: $('#sb').value.trim(),
+      bk: maskPII && bkRaw ? HR.maskBank(bkRaw) : bkRaw,
       md: $('#sy').value,
       mon: HR.MF[m - 1] + ' ' + y,
       mf: HR.MF[m - 1] + '_' + y,
       dw,
       fixed,
       E: [['Basic', HR.r2(bs)], ['HRA', HR.r2(hra)], ['Overtime', HR.r2(ot)], ['Medical', HR.r2(md)], ['Other', HR.r2(ot2)], ['BONUS', HR.r2(bn)]],
-      D: [['Provident Fund', HR.r2(pf)], ['ESIC', HR.r2(es)], ['Profession tax', HR.r2(pt)], ['Labour Welfare Fund', HR.r2(lw)], ['Insurance', HR.r2(ins)], ['TDS', HR.r2(td)]],
-      gross: HR.r2(gross),
-      ded: HR.r2(ded),
+      D: [
+        ['Provident Fund', pf],
+        ['ESIC', es],
+        ['Profession tax', pt],
+        ['Labour Welfare Fund', lw],
+        ['Insurance', ins],
+        ['Advance', adv],
+        ['Other Deduction', oth],
+        ['TDS', td]
+      ],
+      gross,
+      ded,
       net: HR.r2(gross - ded)
     };
   }
 
   function calcAndPreview() {
+    const synced = isSynced();
     const fixed = $('#st').value === 'fixed';
     $('#lr').hidden = fixed;
     $('#lj').hidden = !fixed;
-    $('#h1').disabled = !fixed;
+    $('#h1').disabled = !fixed || synced;
+    ['#sd', '#st', '#sr', '#h2', '#h3', '#h4', '#h5', '#h6', '#spf', '#spp', '#spc', '#sef', '#sep', '#sec', '#d1', '#d2', '#d3', '#d4', '#d5', '#d6'].forEach((s) => {
+      if ($(s)) $(s).disabled = synced;
+    });
+    if ($('#ps-sync-note') && !synced) {
+      $('#ps-sync-note').textContent = 'Manual Slip Mode \u2014 edits only affect this custom slip (does not alter Monthly Payroll).';
+    }
     $('#lb').textContent = fixed ? 'Basic (fixed monthly)' : 'Basic (days x rate)';
     const p = readFormData();
     if (!fixed) $('#h1').value = p.E[0][1];
     const A = (n) => (n ? Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '-');
+
+    const rowCount = Math.max(p.E.length, p.D.length);
+    let bodyHtml = '';
+    for (let i = 0; i < rowCount; i++) {
+      const er = p.E[i];
+      const dr = p.D[i];
+      bodyHtml += `<tr><td>${er ? HR.E(er[0]) : ''}</td><td class="num">${er ? A(er[1]) : ''}</td><td>${dr ? HR.E(dr[0]) : ''}</td><td class="num">${dr ? A(dr[1]) : ''}</td></tr>`;
+    }
 
     $('#sv').innerHTML = `
       <div class="ps-paper">
@@ -124,7 +208,7 @@
         <table style="margin-top:8px">
           <thead><tr><th>Earnings</th><th class="num">Amounts</th><th>Deductions</th><th class="num">Amounts</th></tr></thead>
           <tbody>
-            ${p.E.map((e, i) => `<tr><td>${HR.E(e[0])}</td><td class="num">${A(e[1])}</td><td>${HR.E(p.D[i][0])}</td><td class="num">${A(p.D[i][1])}</td></tr>`).join('')}
+            ${bodyHtml}
             <tr><td><b>Gross Total Earning</b></td><td class="num"><b>${A(p.gross)}</b></td><td><b>Total Deduction</b></td><td class="num"><b>${A(p.ded)}</b></td></tr>
             <tr><td colspan="2"><b>Net Salary:</b> ${A(p.net) === '-' ? '0.00' : A(p.net)}</td><td colspan="2"><b>BANK A/C NO:</b> ${HR.E(p.bk || '-')} | <b>Mode:</b> ${HR.E(p.md)}</td></tr>
           </tbody>
@@ -190,14 +274,21 @@
 
     d.setFont('helvetica', 'normal');
     d.setFontSize(8.5);
-    p.E.forEach((e, i) => {
-      T(e[0], X + 1.5, y + 3.9);
-      T(A(e[1]), c[1] + 1.5, y + 3.9);
-      T(p.D[i][0], c[2] + 1.5, y + 3.9);
-      T(A(p.D[i][1]), c[3] + 1.5, y + 3.9);
+    const rc = Math.max(p.E.length, p.D.length);
+    for (let i = 0; i < rc; i++) {
+      const er = p.E[i];
+      const dr = p.D[i];
+      if (er) {
+        T(er[0], X + 1.5, y + 3.9);
+        T(A(er[1]), c[1] + 1.5, y + 3.9);
+      }
+      if (dr) {
+        T(dr[0], c[2] + 1.5, y + 3.9);
+        T(A(dr[1]), c[3] + 1.5, y + 3.9);
+      }
       y += 5.5;
       hl(y);
-    });
+    }
 
     d.setFont('helvetica', 'bold');
     T('Gross Total Earning', X + 1.5, y + 3.9);
@@ -305,8 +396,9 @@
   function clearForm() {
     ['#sn', '#sg', '#sa', '#su', '#sb', '#spin'].forEach((s) => { $(s).value = ''; });
     $('#sx').value = 'N.A';
-    ['#sd', '#sr', '#h1', '#h2', '#h3', '#h4', '#h5', '#h6', '#d1', '#d2', '#d3', '#d4'].forEach((s) => { $(s).value = 0; });
+    ['#sd', '#sr', '#h1', '#h2', '#h3', '#h4', '#h5', '#h6', '#d1', '#d2', '#d3', '#d4', '#d5', '#d6'].forEach((s) => { if ($(s)) $(s).value = 0; });
     $('#sem').value = '';
+    if ($('#ps-mode')) $('#ps-mode').value = 'manual';
     HR.say('#sms', '');
     calcAndPreview();
   }
@@ -316,18 +408,32 @@
     $('#ssu').onchange = populateEmployees;
     $('#sem').onchange = fillFromMaster;
     $('#ps-from-pay').onclick = pullFromPayroll;
+    if ($('#ps-mode')) {
+      $('#ps-mode').onchange = () => {
+        if ($('#ps-mode').value === 'synced' && selectedRow()) applyPayrollSync(false);
+        calcAndPreview();
+      };
+    }
+    if ($('#ps-mask')) $('#ps-mask').onchange = calcAndPreview;
     $('#sdl').onclick = downloadPayslip;
     $('#scl').onclick = clearForm;
     document.querySelectorAll('#v-ps input, #v-ps select').forEach((e) => {
       e.addEventListener('input', calcAndPreview);
-      e.addEventListener('change', calcAndPreview);
+      e.addEventListener('change', () => {
+        if (e.id === 'sm' && $('#ps-mode')?.value === 'synced' && selectedRow()) applyPayrollSync(false);
+        calcAndPreview();
+      });
     });
     calcAndPreview();
   }
 
   HR.payslip = {
     init,
-    refresh: () => { populateSuppliers(); calcAndPreview(); },
+    refresh: () => {
+      populateSuppliers();
+      if ($('#ps-mode')?.value === 'synced' && selectedRow()) applyPayrollSync(false);
+      calcAndPreview();
+    },
     buildPdfBlob,
     verifyPin,
     prefillEmployee: (supKey, empRow) => {

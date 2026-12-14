@@ -4,6 +4,14 @@
   const HR = w.HR;
   const $ = HR.$;
 
+  let FOOD = HR.loadLS('food-v1', { actuals: {}, rate: 0 });
+  if (!FOOD || typeof FOOD !== 'object') FOOD = { actuals: {}, rate: 0 };
+  if (!FOOD.actuals) FOOD.actuals = {};
+
+  function saveFood() {
+    HR.saveLS('food-v1', FOOD, '#m4');
+  }
+
   function fillSuppliers() {
     const D = HR.D;
     if (!D) return;
@@ -13,6 +21,7 @@
       `<option value="${HR.E(k)}">${HR.E(HR.lab(k))} (${HR.N(HR.G.get(k).length)})</option>`
     ).join('');
     if (old && HR.G.has(old)) $('#fs').value = old;
+    if ($('#f-rate') && !$('#f-rate').value && FOOD.rate) $('#f-rate').value = FOOD.rate;
     updateCountAndPreview();
   }
 
@@ -28,7 +37,7 @@
       });
     }
     if ($('#fx').checked) {
-      rs = rs.filter((r) => !HR.isExitedRow(r, D));
+      rs = rs.filter((r) => !HR.isExitedBeforeMonth(r, D, y + '-' + String(m).padStart(2, '0')));
     }
     return rs;
   }
@@ -40,12 +49,57 @@
     const dn = new Date(y, m, 0).getDate();
     const g = (r, i) => (i >= 0 ? (r[i] ?? '') : '');
     const rs = getRows(k, y, m);
+    const useAtt = $('#f-att') ? $('#f-att').checked : true;
+    const pid = HR.getProjectId();
+
+    let expTot = 0, actTot = 0;
+    const rowsMeta = [];
+
+    const rows = rs.map((r, i) => {
+      const rIdx = D.rows.indexOf(r);
+      const uid = HR.getRowUid(r, rIdx);
+      let rowExp = 0;
+      const dayMarks = Array.from({ length: dn }, (_, di) => {
+        if (!useAtt || !HR.attendance?.getRowMark) return '';
+        const ds = `${val}-${String(di + 1).padStart(2, '0')}`;
+        const mk = HR.attendance.getRowMark(r, rIdx, ds);
+        if (!mk || !mk[0]) return '';
+        if (mk[0] === 'P') { rowExp += 1; return 1; }
+        if (mk[0] === 'HD') { rowExp += 0.5; return 0.5; }
+        return '';
+      });
+      const ak = `${pid}|${val}|${uid}`;
+      const actual = FOOD.actuals[ak] !== undefined ? +FOOD.actuals[ak] : rowExp;
+      expTot += rowExp;
+      actTot += actual;
+      rowsMeta.push({ uid, ak, rowExp, actual });
+      return [i + 1, g(r, D.fe), g(r, D.fn), g(r, D.tc), ...dayMarks, actual, rowExp && actual !== rowExp ? `Exp ${rowExp}` : ''];
+    });
+
     return {
+      ym: val,
       days: dn,
       title: `Supplier Name- ${HR.lab(k)} ${HR.MN[m - 1]}'${y}`,
       hd: ['Sr. No.', 'Ep Number', 'Emp Name', 'Designation', ...Array.from({ length: dn }, (_, i) => String(i + 1)), 'Total', 'Remark'],
-      rows: rs.map((r, i) => [i + 1, g(r, D.fe), g(r, D.fn), g(r, D.tc), ...Array(dn).fill(''), '', ''])
+      rows,
+      rowsMeta,
+      expTot: HR.r2(expTot),
+      actTot: HR.r2(actTot)
     };
+  }
+
+  function updateFoodingKpi(f) {
+    if (!$('#fd-kpi')) return;
+    const rate = +($('#f-rate')?.value ?? FOOD.rate ?? 0) || 0;
+    FOOD.rate = rate;
+    const variance = HR.r2(f.actTot - f.expTot);
+    const totalCost = HR.r2(f.actTot * rate);
+    $('#fd-kpi').innerHTML = [
+      ['Expected (from Attendance)', HR.N(f.expTot), 'P = 1, HD = 0.5'],
+      ['Actual Confirmed Meals', HR.N(f.actTot), 'Editable per worker'],
+      ['Meal Variance', (variance > 0 ? '+' : '') + HR.N(variance), variance ? 'Actual - Expected' : 'Matched'],
+      ['Actual Fooding Cost', HR.RS(totalCost), `@ ${HR.RS(rate)} / meal`]
+    ].map(([l, v, s]) => `<div class="k"><b>${v}</b><span>${l}</span><small>${s}</small></div>`).join('');
   }
 
   function updateCountAndPreview() {
@@ -57,14 +111,24 @@
     const [y, m] = v.split('-').map(Number);
     $('#fc').textContent = `${HR.N(f.rows.length)} employees | ${f.days} day columns | ${HR.MN[m - 1]}'${y}`;
     $('#fe').disabled = $('#fp').disabled = !f.rows.length;
+    updateFoodingKpi(f);
 
     if (!f.rows.length) {
       $('#fd-prev').innerHTML = '<p class="mu" style="padding:14px">No employees match the selected supplier, month &amp; status filters.</p>';
       return;
     }
     const slice = f.rows.slice(0, 50);
+    const totColIdx = 4 + f.days;
     $('#fd-prev').innerHTML = `<table><thead><tr>${f.hd.map((h) => `<th>${HR.E(h)}</th>`).join('')}</tr></thead><tbody>` +
-      slice.map((r) => `<tr>${r.map((val2) => `<td>${HR.E(val2)}</td>`).join('')}</tr>`).join('') + '</tbody></table>';
+      slice.map((r, ri) => {
+        const meta = f.rowsMeta[ri];
+        return `<tr>${r.map((val2, ci) => {
+          if (ci === totColIdx) {
+            return `<td><input class="pi" type="number" min="0" step="0.5" data-fd-ak="${HR.E(meta.ak)}" data-fd-exp="${meta.rowExp}" value="${val2}" style="width:68px"></td>`;
+          }
+          return `<td>${HR.E(val2)}</td>`;
+        }).join('')}</tr>`;
+      }).join('') + '</tbody></table>';
   }
 
   function foodingPdf(f) {
@@ -155,12 +219,62 @@
     await HR.xo('#m4', nm, () => (type === 'e' ? foodingXl(f) : type === 'p' ? foodingPdf(f) : foodingZip()));
   }
 
+  function getActualCostSummary(ymOverride) {
+    const D = HR.D;
+    if (!D) return { expected: 0, actual: 0, mealRate: +FOOD.rate || 0, totalCost: 0 };
+    const ym = ymOverride || $('#fd-m')?.value || new Date().toISOString().slice(0, 7);
+    const [y, m] = ym.split('-').map(Number);
+    const dn = HR.daysInMonth(ym);
+    const pid = HR.getProjectId();
+    let expected = 0, actual = 0;
+
+    D.rows.forEach((r, rIdx) => {
+      if (D.fo >= 0 && r[D.fo]) {
+        const dt = HR.parseDateSmart(r[D.fo]);
+        if (dt && dt > new Date(y, m, 0)) return;
+      }
+      if (HR.isExitedBeforeMonth(r, D, ym)) return;
+      const uid = HR.getRowUid(r, rIdx);
+      let rowExp = 0;
+      if (HR.attendance?.getRowMark) {
+        for (let d = 1; d <= dn; d++) {
+          const mk = HR.attendance.getRowMark(r, rIdx, `${ym}-${String(d).padStart(2, '0')}`);
+          if (mk && mk[0] === 'P') rowExp += 1;
+          else if (mk && mk[0] === 'HD') rowExp += 0.5;
+        }
+      }
+      const ak = `${pid}|${ym}|${uid}`;
+      const rowAct = FOOD.actuals[ak] !== undefined ? +FOOD.actuals[ak] : rowExp;
+      expected += rowExp;
+      actual += rowAct;
+    });
+
+    const mealRate = +($('#f-rate')?.value ?? FOOD.rate ?? 0) || 0;
+    return { expected: HR.r2(expected), actual: HR.r2(actual), mealRate, totalCost: HR.r2(actual * mealRate) };
+  }
+
   function init() {
-    ['#fs', '#fd-m', '#fj', '#fx'].forEach((s) => $(s).addEventListener('change', updateCountAndPreview));
+    ['#fs', '#fd-m', '#fj', '#fx', '#f-att'].forEach((s) => {
+      if ($(s)) $(s).addEventListener('change', updateCountAndPreview);
+    });
+    if ($('#f-rate')) $('#f-rate').addEventListener('input', () => {
+      FOOD.rate = +$('#f-rate').value || 0;
+      saveFood();
+      updateCountAndPreview();
+      HR.planning?.refreshBudget?.();
+    });
+    if ($('#fd-prev')) $('#fd-prev').addEventListener('input', (e) => {
+      const ak = e.target.dataset?.fdAk;
+      if (!ak) return;
+      FOOD.actuals[ak] = Math.max(0, +e.target.value || 0);
+      saveFood();
+      if (HR.D && HR.G.size) updateFoodingKpi(buildFoodingData($('#fs').value));
+      HR.planning?.refreshBudget?.();
+    });
     $('#fe').onclick = () => exportFooding('e');
     $('#fp').onclick = () => exportFooding('p');
     $('#fz').onclick = () => exportFooding('z');
   }
 
-  HR.fooding = { init, refresh: fillSuppliers };
+  HR.fooding = { init, refresh: fillSuppliers, getActualCostSummary };
 })(window);

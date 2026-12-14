@@ -15,7 +15,7 @@
   const todayU = () => { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
   const dLeft = (s) => (s ? Math.round((Date.parse(s) - todayU()) / 864e5) : null);
 
-  let RR = HR.loadLS('room-v1', []);
+  let RR = HR.loadLS('room-v1', []).map((r, i) => ({ id: r.id || ('RR-' + (i + 1) + '-' + HR.slug(r.vendor || 'V').slice(0, 8)), ...r }));
   let CB = HR.loadLS('cash-v1', []);
   let RRV = [], CBV = [], CBS = [], CBQ = 0, RQ = 0;
 
@@ -72,6 +72,7 @@
         ifsc: t(r, 'ifsc').toUpperCase().replace(/\s/g, ''), pan: t(r, 'pan').toUpperCase(),
         aad: t(r, 'aad').replace(/\s/g, ''), pst: t(r, 'pst'), pd: isoD(g(r, 'pd')), rem: t(r, 'rem')
       };
+      o.id = 'RR-' + (L.length + 1) + '-' + HR.slug(o.vendor || 'V').slice(0, 8);
       o.pd = o.pd || old.get(o.ac + '|' + o.vendor + '|' + o.start) || '';
       L.push(o);
     });
@@ -119,6 +120,7 @@
     $('#rrs').value = ss.includes(o) ? o : '';
     $('#rrn').textContent = RR.length ? `${HR.N(RR.length)} records loaded` : 'No data loaded';
     rrRender();
+    populateCashLinks();
   }
 
   function rrRender() {
@@ -127,7 +129,7 @@
     RR.forEach((r) => { if (r.ac) dc.set(r.ac, (dc.get(r.ac) || 0) + 1); });
     const A = RR.map((r, i) => ({ r, i, k: rrChk(r, dc.get(r.ac) || 0), dl: dLeft(r.end) }));
     const L = A.filter(({ r, k, dl }) =>
-      (!q || [r.vendor, r.bn, r.ac, r.rem, r.site].join('|').toLowerCase().includes(q)) &&
+      (!q || [r.id, r.vendor, r.bn, r.ac, r.rem, r.site].join('|').toLowerCase().includes(q)) &&
       (!sf || r.site === sf) &&
       (cf === '' || (cf === 'p' && !r.pd) || (cf === 'd' && r.pd) || (cf === 'e' && dl != null && dl < 0) || (cf === 's' && dl != null && dl >= 0 && dl <= 15) || (cf === 'i' && k.length))
     );
@@ -145,12 +147,24 @@
     ].map(([a, b]) => `<div class="k"><b>${b}</b><span>${a}</span></div>`).join('');
 
     $('#rrt').innerHTML = A.length
-      ? `<table><thead><tr><th>Sr</th><th>Vendor</th><th>Site</th><th>Start</th><th>End</th><th class="num">Room rent</th><th class="num">Brokerage</th><th class="num">Net payable</th><th>Payment date</th><th>Contract</th><th>Checks</th></tr></thead><tbody>` +
-        L.map(({ r, i, k, dl }) => `<tr><td>${HR.E(r.sr)}</td><td><b>${HR.E(r.vendor)}</b></td><td>${HR.E(r.site)}</td><td>${fD(r.start)}</td><td>${fD(r.end)}</td><td class="num">${HR.axA(r.rent)}</td><td class="num">${HR.axA(r.brk)}</td><td class="num"><b>${HR.axA(r.net)}</b></td><td><input type="date" data-pd="${i}" value="${r.pd}"></td><td>${dl == null ? '' : `<span class="pl ${dl < 0 ? 'no' : dl <= 15 ? 'wn' : 'ok'}">${rrCt(dl)}</span>`}</td><td>${k.length ? `<span class="pl no" title="${HR.E(k.join('; '))}">${k.length} issue${k.length > 1 ? 's' : ''}</span>` : '<span class="pl ok">OK</span>'}</td></tr>`).join('') +
+      ? `<table><thead><tr><th>Bill ID / Sr</th><th>Vendor</th><th>Site</th><th>Start</th><th>End</th><th class="num">Room rent</th><th class="num">Brokerage</th><th class="num">Net payable</th><th>Payment date / Link</th><th>Contract</th><th>Checks</th></tr></thead><tbody>` +
+        L.map(({ r, i, k, dl }) => `<tr><td><small><b>${HR.E(r.id || '')}</b></small> ${HR.E(r.sr)}</td><td><b>${HR.E(r.vendor)}</b></td><td>${HR.E(r.site)}</td><td>${fD(r.start)}</td><td>${fD(r.end)}</td><td class="num">${HR.axA(r.rent)}</td><td class="num">${HR.axA(r.brk)}</td><td class="num"><b>${HR.axA(r.net)}</b></td><td><input type="date" data-pd="${i}" value="${r.pd}">${r.linkedCashRef ? '<br><span class="pl ok">Paid via Cash Book</span>' : ''}</td><td>${dl == null ? '' : `<span class="pl ${dl < 0 ? 'no' : dl <= 15 ? 'wn' : 'ok'}">${rrCt(dl)}</span>`}</td><td>${k.length ? `<span class="pl no" title="${HR.E(k.join('; '))}">${k.length} issue${k.length > 1 ? 's' : ''}</span>` : '<span class="pl ok">OK</span>'}</td></tr>`).join('') +
         `</tbody><tfoot><tr><td></td><td>Total (${HR.N(L.length)})</td><td></td><td></td><td></td><td class="num">${HR.axA(S(L, (x) => x.r.rent))}</td><td class="num">${HR.axA(S(L, (x) => x.r.brk))}</td><td class="num">${HR.axA(S(L, (x) => x.r.net))}</td><td></td><td></td><td></td></tr></tfoot></table>`
       : '<p class="mu" style="padding:14px">Import the Room Rent master sheet to start.</p>';
 
     $('#rrx').disabled = $('#rrp').disabled = $('#rra').disabled = !L.length;
+  }
+
+  function populateCashLinks() {
+    if ($('#cb-rr')) {
+      const old = $('#cb-rr').value;
+      $('#cb-rr').innerHTML = '<option value="">None (Regular Expense)</option>' +
+        RR.map((r) => `<option value="${HR.E(r.id)}">${HR.E(r.id)} | ${HR.E(r.vendor)} (${HR.RS(r.net)})${r.pd ? ' [PAID]' : ' [UNPAID]'}</option>`).join('');
+      if (RR.some((r) => r.id === old)) $('#cb-rr').value = old;
+    }
+    if ($('#cb-wo-dl')) {
+      $('#cb-wo-dl').innerHTML = (HR.getActiveWorkOrders ? HR.getActiveWorkOrders() : []).map((wo) => `<option value="${HR.E(wo)}">`).join('');
+    }
   }
 
   // CASH BOOK
@@ -234,13 +248,14 @@
     $('#cbc').value = cs.includes(o[1]) ? o[1] : '';
     $('#cbdl').innerHTML = ss.map((s) => `<option value="${HR.E(s)}">`).join('');
     $('#cbdc').innerHTML = cs.map((s) => `<option value="${HR.E(s)}">`).join('');
+    populateCashLinks();
     cbRender();
   }
 
   function cbRender() {
     const f = $('#cbfr').value, t = $('#cbto').value, sf = $('#cbs').value, cf = $('#cbc').value, q = $('#cbq').value.trim().toLowerCase();
     const L = CB.map((e, i) => ({ ...e, i })).filter((e) =>
-      (!f || (e.d && e.d >= f)) && (!t || (e.d && e.d <= t)) && (!sf || e.s === sf) && (!cf || e.c === cf) && (!q || [e.p, e.n, e.h].join('|').toLowerCase().includes(q))
+      (!f || (e.d && e.d >= f)) && (!t || (e.d && e.d <= t)) && (!sf || e.s === sf) && (!cf || e.c === cf) && (!q || [e.p, e.n, e.h, e.wo, e.rrId].join('|').toLowerCase().includes(q))
     ).sort((a, b) => (a.d || '9999').localeCompare(b.d || '9999') || a.i - b.i);
 
     const rec = HR.r2(L.filter((e) => e.t === 'rec').reduce((x, e) => x + e.a, 0));
@@ -249,7 +264,7 @@
     let run = 0;
     CBV = L.map((e, k) => {
       run = HR.r2(run + (e.t === 'rec' ? e.a : -e.a));
-      return [k + 1, fD(e.d), e.h, e.s, e.p, e.c, e.n, e.t === 'exp' ? e.a : '', e.t === 'rec' ? e.a : '', run, e.r];
+      return [k + 1, fD(e.d), e.h, e.s, e.p, e.c, e.n, e.t === 'exp' ? e.a : '', e.t === 'rec' ? e.a : '', run, [e.r, e.wo ? 'WO:' + e.wo : '', e.rrId ? 'Bill:' + e.rrId : ''].filter(Boolean).join(' | ')];
     });
     CBV.tot = [exp, rec, bal];
 
@@ -272,12 +287,13 @@
     $('#cbb3').innerHTML = gp((e) => (e.d ? axL(e.d.slice(0, 7)) : ''), 'By month');
 
     $('#cbt').innerHTML = L.length
-      ? `<table><thead><tr><th>Sr</th><th>Date</th><th>Budget</th><th>Site</th><th>Paid to / from</th><th>Classification</th><th>Particular</th><th class="num">Expense</th><th class="num">Receipt</th><th class="num">Balance</th><th></th></tr></thead><tbody>` +
-        L.map((e, k) => `<tr><td>${k + 1}</td><td>${fD(e.d)}</td><td>${HR.E(e.h)}</td><td>${HR.E(e.s)}</td><td>${HR.E(e.p)}</td><td>${HR.E(e.c)}</td><td>${HR.E(e.n)}</td><td class="num">${e.t === 'exp' ? HR.axA(e.a) : ''}</td><td class="num">${e.t === 'rec' ? HR.axA(e.a) : ''}</td><td class="num"><b>${HR.axA(CBV[k][9])}</b></td><td><button class="bt g s" type="button" data-cd="${e.i}">Delete</button></td></tr>`).join('') +
+      ? `<table><thead><tr><th>Sr</th><th>Date</th><th>Budget</th><th>Site / WO</th><th>Paid to / from</th><th>Classification</th><th>Particular / Linked Bill</th><th class="num">Expense</th><th class="num">Receipt</th><th class="num">Balance</th><th></th></tr></thead><tbody>` +
+        L.map((e, k) => `<tr><td>${k + 1}</td><td>${fD(e.d)}</td><td>${HR.E(e.h)}</td><td>${HR.E(e.s)}${e.wo ? `<br><small class="mu">${HR.E(e.wo)}</small>` : ''}</td><td>${HR.E(e.p)}</td><td>${HR.E(e.c)}</td><td>${HR.E(e.n)}${e.rrId ? `<br><span class="pl ok">Linked ${HR.E(e.rrId)}</span>` : ''}</td><td class="num">${e.t === 'exp' ? HR.axA(e.a) : ''}</td><td class="num">${e.t === 'rec' ? HR.axA(e.a) : ''}</td><td class="num"><b>${HR.axA(CBV[k][9])}</b></td><td><button class="bt g s" type="button" data-cd="${e.i}">Delete</button></td></tr>`).join('') +
         `</tbody><tfoot><tr><td></td><td colspan="6">Total</td><td class="num">${HR.axA(exp)}</td><td class="num">${HR.axA(rec)}</td><td class="num">${HR.axA(bal)}</td><td></td></tr></tfoot></table>`
       : '<p class="mu" style="padding:14px">No entries yet. Import a cash book sheet or add an entry above.</p>';
 
     $('#cbx').disabled = $('#cbpd').disabled = !L.length;
+    HR.planning?.refreshBudget?.();
   }
 
   function init() {
@@ -291,6 +307,8 @@
       RR[+i].pd = e.target.value;
       HR.saveLS('room-v1', RR, '#m16');
       rrRender();
+      populateCashLinks();
+      HR.planning?.refreshBudget?.();
     };
     const rrX = (fn) => RRV.map(({ r, k, dl }) => fn(r, k, dl));
     $('#rrx').onclick = () => HR.xo('#m16', 'Room_Rent_Register.xlsx', () => HR.xl(
@@ -333,16 +351,41 @@
     $('#cbad').onclick = () => {
       const a = +$('#cba').value;
       if (!(a > 0)) return HR.say('#m17', 'Enter an amount above zero.', 1);
-      const v = (id) => $(id).value.trim();
-      CB.push({ t: $('#cby').value, d: $('#cbd').value, h: v('#cbh'), s: v('#cbst'), p: v('#cbp'), c: v('#cbcl'), n: v('#cbn'), a, r: v('#cbre') });
+      const v = (id) => ($(id)?.value || '').trim();
+      const rrId = $('#cb-rr')?.value || '';
+      const dt = $('#cbd').value || new Date().toISOString().slice(0, 10);
+      const refId = 'CB-' + Date.now();
+      const entry = {
+        id: refId, t: $('#cby').value, d: dt, h: v('#cbh'), s: v('#cbst'),
+        p: v('#cbp'), c: v('#cbcl'), n: v('#cbn'), a, wo: v('#cb-wo'),
+        rrId: $('#cby').value === 'exp' ? rrId : '', r: v('#cbre')
+      };
+      CB.push(entry);
+      if (entry.rrId) {
+        const bill = RR.find((r) => r.id === entry.rrId);
+        if (bill) {
+          bill.pd = dt;
+          bill.linkedCashRef = refId;
+          bill.linkedCashAmt = a;
+          HR.saveLS('room-v1', RR);
+          HR.audit('ROOM_RENT_CASH_LINK', `${bill.id} (${bill.vendor})`, 'Unpaid', `Paid ${HR.RS(a)} via Cash Book`, 'Linked bill settled without double-counting');
+          rrRender();
+        }
+      }
       HR.saveLS('cash-v1', CB, '#m17');
-      ['#cba', '#cbn', '#cbre'].forEach((i) => { $(i).value = ''; });
+      ['#cba', '#cbn', '#cbre', '#cb-wo'].forEach((i) => { if ($(i)) $(i).value = ''; });
+      if ($('#cb-rr')) $('#cb-rr').value = '';
       cbInitUI();
-      HR.say('#m17', 'Entry added.', 'ok');
+      HR.say('#m17', entry.rrId ? `Entry added & Room Rent bill ${entry.rrId} marked PAID (no double-counting).` : 'Entry added.', 'ok');
     };
     $('#cbt').onclick = (e) => {
       const b = e.target.closest('[data-cd]');
       if (!b) return;
+      const removed = CB[+b.dataset.cd];
+      if (removed && removed.rrId) {
+        const bill = RR.find((r) => r.id === removed.rrId && r.linkedCashRef === removed.id);
+        if (bill) { delete bill.linkedCashRef; delete bill.linkedCashAmt; HR.saveLS('room-v1', RR); rrRender(); }
+      }
       CB.splice(+b.dataset.cd, 1);
       HR.saveLS('cash-v1', CB, '#m17');
       cbInitUI();
@@ -368,13 +411,39 @@
     $('#cbpd').onclick = () => HR.xo('#m17', 'Cash_Book.pdf', () => HR.pdf('Cash Book', `${HR.N(CBV.length)} entries | ${HR.meta()}`, cbH, cbRows().map((r) => r.map((v, i) => (typeof v === 'number' && i >= 7 && i <= 9 ? HR.axA(v) : v)))));
   }
 
+  function getSiteCostSummary() {
+    const r2 = HR.r2;
+    const roomTotal = r2(RR.reduce((s, r) => s + (+r.net || 0), 0));
+    const roomPaidViaCash = r2(RR.filter((r) => r.linkedCashRef).reduce((s, r) => s + (+r.net || 0), 0));
+    const roomPaidDirect = r2(RR.filter((r) => r.pd && !r.linkedCashRef).reduce((s, r) => s + (+r.net || 0), 0));
+    const roomUnpaid = r2(RR.filter((r) => !r.pd).reduce((s, r) => s + (+r.net || 0), 0));
+    const cashReceipts = r2(CB.filter((e) => e.t === 'rec').reduce((s, e) => s + (+e.a || 0), 0));
+    const cashExpenses = r2(CB.filter((e) => e.t === 'exp').reduce((s, e) => s + (+e.a || 0), 0));
+    const cashLinkedToRoom = r2(CB.filter((e) => e.t === 'exp' && e.rrId).reduce((s, e) => s + (+e.a || 0), 0));
+    const cashOtherExpenses = r2(cashExpenses - cashLinkedToRoom);
+    // Cash-linked Room Rent is already inside cashExpenses; add only direct non-cash Room Rent!
+    const totalActualRoomAndCash = r2(cashExpenses + roomPaidDirect);
+    return {
+      roomTotal, roomPaidViaCash, roomPaidDirect, roomUnpaid,
+      cashReceipts, cashExpenses, cashLinkedToRoom, cashOtherExpenses,
+      totalActualRoomAndCash
+    };
+  }
+
   HR.project = {
     init,
     refreshRooms: rrInitUI,
     refreshCash: cbInitUI,
+    getSiteCostSummary,
     getRooms: () => RR,
     getCash: () => CB,
-    setRooms: (arr) => { if (Array.isArray(arr)) { RR = arr; HR.saveLS('room-v1', RR); rrInitUI(); } },
+    setRooms: (arr) => {
+      if (Array.isArray(arr)) {
+        RR = arr.map((r, i) => ({ id: r.id || ('RR-' + (i + 1) + '-' + HR.slug(r.vendor || 'V').slice(0, 8)), ...r }));
+        HR.saveLS('room-v1', RR);
+        rrInitUI();
+      }
+    },
     setCash: (arr) => { if (Array.isArray(arr)) { CB = arr; HR.saveLS('cash-v1', CB); cbInitUI(); } }
   };
 })(window);

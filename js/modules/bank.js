@@ -95,36 +95,43 @@
     ['nd', 'Name as per bank differs']
   ];
 
-  function scanAudit() {
+  function scanAudit(targetRows) {
     const D = HR.D;
+    const rowsToCheck = targetRows || (D ? D.rows : []);
     const nn = (s) => String(s ?? '').toUpperCase().replace(/[^A-Z]/g, '');
     const idx = buildIndex();
     const T = (r, i) => (i >= 0 ? String(r[i] ?? '').trim() : '');
     const IF = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 
-    return D.rows.map((r, n) => {
+    return rowsToCheck.map((r, n) => {
       const k = {}, nt = [];
       const ac = T(r, D.ba), ifr = T(r, D.bf), bk = T(r, D.bn);
       const ifc = ifr.toUpperCase().replace(/[^A-Z0-9]/g, '');
       let fix = '';
 
       if (D.ba >= 0) {
-        if (!ac) k.am = 1;
+        if (!ac) { k.am = 1; nt.push('Account number missing'); }
         else if (!/^\d{9,18}$/.test(ac)) {
           k.af = 1;
           nt.push(/\D/.test(ac) ? 'Non-digit characters in A/C' : ac.length < 9 ? 'Fewer than 9 digits' : 'More than 18 digits');
         }
+      } else {
+        k.am = 1;
+        nt.push('Bank A/C column not mapped');
       }
       if (D.bf >= 0) {
-        if (!ifr) k.im = 1;
+        if (!ifr) { k.im = 1; nt.push('IFSC missing'); }
         else if (!IF.test(ifr)) {
           k.ii = 1;
           nt.push(ifc.length !== 11 ? `IFSC has ${ifc.length} valid chars (need 11)` : 'Wrong IFSC format');
           if (IF.test(ifc)) fix = ifc;
           else if (/^[A-Z]{4}O[A-Z0-9]{6}$/.test(ifc)) fix = ifc.slice(0, 4) + '0' + ifc.slice(5);
         }
+      } else {
+        k.im = 1;
+        nt.push('IFSC column not mapped');
       }
-      if (D.bn >= 0 && !bk) k.bm = 1;
+      if (D.bn >= 0 && !bk) { k.bm = 1; nt.push('Bank name missing'); }
       if (bk && ifc.length >= 4 && HR.bmatch(ifc.slice(0, 4), bk) === false) {
         k.mm = 1;
         nt.push(`Sheet bank "${bk}" vs IFSC "${ifc.slice(0, 4)}" (${HR.BK[ifc.slice(0, 4)] || 'other bank'})`);
@@ -133,7 +140,7 @@
       if (gr && gr.length > 1) {
         const o = gr.filter((x) => x !== r);
         k[o.some((x) => nn(x[D.fn]) !== nn(r[D.fn])) ? 'sh' : 'dp'] = 1;
-        nt.push('Account shared with: ' + o.slice(0, 3).map((x) => `${x[D.fe] || '-'} ${x[D.fn]}`).join(', '));
+        nt.push('Account shared with: ' + o.slice(0, 3).map((x) => `${D.fe >= 0 ? (x[D.fe] || '-') : '-'} ${D.fn >= 0 ? (x[D.fn] || '') : ''}`).join(', '));
       }
       if (D.bp >= 0 && r[D.bp] && nn(r[D.bp]) !== nn(r[D.fn])) {
         k.nd = 1;
@@ -141,6 +148,31 @@
       }
       return { r, n, k, nt, fix, ac, ifr, bk };
     });
+  }
+
+  function checkPayoutReadiness(rows) {
+    const D = HR.D;
+    if (!D || !rows || !rows.length) return new Map();
+    D._bi = null;
+    const audited = scanAudit(rows);
+    const map = new Map();
+    audited.forEach((res) => {
+      const reasons = [];
+      AK.forEach(([code, label]) => {
+        if (res.k[code]) reasons.push(label);
+      });
+      // Ready only if no blocking bank audit flags
+      const holdFlags = ['am', 'af', 'im', 'ii', 'mm', 'sh', 'dp', 'nd'].filter((c) => res.k[c]);
+      const ready = holdFlags.length === 0;
+      map.set(res.r, {
+        ready,
+        issues: res.k,
+        reasons: reasons.join('; '),
+        details: res.nt.join(' | '),
+        suggestedIfsc: res.fix
+      });
+    });
+    return map;
   }
 
   function runWholeAudit() {
@@ -198,6 +230,8 @@
 
   HR.bank = {
     init,
+    scanAudit,
+    checkPayoutReadiness,
     reset: () => { $('#bo').innerHTML = ''; $('#au').innerHTML = ''; $('#ad').hidden = $('#adp').hidden = true; AU = null; },
     prefill: (ac, ifsc) => {
       $('#ba').value = ac || '';

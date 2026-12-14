@@ -30,6 +30,16 @@
   HR.DEFAULT_CO = { n: '', a: '' };
   HR.PH = '2932a88b5ca5d73cfffb44fb7a79dfe712502132bb579172d685138ebf881d79';
 
+  // Volatile in-memory fallback & Private Session Mode
+  const MEM_LS = new Map();
+  const MEM_IDB = new Map();
+  HR.sessionOnly = false;
+  HR.ALL_LS_KEYS = [
+    'co-v2', 'att-v1', 'att-drafts-v1', 'att-batches-v1', 'pay-v1', 'join-v1',
+    'acc-v1', 'room-v1', 'cash-v1', 'plan-v1', 'budget-v1', 'audit-v1',
+    'proj-v1', 'role-v1', 'datepref-v1', 'privacy-v1', 'utr-v1', 'food-v1'
+  ];
+
   HR.CO = { ...HR.DEFAULT_CO };
   try {
     const savedCo = JSON.parse(localStorage.getItem('co-v2') || 'null');
@@ -40,6 +50,10 @@
 
   HR.saveCO = (n, a) => {
     HR.CO = { n: String(n || '').trim(), a: String(a || '').trim() };
+    if (HR.sessionOnly) {
+      MEM_LS.set('co-v2', JSON.stringify(HR.CO));
+      return;
+    }
     try { localStorage.setItem('co-v2', JSON.stringify(HR.CO)); } catch (e) {}
   };
 
@@ -86,7 +100,40 @@
 
   // Status & compliance helpers
   HR.isValidGatePass = (v) => /\bvalid\b/i.test(String(v || '')) && !/not\s*valid/i.test(String(v || ''));
+  HR.isWorkerCurrentlyValidGatePass = (r, D) => {
+    if (!D || D.fg_st < 0) return false;
+    if (!HR.isValidGatePass(r[D.fg_st])) return false;
+    if (D.gp_exp >= 0 && r[D.gp_exp]) {
+      const exp = HR.parseDateSmart(r[D.gp_exp]);
+      if (exp) {
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        if (exp < today) return false;
+      }
+    }
+    return true;
+  };
   HR.isExitedRow = (r, D) => D && D.fr >= 0 && /\b(left|terminated|resigned|abscond|exit)\b/i.test(String(r[D.fr] || ''));
+
+  HR.daysInMonth = (ym) => {
+    const [y, m] = String(ym || '').split('-').map(Number);
+    if (!y || !m) return 30;
+    return new Date(y, m, 0).getDate();
+  };
+
+  HR.isExitedBeforeMonth = (r, D, ym) => {
+    if (!HR.isExitedRow(r, D)) return false;
+    const rem = String(r[D.fr] || '');
+    const m = /(\d{1,4}[-\/.]\d{1,2}[-\/.]\d{2,4})/.exec(rem);
+    if (m && ym) {
+      const dt = HR.parseDateSmart(m[1]);
+      if (dt) {
+        const exitYm = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0');
+        return exitYm < ym;
+      }
+    }
+    return true;
+  };
 
   HR.normalizeTrade = (v) => {
     let s = String(v ?? '').replace(/\s+/g, ' ').trim();
@@ -97,19 +144,35 @@
     return s;
   };
 
+  // Explicit Date Preference ('auto' | 'DMY' | 'MDY')
+  HR.datePref = 'auto';
+  try {
+    const dp = JSON.parse(localStorage.getItem('datepref-v1') || '"auto"');
+    if (dp === 'DMY' || dp === 'MDY' || dp === 'auto') HR.datePref = dp;
+  } catch (e) {}
+
+  HR.setDatePref = (pref) => {
+    HR.datePref = (pref === 'DMY' || pref === 'MDY') ? pref : 'auto';
+    HR.saveLS('datepref-v1', HR.datePref);
+  };
+
   // Smart date parser handling YYYY-MM-DD, DD-MM-YYYY, DD.MM.YYYY, and mixed M/D/YYYY vs D/M/YYYY
-  HR.parseDateSmart = function (v) {
+  HR.parseDateSmart = function (v, prefOverride) {
     if (v instanceof Date && !isNaN(v.getTime())) {
       return new Date(v.getFullYear(), v.getMonth(), v.getDate());
     }
     const s = String(v ?? '').trim();
     if (!s) return null;
-    // ISO YYYY-MM-DD
-    let m = /^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/.exec(s);
+    // ISO YYYY-MM-DD (optionally followed by T...)
+    let m = /^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})(?:[T\s].*)?$/.exec(s);
     if (m) {
       const y = +m[1], mo = +m[2], d = +m[3];
-      if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) return new Date(y, mo - 1, d);
+      if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+        const dt = new Date(y, mo - 1, d);
+        if (dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d) return dt;
+      }
     }
+    const pref = prefOverride || HR.datePref || 'auto';
     // Slash or hyphen or dot with 4-digit year
     m = /^(\d{1,2})([-\/.])(\d{1,2})[-\/.](\d{4})$/.exec(s);
     if (m) {
@@ -117,16 +180,16 @@
       if (y < 1930 || y > 2100) return null;
       let day, month;
       if (p2 > 12 && p1 <= 12) {
-        // Unambiguously M/D/YYYY (like 10/21/2026)
         month = p1; day = p2;
       } else if (p1 > 12 && p2 <= 12) {
-        // Unambiguously DD-MM-YYYY (like 24-01-1986)
         day = p1; month = p2;
+      } else if (pref === 'DMY') {
+        day = p1; month = p2;
+      } else if (pref === 'MDY') {
+        month = p1; day = p2;
       } else if (sep === '/') {
-        // Excel CSV/US slash format vs IN: if slash & both <=12, M/D is common in Excel exports like 10/21/2026
         month = p1; day = p2;
       } else {
-        // Hyphen or dot: DD-MM-YYYY / DD.MM.YYYY in India
         day = p1; month = p2;
       }
       if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
@@ -135,6 +198,12 @@
       }
     }
     return null;
+  };
+
+  HR.fmtDateReadable = (v, prefOverride) => {
+    const dt = HR.parseDateSmart(v, prefOverride);
+    if (!dt) return '';
+    return String(dt.getDate()).padStart(2, '0') + ' ' + HR.MN[dt.getMonth()] + ' ' + dt.getFullYear();
   };
 
   HR.fmtDate = (dt) => {
@@ -190,9 +259,11 @@
     setTimeout(() => { t.remove(); }, 3400);
   };
 
-  // LocalStorage & IndexedDB helpers
+  // LocalStorage & IndexedDB helpers (respecting Private Session Mode)
   HR.loadLS = (k, fallback = []) => {
     try {
+      if (MEM_LS.has(k)) return JSON.parse(MEM_LS.get(k));
+      if (HR.sessionOnly) return fallback;
       const v = localStorage.getItem(k);
       return v == null ? fallback : JSON.parse(v);
     } catch (e) {
@@ -201,8 +272,13 @@
   };
 
   HR.saveLS = (k, v, msgId) => {
+    const raw = JSON.stringify(v);
+    if (HR.sessionOnly) {
+      MEM_LS.set(k, raw);
+      return true;
+    }
     try {
-      localStorage.setItem(k, JSON.stringify(v));
+      localStorage.setItem(k, raw);
       return true;
     } catch (e) {
       if (msgId) HR.say(msgId, 'Could not save in browser storage.', 1);
@@ -225,6 +301,8 @@
   }
 
   HR.idbGet = async (key) => {
+    if (MEM_IDB.has(key)) return MEM_IDB.get(key);
+    if (HR.sessionOnly) return null;
     try {
       const db = await openIDB();
       return await new Promise((res, rej) => {
@@ -239,6 +317,10 @@
   };
 
   HR.idbSet = async (key, val) => {
+    if (HR.sessionOnly) {
+      MEM_IDB.set(key, val);
+      return true;
+    }
     try {
       const db = await openIDB();
       return await new Promise((res, rej) => {
@@ -253,6 +335,8 @@
   };
 
   HR.idbDel = async (key) => {
+    MEM_IDB.delete(key);
+    if (HR.sessionOnly) return true;
     try {
       const db = await openIDB();
       return await new Promise((res, rej) => {
@@ -264,5 +348,168 @@
     } catch (e) {
       return false;
     }
+  };
+
+  HR.setSessionOnly = async (on, wipeDisk = false) => {
+    HR.sessionOnly = !!on;
+    if (on && wipeDisk) {
+      HR.ALL_LS_KEYS.forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
+      try {
+        const db = await openIDB();
+        await new Promise((res) => {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).clear();
+          tx.oncomplete = res;
+          tx.onerror = res;
+        });
+      } catch (e) {}
+    }
+    document.body?.classList.toggle('session-private', HR.sessionOnly);
+    HR.onPrivacyChange?.();
+  };
+
+  HR.wipeAllLocalData = async () => {
+    MEM_LS.clear();
+    MEM_IDB.clear();
+    HR.ALL_LS_KEYS.forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
+    try {
+      const db = await openIDB();
+      await new Promise((res) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).clear();
+        tx.oncomplete = res;
+        tx.onerror = res;
+      });
+    } catch (e) {}
+    HR.CO = { ...HR.DEFAULT_CO };
+  };
+
+  // Project Scope & Worker Assignment Identity
+  let PROJ = HR.loadLS('proj-v1', { active: 'default', list: { default: { name: 'Default Project', updatedAt: Date.now() } } });
+  if (!PROJ || typeof PROJ !== 'object') PROJ = { active: 'default', list: {} };
+  if (!PROJ.list) PROJ.list = {};
+
+  HR.getProjectId = () => (HR.D && HR.D.projectId) || PROJ.active || 'default';
+  HR.getProjects = () => PROJ.list || {};
+  HR.setActiveProject = (id, name, meta = {}) => {
+    const pid = String(id || 'default').trim() || 'default';
+    PROJ.active = pid;
+    PROJ.list[pid] = { ...(PROJ.list[pid] || {}), id: pid, name: name || pid, ...meta, updatedAt: Date.now() };
+    HR.saveLS('proj-v1', PROJ);
+    return pid;
+  };
+  HR.replaceProjects = (next) => {
+    if (next && typeof next === 'object') {
+      PROJ = { active: next.active || 'default', list: next.list || {} };
+      HR.saveLS('proj-v1', PROJ);
+    }
+  };
+  HR.exportProjects = () => ({ active: HR.getProjectId(), list: PROJ.list || {} });
+
+  HR.getRowUid = (r, rowIdx) => {
+    const D = HR.D;
+    if (!r) return '';
+    if (r._uid) return r._uid;
+    if (D && D.uids && rowIdx != null && rowIdx >= 0 && D.uids[rowIdx]) return D.uids[rowIdx];
+    const pid = HR.getProjectId();
+    const ep = D && D.fe >= 0 ? String(r[D.fe] ?? '').trim() : '';
+    if (ep) return `${pid}::ep:${ep}`;
+    const fallback = D ? [D.fn >= 0 ? r[D.fn] : '', D.sc >= 0 ? r[D.sc] : ''].map((x) => HR.key(x ?? '')).join('|') : '';
+    return `${pid}::nm:${fallback || String(rowIdx ?? 0)}`;
+  };
+
+  // Client-Side Role View Switcher (Honest static UI view mode — NOT server RBAC)
+  HR.ROLES = {
+    admin: 'Admin / Full View',
+    hr: 'HR & Joining View',
+    accounts: 'Accounts & Payroll View',
+    supervisor: 'Site Supervisor (PII Masked)'
+  };
+  let CUR_ROLE = HR.loadLS('role-v1', 'admin');
+  if (!HR.ROLES[CUR_ROLE]) CUR_ROLE = 'admin';
+  HR.getRole = () => CUR_ROLE;
+  HR.setRole = (role) => {
+    if (!HR.ROLES[role]) return;
+    const prev = CUR_ROLE;
+    CUR_ROLE = role;
+    HR.saveLS('role-v1', role);
+    if (prev !== role) HR.audit('ROLE_VIEW_CHANGE', 'Workspace View', prev, role, 'Client UI view mode changed');
+    HR.onRoleChange?.(role);
+  };
+  HR.canRole = (cap) => {
+    if (CUR_ROLE === 'admin') return true;
+    if (CUR_ROLE === 'hr') return cap !== 'bankAdvice' && cap !== 'utr';
+    if (CUR_ROLE === 'accounts') return cap !== 'joiningEdit';
+    if (CUR_ROLE === 'supervisor') return !['salary', 'bankAdvice', 'utr', 'piiFull', 'payrollLock', 'accounts'].includes(cap);
+    return true;
+  };
+
+  // Local Immutable Change Audit Log
+  let AUDIT = HR.loadLS('audit-v1', []);
+  if (!Array.isArray(AUDIT)) AUDIT = [];
+  HR.audit = (action, entity, beforeVal = '', afterVal = '', reason = '') => {
+    const entry = {
+      id: Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+      ts: new Date().toISOString(),
+      projectId: HR.getProjectId(),
+      role: CUR_ROLE,
+      action,
+      entity: String(entity || ''),
+      before: typeof beforeVal === 'object' ? JSON.stringify(beforeVal) : String(beforeVal ?? ''),
+      after: typeof afterVal === 'object' ? JSON.stringify(afterVal) : String(afterVal ?? ''),
+      reason: String(reason || '')
+    };
+    AUDIT.unshift(entry);
+    if (AUDIT.length > 800) AUDIT = AUDIT.slice(0, 800);
+    HR.saveLS('audit-v1', AUDIT);
+    HR.onAuditChange?.();
+    return entry;
+  };
+  HR.getAuditLog = () => AUDIT.slice();
+  HR.setAuditLog = (list) => { AUDIT = Array.isArray(list) ? list.slice(0, 800) : []; HR.saveLS('audit-v1', AUDIT); };
+
+  // Browser-native AES-256-GCM encryption for portable Workspace Backup v2
+  const toB64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+  const fromB64 = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+
+  HR.encryptJSON = async (obj, passphrase) => {
+    if (!w.crypto?.subtle) throw new Error('Web Crypto is unavailable in this browser.');
+    const enc = new TextEncoder();
+    const salt = w.crypto.getRandomValues(new Uint8Array(16));
+    const iv = w.crypto.getRandomValues(new Uint8Array(12));
+    const keyMat = await w.crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
+    const key = await w.crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
+      keyMat,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt']
+    );
+    const pt = enc.encode(JSON.stringify(obj));
+    const ct = await w.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, pt);
+    return {
+      encrypted: true,
+      alg: 'AES-256-GCM-PBKDF2',
+      version: 2,
+      salt: toB64(salt),
+      iv: toB64(iv),
+      ct: toB64(ct)
+    };
+  };
+
+  HR.decryptJSON = async (env, passphrase) => {
+    if (!w.crypto?.subtle) throw new Error('Web Crypto is unavailable in this browser.');
+    const enc = new TextEncoder();
+    const dec = new TextDecoder();
+    const keyMat = await w.crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
+    const key = await w.crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt: fromB64(env.salt), iterations: 100000, hash: 'SHA-256' },
+      keyMat,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['decrypt']
+    );
+    const pt = await w.crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(env.iv) }, key, fromB64(env.ct));
+    return JSON.parse(dec.decode(pt));
   };
 })(window);

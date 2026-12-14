@@ -33,9 +33,49 @@
     if (bd) bd.hidden = true;
   }
 
+  function isViewAllowedForRole(v) {
+    const r = HR.getRole ? HR.getRole() : 'admin';
+    if (r === 'supervisor' && ['payroll', 'register', 'accounts', 'payslip', 'bank', 'audit', 'rooms', 'cashbook'].includes(v)) return false;
+    return true;
+  }
+
+  function applyRoleUI(role) {
+    if ($('#role-view')) $('#role-view').value = role;
+    HR.$$('.nv[data-go]').forEach((a) => {
+      const go = a.dataset.go;
+      a.classList.toggle('role-hidden', !isViewAllowedForRole(go));
+    });
+    if (role === 'supervisor') {
+      if ($('#dir-mask')) { $('#dir-mask').checked = true; $('#dir-mask').disabled = true; }
+      if ($('#fm-mask')) { $('#fm-mask').checked = true; $('#fm-mask').disabled = true; }
+    } else {
+      if ($('#dir-mask')) $('#dir-mask').disabled = false;
+      if ($('#fm-mask')) $('#fm-mask').disabled = false;
+    }
+    HR.directory?.refresh?.();
+    const cur = (w.location.hash || '#home').slice(1);
+    if (!isViewAllowedForRole(cur)) {
+      HR.toast('Redirected: Current role view focuses on Site / Attendance operations. (Local view only)', '');
+      w.location.hash = 'home';
+    }
+  }
+
+  function applyPrivacyUI() {
+    const on = !!HR.sessionOnly;
+    if ($('#session-pill')) {
+      $('#session-pill').textContent = on ? 'Session Only (No Save)' : 'Local Save';
+      $('#session-pill').classList.toggle('on', on);
+    }
+    if ($('#cfg-session-only')) $('#cfg-session-only').checked = on;
+  }
+
   function route(v) {
     if (!MV[v]) v = 'home';
-    if (!NO_MASTER_REQUIRED.has(v) && !HR.D) {
+    if (!isViewAllowedForRole(v)) {
+      v = 'home';
+      HR.say('#m1', 'Supervisor Role View restricts financial & payout pages in this browser. Switch Role View in top bar for Admin / Accounts.', 1);
+      try { w.location.hash = 'home'; } catch (e) {}
+    } else if (!NO_MASTER_REQUIRED.has(v) && !HR.D) {
       v = 'home';
       HR.say('#m1', 'Please upload your Excel Master Sheet (or load Sample Demo) first to use "' + TT[location.hash.slice(1)] + '".', 1);
       try { w.location.hash = 'home'; } catch (e) {}
@@ -123,6 +163,8 @@
       ['Work Order', !!wo && wo !== '-']
     ];
 
+    const isSup = HR.getRole && HR.getRole() === 'supervisor';
+    const maskDef = isSup || $('#dir-mask')?.checked;
     const kv = (lbl, val) => `<tr><td style="width:42%;color:var(--mu)">${HR.E(lbl)}</td><td><b>${HR.E(val || '-')}</b></td></tr>`;
 
     $('#ed-body').innerHTML = `
@@ -137,31 +179,34 @@
           ${kv('Full Name', nm)}
           ${kv('Father Name', g(D.ff))}
           ${kv('Date of Birth', g(D.fdb) + (age ? ` (Age ${age} yrs)` : ''))}
-          ${kv('Aadhaar No', g(D.fa))}
-          ${kv('UAN No', g(D.fu))}
+          ${kv('Aadhaar No', maskDef ? HR.maskAadhaar(g(D.fa)) : g(D.fa))}
+          ${kv('UAN No', maskDef && g(D.fu) ? 'XXXXXXXX' + g(D.fu).slice(-4) : g(D.fu))}
           ${kv('Contact No', g(D.fc))}
           ${kv('Designation', tr)}
           ${kv('Date of Joining', g(D.fo))}
           ${kv('Supplier', sup)}
           ${kv('Work Order', wo)}
-          ${kv('Bank Beneficiary Name', g(D.bp))}
-          ${kv('Bank Account No', g(D.ba))}
-          ${kv('IFSC Code', g(D.bf))}
+          ${kv('Bank Beneficiary Name', maskDef ? '(Masked)' : g(D.bp))}
+          ${kv('Bank Account No', maskDef ? HR.maskBank(g(D.ba)) : g(D.ba))}
+          ${kv('IFSC Code', maskDef ? '(Masked)' : g(D.bf))}
           ${kv('Bank Name', g(D.bn))}
           ${kv('Gate Pass Status', g(D.fg_st))}
           ${kv('Account Check', g(D.ac))}
           ${kv('Remarks', g(D.fr))}
         </tbody></table>
       </div>
+      <div class="tb" style="margin-bottom:10px">
+        <label class="ck"><input type="checkbox" id="ed-mask" ${maskDef ? 'checked' : ''} ${isSup ? 'disabled' : ''}> Mask PII (Aadhaar, UAN, Bank A/C, Daily Rate) on Profile PDF</label>
+      </div>
       <div class="row">
-        <button type="button" class="bt" id="ed-ps">Open in Payslip</button>
-        <button type="button" class="bt o" id="ed-bk">Verify Bank / IFSC</button>
+        <button type="button" class="bt" id="ed-ps" ${isSup ? 'hidden' : ''}>Open in Payslip</button>
+        <button type="button" class="bt o" id="ed-bk" ${isSup ? 'hidden' : ''}>Verify Bank / IFSC</button>
         <button type="button" class="bt g" id="ed-pdf">Profile Card PDF</button>
       </div>`;
 
     $('#ed-ps').onclick = () => {
       $('#emp-drawer').hidden = true;
-      HR.payslip.prefillEmployee(HR.key(r[D.sc]), r);
+      HR.payslip.prefillEmployee(HR.key(D.sc >= 0 ? r[D.sc] : ''), r);
       w.location.hash = 'payslip';
     };
     $('#ed-bk').onclick = () => {
@@ -170,20 +215,30 @@
       HR.bank.prefill(g(D.ba), g(D.bf));
     };
     $('#ed-pdf').onclick = () => {
-      HR.xo('#m6', `Profile_${HR.slug(nm)}_${HR.slug(ep)}.pdf`, async () => {
+      const maskPdf = isSup || $('#ed-mask')?.checked;
+      HR.xo('#m6', `Profile_${HR.slug(nm)}_${HR.slug(ep)}${maskPdf ? '_Masked' : ''}.pdf`, async () => {
         const d = new w.jspdf.jsPDF();
         d.setFont('helvetica', 'bold');
         d.setFontSize(14);
         d.text(HR.CO.n || 'Employee 360 Profile', 105, 14, { align: 'center' });
         d.setFontSize(10);
         d.setFont('helvetica', 'normal');
-        d.text(HR.CO.n ? 'Employee 360 Profile Record' : 'Workforce Directory Extract', 105, 20, { align: 'center' });
+        d.text(maskPdf ? 'Workforce Profile Extract (PII Masked)' : (HR.CO.n ? 'Employee 360 Profile Record' : 'Workforce Directory Extract'), 105, 20, { align: 'center' });
+        const bodyRows = D.headers.map((h, i) => {
+          const val = String(r[i] ?? '');
+          if (!maskPdf) return [h, val];
+          if (i === D.fa) return [h, HR.maskAadhaar(val)];
+          if (i === D.ba) return [h, HR.maskBank(val)];
+          if (i === D.fu && val) return [h, 'XXXXXXXX' + val.slice(-4)];
+          if (i === D.bf || i === D.bn || i === D.bp || i === D.dr) return [h, val ? '(Redacted — Restricted PII)' : ''];
+          return [h, val];
+        });
         d.autoTable({
           startY: 25,
           theme: 'grid',
           styles: { fontSize: 9, cellPadding: 2 },
           columnStyles: { 0: { cellWidth: 60, fontStyle: 'bold' } },
-          body: D.headers.map((h, i) => [h, String(r[i] ?? '')])
+          body: bodyRows
         });
         return d.output('blob');
       });
@@ -263,42 +318,249 @@
       HR.toast('Cleared cached Master Sheet from IndexedDB');
     };
 
-    $('#cfg-export-all').onclick = () => {
+    $('#cfg-export-all').onclick = async () => {
+      const incMaster = $('#cfg-inc-master')?.checked && HR.D && !HR.D.isSample;
+      const pass = ($('#cfg-bak-pass')?.value || '').trim();
       const bundle = {
+        version: 2,
         exportedAt: new Date().toISOString(),
+        projectId: HR.getProjectId(),
+        projects: HR.exportProjects(),
+        datePref: HR.datePref,
+        role: HR.getRole(),
         co: HR.CO,
+        sourceFileMeta: HR.D ? {
+          name: HR.D.name,
+          sheetName: HR.D.sheetNames?.[HR.D.activeSheetIdx] || 'MASTER',
+          rowCount: HR.D.rows.length,
+          fingerprint: HR.D.fingerprint,
+          projectId: HR.D.projectId,
+          projectName: HR.D.projectName
+        } : null,
         att: HR.attendance.getAll(),
+        attDrafts: HR.attendance.getDrafts ? HR.attendance.getDrafts() : [],
+        attBatches: HR.attendance.getBatches ? HR.attendance.getBatches() : [],
         pay: HR.payroll.getData(),
         join: HR.joining.getData(),
         acc: HR.accounts.getData(),
         room: HR.project.getRooms(),
         cash: HR.project.getCash(),
         plan: HR.planning.getPlans(),
-        budget: HR.planning.getRates()
+        budget: HR.planning.getRates(),
+        audit: HR.getAuditLog()
       };
-      HR.saveBlob('Shutdown_HR_Workspace_Backup.json', new Blob([JSON.stringify(bundle)], { type: 'application/json' }));
+      if (incMaster) {
+        const D = HR.D;
+        bundle.masterWorkbook = {
+          name: D.name,
+          headers: D.headers,
+          rows: D.rows.map((r) => [...r]),
+          uids: D.uids ? [...D.uids] : null,
+          cols: {
+            sc: D.sc, tc: D.tc, fg: D.fg, fe: D.fe, fn: D.fn, ff: D.ff, fdb: D.fdb,
+            fa: D.fa, fc: D.fc, fu: D.fu, fo: D.fo, fw: D.fw, bp: D.bp, ba: D.ba,
+            bf: D.bf, bn: D.bn, fg_st: D.fg_st, ac: D.ac, fr: D.fr, es: D.es, dr: D.dr,
+            gp_exp: D.gp_exp, gp_iss: D.gp_iss
+          },
+          sheetNames: D.sheetNames,
+          activeSheetIdx: D.activeSheetIdx,
+          projectId: D.projectId,
+          projectName: D.projectName,
+          fingerprint: D.fingerprint
+        };
+      }
+      try {
+        const outObj = pass ? await HR.encryptJSON(bundle, pass) : bundle;
+        const fname = `Shutdown_HR_Backup_v2_${HR.slug(HR.getProjectId())}${pass ? '_Encrypted' : ''}.json`;
+        HR.saveBlob(fname, new Blob([JSON.stringify(outObj)], { type: 'application/json' }));
+        HR.audit('BACKUP_EXPORT', fname, '', `Master included: ${!!incMaster}, Encrypted: ${!!pass}`, 'Exported Workspace Backup v2');
+        HR.toast(pass ? 'Encrypted Backup v2 exported' : 'Workspace Backup v2 exported', 'ok');
+      } catch (err) {
+        HR.toast('Export failed: ' + err.message, 'er');
+      }
+    };
+
+    let PENDING_RESTORE = null;
+    let PENDING_ENCRYPTED = null;
+
+    function countAttDays(attObj) {
+      if (!attObj || typeof attObj !== 'object') return 0;
+      if (attObj.byProject) {
+        return Object.values(attObj.byProject).reduce((a, p) => a + Object.keys(p || {}).length, 0);
+      }
+      return Object.keys(attObj).length;
+    }
+
+    function countLocks(payObj) {
+      const locks = payObj?.locked || {};
+      return Object.values(locks).reduce((a, x) => a + (x && x.lockedAt ? 1 : Object.keys(x || {}).filter((k) => x[k]?.lockedAt).length), 0);
+    }
+
+    function renderRestorePreview(j) {
+      PENDING_RESTORE = j;
+      $('#res-pass-wrap').hidden = true;
+      $('#res-body').hidden = false;
+
+      const meta = j.sourceFileMeta;
+      const curMeta = HR.D ? { name: HR.D.name, rowCount: HR.D.rows.length, fingerprint: HR.D.fingerprint } : null;
+      $('#res-meta').textContent = `Backup v${j.version || 1} \u00B7 Exported ${j.exportedAt ? j.exportedAt.slice(0, 16).replace('T', ' ') : 'unknown'} \u00B7 Project: ${j.projectId || 'default'}`;
+
+      let masterMsg = '';
+      if (j.masterWorkbook) {
+        masterMsg = `<div class="vb"><b>Embedded Master Workbook Found</b><span>"${HR.E(j.masterWorkbook.name)}" (${HR.N(j.masterWorkbook.rows.length)} rows) will be restored straight into this browser.</span></div>`;
+      } else if (meta) {
+        const match = curMeta && curMeta.fingerprint === meta.fingerprint;
+        masterMsg = `<div class="vb ${match ? '' : 'no'}"><b>${match ? 'Original Master Excel Matched' : 'Master Excel Required After Restore'}</b><span>${match ? `Current sheet matches "${HR.E(meta.name)}" (${HR.N(meta.rowCount)} rows).` : `This backup references "${HR.E(meta.name)}" (${HR.N(meta.rowCount)} rows, sheet "${HR.E(meta.sheetName || '')}"). Please upload that file on Home so names & rows link properly.`}</span></div>`;
+      } else {
+        masterMsg = '<div class="vb"><b>Legacy v1 Backup</b><span>No source Master file metadata embedded; current Master Sheet will stay loaded.</span></div>';
+      }
+      $('#res-master-alert').innerHTML = masterMsg;
+
+      const curCashBal = HR.project.getCash().reduce((s, r) => s + (r.t === 'rec' ? r.a : -r.a), 0);
+      const bakCashBal = Array.isArray(j.cash) ? j.cash.reduce((s, r) => s + (r.t === 'rec' ? r.a : -r.a), 0) : 0;
+      const rows = [
+        ['Project Scope', HR.getProjectId(), j.projectId || 'default (legacy)'],
+        ['Master Rows', curMeta ? HR.N(curMeta.rowCount) : '0', j.masterWorkbook ? HR.N(j.masterWorkbook.rows.length) : (meta ? HR.N(meta.rowCount) + ' (ref)' : 'N/A')],
+        ['Attendance Days Logged', HR.N(countAttDays(HR.attendance.getAll())), HR.N(countAttDays(j.att))],
+        ['Locked Payroll Months', HR.N(countLocks(HR.payroll.getData())), HR.N(countLocks(j.pay))],
+        ['Joining Records', HR.N(HR.joining.getData().length), HR.N((j.join || []).length)],
+        ['Supplier Accounts Rows', HR.N(HR.accounts.getData().length), HR.N((j.acc || []).length)],
+        ['Room Rent Bills', HR.N(HR.project.getRooms().length), HR.N((j.room || []).length)],
+        ['Cash Book Balance', HR.RS(curCashBal), HR.RS(bakCashBal) + ` (${(j.cash || []).length} entries)`],
+        ['Audit Log Entries', HR.N(HR.getAuditLog().length), HR.N((j.audit || []).length)]
+      ];
+      $('#res-diff-tbl').innerHTML = `<table><thead><tr><th>Section</th><th>Current Browser</th><th>Incoming Backup</th></tr></thead><tbody>${rows.map(([k, c, b]) => `<tr><td><b>${HR.E(k)}</b></td><td>${HR.E(c)}</td><td><b>${HR.E(b)}</b></td></tr>`).join('')}</tbody></table>`;
+    }
+
+    HR.openRestoreFile = async function (file) {
+      try {
+        const j = JSON.parse(await file.text());
+        $('#res-modal').hidden = false;
+        if (j && j.encrypted) {
+          PENDING_ENCRYPTED = j;
+          PENDING_RESTORE = null;
+          $('#res-meta').textContent = file.name + ' (Encrypted AES-256-GCM)';
+          $('#res-pass-wrap').hidden = false;
+          $('#res-body').hidden = true;
+          $('#res-pass-in').value = '';
+          HR.say('#res-pass-msg', '');
+          setTimeout(() => $('#res-pass-in').focus(), 20);
+        } else {
+          renderRestorePreview(j);
+        }
+      } catch (err) {
+        HR.toast('Invalid workspace JSON backup', 'er');
+      }
+    };
+
+    $('#res-decrypt-btn').onclick = async () => {
+      if (!PENDING_ENCRYPTED) return;
+      const pass = $('#res-pass-in').value;
+      if (!pass) return HR.say('#res-pass-msg', 'Enter the backup passphrase.', 1);
+      try {
+        const plain = await HR.decryptJSON(PENDING_ENCRYPTED, pass);
+        PENDING_ENCRYPTED = null;
+        renderRestorePreview(plain);
+      } catch (e) {
+        HR.say('#res-pass-msg', 'Incorrect passphrase or corrupted backup file.', 1);
+      }
+    };
+
+    $('#res-close').onclick = $('#res-cancel').onclick = () => {
+      $('#res-modal').hidden = true;
+      PENDING_RESTORE = PENDING_ENCRYPTED = null;
+    };
+    $('#res-modal').onclick = (e) => { if (e.target.id === 'res-modal') $('#res-modal').hidden = true; };
+
+    $('#res-confirm').onclick = async () => {
+      if (!PENDING_RESTORE) return;
+      const j = PENDING_RESTORE;
+      const mode = $('#res-merge')?.checked ? 'merge' : 'replace';
+      if (j.co && (mode === 'replace' || (!HR.CO.n && !HR.CO.a))) HR.saveCO(j.co.n, j.co.a);
+      if (j.datePref) HR.setDatePref(j.datePref);
+      if (j.projects && mode === 'replace') HR.replaceProjects(j.projects);
+      if (j.projectId && mode === 'replace') HR.setActiveProject(j.projectId, j.sourceFileMeta?.projectName || j.projectId);
+      if (j.att) HR.attendance.setAll(j.att, mode);
+      if (j.attDrafts && HR.attendance.setDrafts) HR.attendance.setDrafts(j.attDrafts, mode);
+      if (j.attBatches && HR.attendance.setBatches) HR.attendance.setBatches(j.attBatches, mode);
+      if (j.pay) (HR.payroll.setData ? HR.payroll.setData(j.pay, mode) : HR.payroll.mergeData(j.pay));
+      if (j.join) HR.joining.setData(mode === 'merge' ? [...HR.joining.getData(), ...j.join.filter((x) => !HR.joining.getData().some((y) => y.id === x.id))] : j.join);
+      if (j.acc) HR.accounts.setData(j.acc, mode);
+      if (j.room) HR.project.setRooms(j.room, mode);
+      if (j.cash) HR.project.setCash(j.cash, mode);
+      if (j.plan) HR.planning.setPlans(j.plan, mode);
+      if (j.budget) HR.planning.setRates(j.budget, mode);
+      if (j.audit && mode === 'replace') HR.setAuditLog(j.audit);
+
+      if (j.masterWorkbook && j.masterWorkbook.headers && j.masterWorkbook.rows) {
+        const m = j.masterWorkbook;
+        const rows = m.rows.map((r, i) => { const a = [...r]; a.rn = i + 2; return a; });
+        HR.buildDataset(m.name, m.headers, rows, m.sheetNames || ['MASTER'], m.activeSheetIdx || 0, false, m.cols || null, { projectId: m.projectId || j.projectId, projectName: m.projectName });
+        await HR.applyParsedSheetToUI(true);
+      } else {
+        HR.onMasterLoaded?.();
+      }
+      HR.audit('WORKSPACE_RESTORE', `Backup v${j.version || 1}`, '', `Mode: ${mode}, Project: ${j.projectId || 'default'}`, 'Restored via preview modal');
+      $('#res-modal').hidden = true;
+      $('#cfg-modal').hidden = true;
+      PENDING_RESTORE = null;
+      HR.toast(`Workspace backup restored (${mode})!`, 'ok');
     };
 
     $('#cfg-import-all').onchange = async (e) => {
       const f = e.target.files[0];
-      if (!f) return;
-      try {
-        const j = JSON.parse(await f.text());
-        if (j.co) HR.saveCO(j.co.n, j.co.a);
-        if (j.att) HR.attendance.setAll(j.att);
-        if (j.pay) HR.payroll.mergeData(j.pay);
-        if (j.join) HR.joining.setData(j.join);
-        if (j.acc) HR.accounts.setData(j.acc);
-        if (j.room) HR.project.setRooms(j.room);
-        if (j.cash) HR.project.setCash(j.cash);
-        if (j.plan) HR.planning.setPlans(j.plan);
-        if (j.budget) HR.planning.setRates(j.budget);
-        HR.toast('Workspace backup restored!', 'ok');
-        $('#cfg-modal').hidden = true;
-      } catch (err) {
-        HR.toast('Invalid workspace JSON backup', 'er');
-      }
+      if (f) await HR.openRestoreFile(f);
       e.target.value = '';
+    };
+
+    // Session Only Privacy Toggle & Full Browser Wipe
+    $('#session-pill').onclick = () => {
+      $('#cfg-modal').hidden = false;
+      $('#cfg-session-only').focus();
+    };
+    $('#cfg-session-only').onchange = async (e) => {
+      const on = e.target.checked;
+      await HR.setSessionOnly(on, on);
+      applyPrivacyUI();
+      HR.audit('PRIVACY_MODE', 'Session Only', String(!on), String(on), on ? 'Enabled Private Session Mode & cleared persisted disk copies' : 'Returned to standard browser storage');
+      HR.toast(on ? 'Private Session Mode ON — disk storage cleared; edits stay in RAM only' : 'Standard Local Save restored', on ? '' : 'ok');
+    };
+    $('#cfg-wipe-all').onclick = async () => {
+      await HR.wipeAllLocalData();
+      applyPrivacyUI();
+      HR.toast('All localStorage & IndexedDB data wiped from this browser', 'ok');
+      setTimeout(() => w.location.reload(), 450);
+    };
+
+    // Role View Switcher
+    $('#role-view').onchange = (e) => {
+      HR.setRole(e.target.value);
+    };
+    HR.onRoleChange = applyRoleUI;
+    HR.onPrivacyChange = applyPrivacyUI;
+
+    // Audit Log Modal
+    function renderAuditTable() {
+      const q = ($('#audit-q')?.value || '').trim().toLowerCase();
+      const rows = HR.getAuditLog().filter((a) => !q || [a.action, a.entity, a.reason, a.before, a.after, a.role].join('|').toLowerCase().includes(q));
+      $('#audit-tbl').innerHTML = rows.length
+        ? `<table><thead><tr><th>Time</th><th>Role</th><th>Action</th><th>Entity</th><th>Before &rarr; After</th><th>Reason</th></tr></thead><tbody>` +
+          rows.slice(0, 200).map((a) => `<tr><td><small>${HR.E(a.ts.slice(0, 19).replace('T', ' '))}</small></td><td><span class="pl in">${HR.E(a.role)}</span></td><td><b>${HR.E(a.action)}</b></td><td>${HR.E(a.entity)}</td><td><small>${HR.E(a.before || '-')} &rarr; ${HR.E(a.after || '-')}</small></td><td>${HR.E(a.reason || '-')}</td></tr>`).join('') + '</tbody></table>'
+        : '<p class="mu" style="padding:14px">No audit entries logged yet.</p>';
+    }
+    $('#audit-open').onclick = () => { renderAuditTable(); $('#audit-modal').hidden = false; };
+    $('#audit-close').onclick = () => { $('#audit-modal').hidden = true; };
+    $('#audit-modal').onclick = (e) => { if (e.target.id === 'audit-modal') $('#audit-modal').hidden = true; };
+    $('#audit-q').oninput = renderAuditTable;
+    $('#audit-xl').onclick = () => {
+      const list = HR.getAuditLog();
+      if (!list.length) return HR.toast('No audit entries to export');
+      HR.xo('#m1', 'Workspace_Audit_Log.xlsx', () => HR.xl(
+        'Workspace Change Audit Log',
+        HR.meta(),
+        ['Timestamp', 'Project ID', 'Role View', 'Action', 'Entity', 'Before', 'After', 'Reason'],
+        list.map((a) => [a.ts, a.projectId, a.role, a.action, a.entity, a.before, a.after, a.reason])
+      ));
     };
 
     document.addEventListener('keydown', (e) => {
@@ -307,10 +569,9 @@
         openCmd();
       } else if (e.key === 'Escape') {
         closeSide();
-        $('#emp-drawer').hidden = true;
-        $('#cmd-modal').hidden = true;
-        $('#cfg-modal').hidden = true;
-        $('#pin-modal').hidden = true;
+        ['#emp-drawer', '#cmd-modal', '#cfg-modal', '#pin-modal', '#imp-modal', '#res-modal', '#audit-modal', '#lock-modal', '#at-imp-modal', '#draft-modal', '#sup-followup-modal'].forEach((s) => {
+          if ($(s)) $(s).hidden = true;
+        });
       }
     });
   }
@@ -360,7 +621,10 @@
     HR.cleaner.init();
     HR.bank.init();
     HR.project.init();
+    HR.bindImportModal?.();
     initModals();
+    applyRoleUI(HR.getRole());
+    applyPrivacyUI();
 
     w.addEventListener('hashchange', () => route(w.location.hash.slice(1)));
 

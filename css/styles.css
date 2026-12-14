@@ -1035,6 +1035,11 @@ tfoot td {
   flex-direction: column;
 }
 
+.modal.wide {
+  width: min(980px, 100%);
+  max-height: 90vh;
+}
+
 .modal-hd {
   padding: 14px 18px;
   border-bottom: 1px solid var(--ln);
@@ -1162,18 +1167,29 @@ tfoot td {
   text-align: center;
 }
 
-.att-grid td:first-child, .att-grid th:first-child,
-.att-grid td:nth-child(2), .att-grid th:nth-child(2) {
+.att-grid td:first-child, .att-grid th:first-child {
   text-align: left;
   position: sticky;
   left: 0;
+  min-width: 78px;
+  max-width: 78px;
   background: var(--cd);
-  z-index: 1;
+  z-index: 2;
+}
+
+.att-grid td:nth-child(2), .att-grid th:nth-child(2) {
+  text-align: left;
+  position: sticky;
+  left: 78px;
+  min-width: 155px;
+  background: var(--cd);
+  z-index: 2;
+  border-right: 2px solid var(--ln);
 }
 
 .att-grid th:first-child, .att-grid th:nth-child(2) {
   background: var(--pr2);
-  z-index: 3;
+  z-index: 4;
 }
 
 .att-cell {
@@ -1193,3 +1209,85 @@ tfoot td {
 .att-cell.HD { background: var(--wn-bg); color: var(--wn); border-color: transparent; }
 .att-cell.A { background: var(--er-bg); color: var(--er); border-color: transparent; }
 .att-cell.WO, .att-cell.H, .att-cell.L { background: rgba(37, 99, 235, 0.14); color: var(--pb); border-color: transparent; }
+
+/* Enterprise Topbar Role & Session Pills */
+.role-sel {
+  font: 600 12px Inter, system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--tn);
+  border: 1px solid var(--ln);
+  border-radius: 20px;
+  padding: 5px 10px;
+  max-width: 170px;
+  cursor: pointer;
+}
+
+.session-pill {
+  font: 700 11.5px Inter, system-ui, sans-serif;
+  border-radius: 20px;
+  padding: 4px 10px;
+  border: 1px solid var(--ln);
+  background: var(--tn);
+  color: var(--mu);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.session-pill.on, body.session-private .session-pill {
+  background: var(--wn-bg);
+  color: var(--wn);
+  border-color: var(--wn);
+}
+
+.nv.role-hidden { display: none !important; }
+
+/* Mobile Field Attendance Cards */
+.field-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px;
+}
+
+.field-card {
+  border: 1px solid var(--ln);
+  border-radius: 12px;
+  padding: 12px;
+  background: var(--cd2);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.field-card.draft {
+  border-color: var(--wn);
+  box-shadow: 0 0 0 1px var(--wn-bg);
+}
+
+.field-btns {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.fbtn {
+  padding: 10px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--ln);
+  background: var(--cd);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  min-height: 42px;
+}
+
+.fbtn.on.P { background: var(--ok); color: #fff; border-color: var(--ok); }
+.fbtn.on.HD { background: var(--wn); color: #fff; border-color: var(--wn); }
+.fbtn.on.A { background: var(--er); color: #fff; border-color: var(--er); }
+.fbtn.on.WO { background: var(--pr); color: #fff; border-color: var(--pr); }
+
+@media (max-width: 720px) {
+  .tbar { height: auto; min-height: 56px; gap: 6px; padding: 8px 12px; flex-wrap: wrap; }
+  .role-sel { max-width: 130px; font-size: 11px; }
+  .cmd-btn span, .cmd-btn kbd { display: none; }
+}

@@ -87,7 +87,15 @@
         <kbd>Ctrl+K</kbd>
       </button>
       <span class="chip" id="chip">No file loaded</span>
-      <button class="ib" id="cfg-open" type="button" title="Company settings &amp; full workspace backup"><svg class="i"><use href="#i-st"/></svg></button>
+      <select class="role-sel" id="role-view" aria-label="Role view mode" title="Browser view mode (client-side only; backend API needed for multi-user security)">
+        <option value="admin">Role: Admin (Full)</option>
+        <option value="hr">Role: HR &amp; Joining</option>
+        <option value="accounts">Role: Accounts</option>
+        <option value="supervisor">Role: Supervisor (Masked)</option>
+      </select>
+      <button class="session-pill" id="session-pill" type="button" title="Toggle Shared Computer / Private Session Mode">Local Save</button>
+      <button class="ib" id="audit-open" type="button" title="Audit Trail &amp; Change Log"><svg class="i"><use href="#i-cl"/></svg></button>
+      <button class="ib" id="cfg-open" type="button" title="Company settings, privacy &amp; full workspace backup"><svg class="i"><use href="#i-st"/></svg></button>
       <button class="ib" id="th" type="button" aria-label="Switch light or dark theme" title="Toggle theme"><svg class="i"><use href="#i-th"/></svg></button>
     </header>
 
@@ -314,8 +322,13 @@
       <div class="view" id="v-fd" hidden>
         <section class="cd" id="fd" aria-labelledby="h5f">
           <div class="sh"><span class="no"><svg class="i"><use href="#i-fl"/></svg></span><div><h2 id="h5f">Fooding sheet (month-wise)</h2><p class="sub">Create the monthly fooding sheet: Sr. No., Ep Number, Emp Name, Designation, day columns 1..N, Total and Remark. Handles mixed M/D/YYYY &amp; DD-MM-YYYY DOJ formats.</p></div></div>
-          <div class="g2"><label class="fl">Supplier<select id="fs"></select></label><label class="fl">Month<input type="month" id="fd-m"></label></div>
-          <div class="tb" style="margin-top:14px"><label class="ck"><input type="checkbox" id="fj" checked>Only employees who joined on or before month end</label><label class="ck"><input type="checkbox" id="fx" checked>Exclude LEFT / TERMINATED</label></div>
+          <div class="g3"><label class="fl">Supplier<select id="fs"></select></label><label class="fl">Month<input type="month" id="fd-m"></label><label class="fl">Cost per meal / day (INR)<input type="number" id="f-rate" min="0" step="5" value="0"></label></div>
+          <div class="tb" style="margin-top:14px">
+            <label class="ck"><input type="checkbox" id="fj" checked>Only employees who joined on or before month end</label>
+            <label class="ck"><input type="checkbox" id="fx" checked>Exclude exited before month</label>
+            <label class="ck"><input type="checkbox" id="f-att" checked>Pre-fill expected meals from Attendance (P=1, HD=0.5)</label>
+          </div>
+          <div class="kp" id="fd-kpi" style="margin-top:12px"></div>
           <div class="bar"><span class="ms" id="fc" style="margin:0"></span><span class="row"><button class="bt" id="fe" type="button">Excel (.xlsx)</button><button class="bt o" id="fp" type="button">PDF (landscape)</button><button class="bt g" id="fz" type="button">All suppliers (ZIP)</button></span></div>
           <p class="ms" id="m4" role="status"></p>
           <h3>Live Preview (first 50 employees)</h3>
@@ -356,7 +369,24 @@
         <section class="cd">
           <div class="sh"><span class="no"><svg class="i"><use href="#i-us"/></svg></span><div><h2>New Joining and Gate Pass</h2><p class="sub">Complete onboarding form with Aadhaar duplicate cross-check against both Joining Register and Master Sheet, document checklist &amp; gate pass expiry tracker.</p></div></div>
           <div id="jnf"></div>
-          <div class="bar"><span class="ms" id="m14" style="margin:0" role="status"></span><span class="row"><button class="bt" id="jns" type="button">Save record</button><button class="bt o" id="jnp" type="button">Joining form (PDF)</button><button class="bt g" id="jnn" type="button">Clear form</button></span></div>
+          <div class="bar"><span class="ms" id="m14" style="margin:0" role="status"></span><span class="row"><button class="bt" id="jns" type="button">Save record</button><button class="bt gold" id="jns-sync" type="button">Save &amp; Sync to Workforce</button><button class="bt o" id="jnp" type="button">Joining form (PDF)</button><button class="bt g" id="jnn" type="button">Clear form</button></span></div>
+        </section>
+        <section class="cd">
+          <div class="tb" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+            <strong>Gate Pass Expiry &amp; Pending Onboarding Radar</strong>
+            <span class="row">
+              <select id="jn-radar-filter" style="width:auto">
+                <option value="attention">Needs Attention (Expired / &le;15d / Pending)</option>
+                <option value="expired">Expired Only</option>
+                <option value="soon">Expiring Within 15 Days</option>
+                <option value="docs">Missing Docs / UAN / ESIC</option>
+                <option value="all">All Joining &amp; Linked Workers</option>
+              </select>
+              <input type="search" id="jn-radar-sup" placeholder="Filter by supplier / plant" style="width:auto">
+              <button class="bt o s" id="jn-radar-xl" type="button">Radar (Excel)</button>
+            </span>
+          </div>
+          <div class="tw" id="jn-radar-tbl" style="margin-top:10px"></div>
         </section>
         <section class="cd">
           <div class="tb"><strong>Joining register</strong><input type="search" id="jnq" placeholder="Search name, plant, Aadhaar"><button class="bt o s" id="jnx" type="button">Register (Excel)</button><button class="bt g s" id="jn-pdf" type="button">Register (PDF)</button></div>
@@ -368,12 +398,17 @@
       <div class="view" id="v-at" hidden>
         <section class="cd">
           <div class="sh"><span class="no"><svg class="i"><use href="#i-cal"/></svg></span><div><h2>Attendance Register</h2><p class="sub"><code>P</code> present, <code>HD</code> half day, <code>A</code> absent, <code>WO</code> weekly off, <code>H</code> holiday, <code>L</code> leave. Switch between Daily Entry and Monthly Grid (1–31).</p></div></div>
-          <div class="tb" style="justify-content:space-between">
+          <div class="tb" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
             <div class="tabs">
               <button class="tab-btn on" id="at-tab-daily" type="button">Daily Entry</button>
-              <button class="tab-btn" id="at-tab-grid" type="button">Monthly Grid (Days 1–31)</button>
+              <button class="tab-btn" id="at-tab-grid" type="button">Monthly Grid (1&ndash;N)</button>
+              <button class="tab-btn" id="at-tab-field" type="button">Mobile Field Mode</button>
             </div>
-            <label class="ck"><input type="checkbox" id="at-act" checked> Active only</label>
+            <span class="row">
+              <span class="pl wn" id="at-draft-badge" hidden>0 Drafts Pending</span>
+              <button class="bt o s" id="at-review-drafts" type="button" hidden>Review Drafts</button>
+              <label class="ck"><input type="checkbox" id="at-act" checked> Active only</label>
+            </span>
           </div>
           <div class="g2"><label class="fl">Supplier<select id="ats"></select></label><label class="fl" id="at-date-wrap">Date<input type="date" id="atd"></label><label class="fl" id="at-grid-m-wrap" hidden>Grid Month<input type="month" id="at-grid-m"></label></div>
 
@@ -390,16 +425,44 @@
           </div>
 
           <div id="at-grid-pane" hidden>
-            <p class="nt">Tip: Click any day cell in the monthly grid to cycle status (<code>&mdash;</code> &rarr; <code>P</code> &rarr; <code>HD</code> &rarr; <code>A</code> &rarr; <code>WO</code> &rarr; <code>H</code> &rarr; <code>L</code>).</p>
-            <div class="tw" id="at-grid-wrap" style="margin-top:12px"></div>
+            <div class="g4" style="margin-top:10px;margin-bottom:8px">
+              <label class="fl">Search Worker / EP<input type="search" id="at-grid-q" placeholder="Name, EP No, Trade"></label>
+              <label class="fl">Rows per page
+                <select id="at-grid-size"><option value="50" selected>50 per page</option><option value="100">100 per page</option><option value="250">250 per page</option><option value="99999">All rows</option></select>
+              </label>
+              <label class="ck" style="align-self:flex-end;padding-bottom:8px"><input type="checkbox" id="at-grid-unmarked"> Unmarked workers only</label>
+              <div style="align-self:flex-end;font-size:12px" class="mu">Click any cell to cycle &amp; update totals live.</div>
+            </div>
+            <div class="tw" id="at-grid-wrap" style="margin-top:8px"></div>
+            <div class="pager" id="at-grid-pager"></div>
+          </div>
+
+          <div id="at-field-pane" hidden>
+            <div class="tb" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:10px;margin-bottom:10px;background:var(--cd2);padding:10px 12px;border-radius:10px;border:1px solid var(--ln)">
+              <div class="row" style="flex:1;min-width:220px">
+                <input type="search" id="at-fld-q" placeholder="Search EP or Name for quick touch entry..." style="flex:1">
+                <select id="at-fld-shift" style="width:auto">
+                  <option value="General">Shift: General</option>
+                  <option value="Day">Shift: Day</option>
+                  <option value="Night">Shift: Night</option>
+                </select>
+              </div>
+              <div class="row">
+                <button class="bt gold s" id="at-fld-sync" type="button">Review &amp; Confirm Drafts</button>
+              </div>
+            </div>
+            <p class="mu" style="font-size:12.5px;margin-bottom:10px">Field entries save to the offline Draft Queue first without overwriting Confirmed marks until reviewed. Supervisor PDFs &amp; exports exclude Aadhaar, UAN, Bank A/C &amp; Salary.</p>
+            <div class="field-list" id="at-fld-list"></div>
+            <div class="pager" id="at-fld-pager"></div>
           </div>
 
           <div class="bar">
             <label class="fl">Export / Import Month<input type="month" id="atm"></label>
             <span class="row">
               <button class="bt" id="atx" type="button">Monthly summary (Excel)</button>
-              <button class="bt o" id="atp" type="button">Monthly summary (PDF)</button>
+              <button class="bt o" id="atp" type="button">Monthly summary (Supervisor Safe PDF)</button>
               <label class="bt g s" style="cursor:pointer">Import Attendance (Excel)<input type="file" id="at-imp" accept=".xlsx,.xlsm" hidden></label>
+              <button class="bt g s" id="at-undo" type="button" hidden>Undo Last Import</button>
               <button class="bt g s" id="atb" type="button">JSON Backup</button>
               <label class="bt g s" style="cursor:pointer">Restore JSON<input type="file" id="atr" accept=".json" hidden></label>
             </span>
@@ -423,12 +486,22 @@
             <label class="fl">ESIC ceiling<input type="number" id="pyl" min="0" step="0.01" value="21000"></label>
           </div>
           <div class="tb" style="margin-top:12px">
-            <label class="ck"><input type="checkbox" id="py-act" checked> Active only</label>
+            <label class="ck"><input type="checkbox" id="py-act" checked> Active only (incl. F&amp;F with activity in month)</label>
             <label class="ck"><input type="checkbox" id="pyw"> Pay weekly off</label>
             <label class="ck"><input type="checkbox" id="pyd"> Pay holidays</label>
             <label class="ck"><input type="checkbox" id="pyx"> Pay leave</label>
             <label class="ck"><input type="checkbox" id="pyf" checked> Deduct PF</label>
             <label class="ck"><input type="checkbox" id="pyg" checked> Deduct ESIC</label>
+          </div>
+          <div class="tb" id="py-lock-bar" style="margin-top:12px;justify-content:space-between;background:var(--cd2);padding:10px 12px;border-radius:10px;border:1px solid var(--ln)">
+            <span class="row">
+              <span class="pl in" id="py-lock-pill">Draft / Editable</span>
+              <span class="mu" id="py-bank-gate" style="font-size:12.5px"></span>
+            </span>
+            <span class="row">
+              <button class="bt s" id="py-lock-btn" type="button">Approve &amp; Lock Month</button>
+              <button class="bt o s" id="py-reopen-btn" type="button" hidden>Reopen for Correction</button>
+            </span>
           </div>
           <p class="ms" id="pyn" role="status"></p>
           <div class="tw" id="pyt"></div>
@@ -437,10 +510,22 @@
             <span class="row">
               <button class="bt" id="pyr" type="button">Salary register (Excel)</button>
               <button class="bt o" id="pyrp" type="button">Salary register (PDF)</button>
-              <button class="bt o" id="pyb" type="button">Bank statement (Excel)</button>
+              <button class="bt o" id="pyb" type="button">Bank advice (Ready + Review Excel)</button>
               <button class="bt gold" id="py-zip" type="button">Bulk Payslips (ZIP PDF)</button>
               <button class="bt g" id="py-to-reg" type="button">Open Statutory Register</button>
             </span>
+          </div>
+          <hr style="border:0;border-top:1px solid var(--ln);margin:18px 0">
+          <div id="py-utr-sec">
+            <div class="tb" style="justify-content:space-between;margin-bottom:8px">
+              <div><strong>Bank Settlement &amp; UTR Reconciliation</strong><small class="mu" style="display:block">Match bank return files by Payment Ref (<code>PAY-...</code>) or Account + Amount without double-counting.</small></div>
+              <span class="row">
+                <label class="bt o s" style="cursor:pointer">Import Bank Result / UTR (.xlsx)<input type="file" id="py-utr-imp" accept=".xlsx,.xlsm" hidden></label>
+                <button class="bt g s" id="py-utr-xl" type="button" disabled>Export Follow-up (Excel)</button>
+              </span>
+            </div>
+            <p class="ms" id="m-utr" role="status"></p>
+            <div class="tw" id="py-utr-tbl"></div>
           </div>
         </section>
       </div>
@@ -503,6 +588,7 @@
           <div class="kp" id="ax-kpi" style="margin-top:14px"></div>
           <p class="ms" id="axtt" role="status"></p>
           <div class="tw" id="axt"></div>
+          <div id="ax-recon" style="margin-top:16px"></div>
           <div class="bar"><span class="ms" id="m15" style="margin:0" role="status"></span><span class="row"><button class="bt" id="axx" type="button">Download Excel</button><button class="bt o" id="axp" type="button">Download PDF</button><button class="bt g" id="axcl" type="button">Clear all entries</button></span></div>
         </section>
       </div>
@@ -511,11 +597,21 @@
       <div class="view" id="v-ps" hidden>
         <section class="cd">
           <div class="sh"><span class="no"><svg class="i"><use href="#i-cc"/></svg></span><div><h2>Payslip Generator</h2><p class="sub">Official company payslip format with live paper preview, master/payroll sync and PIN-protected PDF download.</p></div></div>
-          <h3 style="margin-top:0">1. Employee details</h3>
-          <div class="g3">
+          <h3 style="margin-top:0">1. Employee details &amp; calculation mode</h3>
+          <div class="g4">
+            <label class="fl">Calculation Mode
+              <select id="ps-mode">
+                <option value="synced">Synced from Monthly Payroll</option>
+                <option value="manual">Manual Slip (Custom Rules)</option>
+              </select>
+            </label>
             <label class="fl">Supplier (Master sheet)<select id="ssu"></select></label>
             <label class="fl">Employee<select id="sem"></select></label>
-            <div style="display:flex;align-items:flex-end"><button class="bt o" id="ps-from-pay" type="button" style="width:100%">Pull days &amp; OT from Attendance/Payroll</button></div>
+            <div style="display:flex;align-items:flex-end"><button class="bt o" id="ps-from-pay" type="button" style="width:100%">Pull days &amp; OT from Payroll</button></div>
+          </div>
+          <div class="tb" style="margin-top:10px">
+            <label class="ck"><input type="checkbox" id="ps-mask"> Mask Aadhaar &amp; Bank A/C on Slip / PDF</label>
+            <span class="mu" id="ps-sync-note" style="font-size:12px"></span>
           </div>
           <div class="g3" style="margin-top:14px">
             <label class="fl">Employee name<input type="text" id="sn" autocomplete="off"></label>
@@ -553,7 +649,9 @@
             <label class="fl">Profession tax<input type="number" id="d1" min="0" value="0"></label>
             <label class="fl">Labour Welfare Fund<input type="number" id="d2" min="0" value="0"></label>
             <label class="fl">Insurance<input type="number" id="d3" min="0" value="0"></label>
-            <label class="fl">TDS / Advance<input type="number" id="d4" min="0" value="0"></label>
+            <label class="fl">Advance<input type="number" id="d5" min="0" value="0"></label>
+            <label class="fl">Other Deduction<input type="number" id="d6" min="0" value="0"></label>
+            <label class="fl">TDS<input type="number" id="d4" min="0" value="0"></label>
           </div>
           <h3>4. Paper preview and download</h3>
           <div id="sv"></div>
@@ -565,9 +663,19 @@
       <!-- MANPOWER PLANNING -->
       <div class="view" id="v-pl" hidden>
         <section class="cd">
-          <div class="sh"><span class="no"><svg class="i"><use href="#i-cal"/></svg></span><div><h2>Manpower Planning</h2><p class="sub">Enter required headcount per trade to track shortages &amp; surplus against available manpower (auto-saved locally).</p></div></div>
-          <div class="g3" style="margin-bottom:14px">
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-cal"/></svg></span><div><h2>Shift-Wise Manpower Planning &amp; Shortage Board</h2><p class="sub">Track Required vs Rostered vs Valid Gate Pass vs Present Today per Trade &amp; Shift. Shortages are never cancelled by surplus in another trade.</p></div></div>
+          <div class="g4" style="margin-bottom:12px">
             <label class="fl">Work Order Filter<select id="pl-wo"></select></label>
+            <label class="fl">Date (Presence Check)<input type="date" id="pl-date"></label>
+            <label class="fl">Shift<select id="pl-shift"><option value="All">All / General</option><option value="Day">Day Shift</option><option value="Night">Night Shift</option></select></label>
+            <div class="fl">Add Trade Not in Master
+              <div class="row" style="gap:6px">
+                <input type="text" id="pl-add-trade" placeholder="e.g. CRANE OPERATOR" style="flex:1">
+                <button class="bt o s" id="pl-add-btn" type="button">Add</button>
+              </div>
+            </div>
+          </div>
+          <div class="tb" style="margin-bottom:12px">
             <label class="ck"><input type="checkbox" id="pl-act" checked> Active employees only</label>
             <label class="ck"><input type="checkbox" id="pl-norm" checked> Normalize trade casing</label>
           </div>
@@ -594,6 +702,19 @@
           <div class="tw" id="ntb" style="margin-top:12px"></div>
           <div class="bar"><span class="ms" id="nts" style="margin:0"></span><span class="row"><button class="bt" id="nbx" type="button">Download budget (Excel)</button><button class="bt o" id="nbp" type="button">Download budget (PDF)</button></span></div>
           <p class="ms" id="m8" role="status"></p>
+          <hr style="border:0;border-top:1px solid var(--ln);margin:18px 0">
+          <div class="tb" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+            <div>
+              <h3 style="margin:0">Site Budget vs Actual Cost Reconciliation</h3>
+              <small class="mu">Combines Manpower Plan, Monthly Payroll (Gross &amp; CTC), Fooding Actuals, Room Rent &amp; Cash Book without double-counting linked bills.</small>
+            </div>
+            <span class="row">
+              <label class="fl" style="flex-direction:row;align-items:center;gap:6px">Month<input type="month" id="bu-m" style="width:auto"></label>
+              <button class="bt o s" id="nb-recon-xl" type="button">Reconciliation (Excel)</button>
+            </span>
+          </div>
+          <div class="kp" id="bu-recon-kpi"></div>
+          <div class="tw" id="bu-recon-tbl" style="margin-top:12px"></div>
         </section>
       </div>
 
@@ -702,9 +823,11 @@
             <label class="fl">Classification<input type="text" id="cbcl" list="cbdc" autocomplete="off"></label>
             <label class="fl">Particular<input type="text" id="cbn" autocomplete="off"></label>
             <label class="fl">Amount<input type="number" id="cba" min="0" step="0.01"></label>
+            <label class="fl">Work Order (optional)<input type="text" id="cb-wo" list="cb-wo-dl" autocomplete="off" placeholder="Link WO"></label>
+            <label class="fl">Link Room Rent Bill (no double-count)<select id="cb-rr"><option value="">None (Regular Expense)</option></select></label>
             <label class="fl">Remarks<input type="text" id="cbre" autocomplete="off"></label>
           </div>
-          <datalist id="cbdl"></datalist><datalist id="cbdc"></datalist>
+          <datalist id="cbdl"></datalist><datalist id="cbdc"></datalist><datalist id="cb-wo-dl"></datalist>
           <div class="tb" style="margin-top:12px"><button class="bt o" id="cbad" type="button">Add entry</button></div>
           <h3>3. Ledger &amp; summaries</h3>
           <div class="g4">
@@ -772,13 +895,125 @@
         <button class="bt g" id="cfg-reset" type="button">Clear</button>
       </div>
       <hr style="border:0;border-top:1px solid var(--ln);margin:14px 0">
-      <h3 style="margin-top:6px">Full Browser Workspace Backup</h3>
-      <p class="sub" style="margin-bottom:12px">Export Attendance, Payroll rates, Joining register, Supplier accounts, Room Rent, Cash Book, Plans &amp; Budgets into one portable <code>.json</code> file.</p>
-      <div class="row">
-        <button class="bt o" id="cfg-export-all" type="button">Export Full Workspace (.json)</button>
+      <h3 style="margin-top:6px">Full Browser Workspace Backup (v2)</h3>
+      <p class="sub" style="margin-bottom:10px">Export Attendance, Field Drafts, Payroll rates/locks/batches, Joining, Supplier Accounts, Room Rent, Cash Book, Plans, Budgets &amp; Audit Log into one portable <code>.json</code>.</p>
+      <div class="g2" style="margin-bottom:10px">
+        <label class="ck"><input type="checkbox" id="cfg-inc-master" checked> Include loaded Master Sheet inside backup (for new device)</label>
+        <label class="fl">Optional Encryption Passphrase (AES-256-GCM)<input type="password" id="cfg-bak-pass" autocomplete="off" placeholder="Leave blank for unencrypted JSON"></label>
+      </div>
+      <div class="row" style="margin-bottom:14px">
+        <button class="bt o" id="cfg-export-all" type="button">Export Full Workspace v2 (.json)</button>
         <label class="bt g" style="cursor:pointer">Restore Workspace (.json)<input type="file" id="cfg-import-all" accept=".json" hidden></label>
         <button class="bt g" id="cfg-clear-idb" type="button">Clear Cached Master Sheet</button>
       </div>
+      <hr style="border:0;border-top:1px solid var(--ln);margin:14px 0">
+      <h3 style="margin-top:6px">Shared Computer Privacy &amp; Static Hosting Disclosure</h3>
+      <label class="ck" style="margin-bottom:10px"><input type="checkbox" id="cfg-session-only"> Shared Computer / Private Session Mode (keep edits in memory only; clear persisted copies)</label>
+      <div class="row" style="margin-bottom:10px">
+        <button class="bt g" id="cfg-wipe-all" type="button" style="color:var(--er);border-color:var(--er)">Wipe All Local Browser Data</button>
+      </div>
+      <p class="mu" style="font-size:12px"><b>Privacy &amp; Architecture Note:</b> All data is stored strictly inside this browser profile. Static hosting (GitHub Pages / Vercel) does <b>not</b> sync across team devices or enforce server RBAC; use Backup v2 to move projects between computers, or connect a backend API for multi-user site sync.</p>
+    </div>
+  </section>
+</div>
+
+<!-- Master Excel Import Preview & Column Mapper Modal -->
+<div class="backdrop" id="imp-modal" hidden>
+  <section class="modal wide" role="dialog" aria-modal="true" aria-labelledby="imp-title">
+    <div class="modal-hd">
+      <div style="flex:1">
+        <strong id="imp-title">Master Excel Import Preview &amp; Column Mapper</strong>
+        <small class="mu" id="imp-meta" style="display:block"></small>
+      </div>
+      <button class="ib" id="imp-close" type="button" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="modal-bd">
+      <div class="g3" style="margin-bottom:12px">
+        <label class="fl">Worksheet<select id="imp-sheet"></select></label>
+        <label class="fl">Date Format (DOJ / DOB)<select id="imp-datefmt"><option value="auto">Auto-detect (mixed M/D &amp; D-M)</option><option value="DMY">DD/MM/YYYY (India: 03/04/2026 = 3 Apr)</option><option value="MDY">MM/DD/YYYY (US: 03/04/2026 = 4 Mar)</option></select></label>
+        <div class="fl">Project Scope
+          <div class="row" style="gap:10px;padding-top:4px">
+            <label class="ck"><input type="radio" name="imp-pmode" id="imp-mode-new" checked> Own / New Project</label>
+            <label class="ck"><input type="radio" name="imp-pmode" id="imp-mode-link"> Link to Existing</label>
+          </div>
+        </div>
+      </div>
+      <div class="g2" style="margin-bottom:12px">
+        <div id="imp-new-wrap"><label class="fl">Project Name / Scope ID<input type="text" id="imp-proj-name" placeholder="e.g. PVC_VCM_Shutdown"></label></div>
+        <div id="imp-link-wrap" hidden>
+          <label class="fl">Target Existing Project<select id="imp-link-pid"></select></label>
+          <label class="ck" style="margin-top:6px"><input type="checkbox" id="imp-link-confirm"> Confirm linking Attendance &amp; Payroll to this existing project</label>
+        </div>
+      </div>
+      <div id="imp-alerts" class="row" style="margin-bottom:12px;gap:8px;flex-wrap:wrap"></div>
+      <details open style="margin-bottom:12px">
+        <summary style="cursor:pointer;font-weight:700;padding:4px 0">Column Mapping (verify required Supplier &amp; Emp Name)</summary>
+        <div class="g4" id="imp-map-grid" style="margin-top:10px"></div>
+      </details>
+      <h4 style="margin:8px 0 6px">First 5 Rows Preview (dates formatted cleanly per choice above)</h4>
+      <div class="tw" id="imp-preview" style="max-height:240px"></div>
+      <div class="row" style="margin-top:14px;justify-content:flex-end">
+        <button class="bt g" id="imp-cancel" type="button">Cancel</button>
+        <button class="bt" id="imp-confirm" type="button">Confirm &amp; Import Master Sheet</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Workspace Restore Preview Modal -->
+<div class="backdrop" id="res-modal" hidden>
+  <section class="modal wide" role="dialog" aria-modal="true" aria-labelledby="res-title">
+    <div class="modal-hd">
+      <div style="flex:1">
+        <strong id="res-title">Restore Workspace Backup Preview</strong>
+        <small class="mu" id="res-meta" style="display:block"></small>
+      </div>
+      <button class="ib" id="res-close" type="button" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="modal-bd">
+      <div id="res-pass-wrap" hidden style="margin-bottom:14px;padding:12px;border:1px solid var(--ln);border-radius:10px;background:var(--cd2)">
+        <p class="sub" style="margin-bottom:8px">This backup is encrypted with AES-256-GCM. Enter passphrase to inspect &amp; restore.</p>
+        <div class="row">
+          <input type="password" id="res-pass-in" placeholder="Backup passphrase" style="flex:1">
+          <button class="bt" id="res-decrypt-btn" type="button">Decrypt &amp; Preview</button>
+        </div>
+        <p class="ms" id="res-pass-msg" role="status"></p>
+      </div>
+      <div id="res-body">
+        <div id="res-master-alert" style="margin-bottom:12px"></div>
+        <div class="tw" id="res-diff-tbl" style="margin-bottom:14px"></div>
+        <div class="pn" style="margin-bottom:12px">
+          <strong>Restore Mode</strong>
+          <div class="row" style="margin-top:8px;gap:18px">
+            <label class="ck"><input type="radio" name="res-mode" id="res-replace" value="replace" checked> Replace Current Workspace (Recommended for full transfer)</label>
+            <label class="ck"><input type="radio" name="res-mode" id="res-merge" value="merge"> Merge Missing Only (Preserve existing locked months &amp; edits)</label>
+          </div>
+        </div>
+        <div class="row" style="justify-content:flex-end">
+          <button class="bt g" id="res-cancel" type="button">Cancel</button>
+          <button class="bt" id="res-confirm" type="button">Apply Restore</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Change Audit Log Modal -->
+<div class="backdrop" id="audit-modal" hidden>
+  <section class="modal wide" role="dialog" aria-modal="true" aria-labelledby="audit-title">
+    <div class="modal-hd">
+      <div style="flex:1">
+        <strong id="audit-title">Workspace Change Audit Trail</strong>
+        <small class="mu" style="display:block">Local browser change history (rates, locks, reopens, UTR imports, joining sync &amp; restores).</small>
+      </div>
+      <button class="ib" id="audit-close" type="button" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="modal-bd">
+      <div class="row" style="margin-bottom:10px;justify-content:space-between">
+        <input type="search" id="audit-q" placeholder="Filter by action, worker, month, or reason..." style="flex:1;min-width:220px">
+        <button class="bt o s" id="audit-xl" type="button">Download Audit Log (Excel)</button>
+      </div>
+      <div class="tw" id="audit-tbl" style="max-height:56vh"></div>
     </div>
   </section>
 </div>
@@ -794,13 +1029,98 @@
     </div>
     <div class="modal-bd">
       <p class="sub" style="margin-bottom:12px">Enter your Payslip Download PIN to generate and download individual PDFs packed into a supplier-wise ZIP.</p>
-      <label class="fl" style="margin-bottom:12px">Payslip PIN
+      <label class="fl" style="margin-bottom:10px">Payslip PIN
         <input type="password" id="pin-modal-input" autocomplete="off" placeholder="Enter PIN">
       </label>
+      <label class="ck" style="margin-bottom:10px"><input type="checkbox" id="pin-mask-pii"> Mask Aadhaar &amp; Bank A/C numbers inside PDFs</label>
       <p class="ms" id="pin-modal-msg" role="status"></p>
       <div class="row" style="margin-top:12px">
         <button class="bt" id="pin-confirm" type="button">Generate &amp; Download ZIP</button>
         <button class="bt g" id="pin-cancel" type="button">Cancel</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Month Lock / Reopen Correction Reason Modal -->
+<div class="backdrop" id="lock-modal" hidden>
+  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="lock-title" style="max-width:460px">
+    <div class="modal-hd">
+      <strong id="lock-title" style="flex:1">Reopen Approved Payroll Month</strong>
+      <button class="ib" id="lock-close" type="button" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="modal-bd">
+      <p class="sub" id="lock-sub" style="margin-bottom:12px">Reopening a locked month creates a new Revision number and logs your reason in the Audit Trail.</p>
+      <label class="fl" style="margin-bottom:10px">Correction Reason (Required)<input type="text" id="lock-reason" autocomplete="off" placeholder="e.g. Verified OT hours or arrear day adjustment"></label>
+      <p class="ms" id="lock-msg" role="status"></p>
+      <div class="row" style="margin-top:12px;justify-content:flex-end">
+        <button class="bt g" id="lock-cancel" type="button">Cancel</button>
+        <button class="bt" id="lock-confirm" type="button">Confirm Action</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Attendance Excel Import Preview Modal -->
+<div class="backdrop" id="at-imp-modal" hidden>
+  <section class="modal wide" role="dialog" aria-modal="true" aria-labelledby="at-imp-title">
+    <div class="modal-hd">
+      <div style="flex:1">
+        <strong id="at-imp-title">Attendance Import Diff Preview</strong>
+        <small class="mu" id="at-imp-meta" style="display:block"></small>
+      </div>
+      <button class="ib" id="at-imp-close" type="button" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="modal-bd">
+      <div class="kp" id="at-imp-kpi" style="margin-bottom:12px"></div>
+      <p class="sub" id="at-imp-note" style="margin-bottom:10px"></p>
+      <div class="tw" id="at-imp-tbl" style="max-height:46vh"></div>
+      <div class="row" style="margin-top:14px;justify-content:flex-end">
+        <button class="bt g" id="at-imp-cancel" type="button">Cancel</button>
+        <button class="bt" id="at-imp-confirm" type="button">Apply Import (Undoable)</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Offline Mobile Field Draft Conflict Review Modal -->
+<div class="backdrop" id="draft-modal" hidden>
+  <section class="modal wide" role="dialog" aria-modal="true" aria-labelledby="draft-title">
+    <div class="modal-hd">
+      <div style="flex:1">
+        <strong id="draft-title">Pending Field Drafts &amp; Conflict Review</strong>
+        <small class="mu" style="display:block">Review offline supervisor drafts before committing to Confirmed Attendance (protects against silent overwrites).</small>
+      </div>
+      <button class="ib" id="draft-close" type="button" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="modal-bd">
+      <div class="tw" id="draft-tbl" style="max-height:55vh"></div>
+      <div class="row" style="margin-top:14px;justify-content:space-between">
+        <button class="bt g" id="draft-clear-all" type="button" style="color:var(--er)">Discard All Drafts</button>
+        <span class="row">
+          <button class="bt g" id="draft-cancel" type="button">Close</button>
+          <button class="bt" id="draft-apply" type="button">Commit Selected Resolutions</button>
+        </span>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Supplier-Wise Manpower Shortage Follow-Up Modal -->
+<div class="backdrop" id="sup-followup-modal" hidden>
+  <section class="modal wide" role="dialog" aria-modal="true" aria-labelledby="sfu-title">
+    <div class="modal-hd">
+      <div style="flex:1">
+        <strong id="sfu-title">Supplier-Wise Follow-Up Breakdown</strong>
+        <small class="mu" id="sfu-sub" style="display:block"></small>
+      </div>
+      <button class="ib" id="sfu-close" type="button" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="modal-bd">
+      <div class="tw" id="sfu-tbl" style="max-height:55vh"></div>
+      <div class="row" style="margin-top:14px;justify-content:flex-end">
+        <button class="bt o s" id="sfu-xl" type="button">Export Follow-Up (Excel)</button>
+        <button class="bt g s" id="sfu-done" type="button">Close</button>
       </div>
     </div>
   </section>
