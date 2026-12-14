@@ -424,7 +424,7 @@ body {
   margin-bottom: 18px;
 }
 
-.no {
+.sh > .no {
   flex: none;
   width: 36px;
   height: 36px;
@@ -740,6 +740,8 @@ tfoot td {
 /* Badges, Chips, Bars */
 .pl {
   display: inline-block;
+  width: auto;
+  height: auto;
   border-radius: 20px;
   padding: 2px 9px;
   font-size: 11.5px;
