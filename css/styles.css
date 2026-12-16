@@ -1378,3 +1378,43 @@ tfoot td {
 .uan-sug-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .uan-sug-nums { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; font-weight: 700; }
 .uan-sug-sub { font-size: 12px; color: var(--mu); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Account QR & Bank Audit Pro */
+.qa-safety {
+  padding: 10px 13px;
+  border-radius: 10px;
+  background: var(--tn);
+  border: 1px solid var(--ln);
+  font-size: 13px;
+  margin-bottom: 14px;
+}
+.qa-tbadge {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: rgba(255, 255, 255, 0.22);
+}
+.uan-tabs button:not(.on) .qa-tbadge { background: var(--tn); color: var(--ink); }
+.qa-single-grid { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 16px; align-items: start; }
+@media (max-width: 820px) { .qa-single-grid { grid-template-columns: 1fr; } }
+.qa-qr-panel { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 330px; text-align: center; }
+.qa-qr-empty { max-width: 260px; }
+.qa-qb { width: 100%; }
+.qa-bank-badge { display: inline-block; padding: 4px 12px; border-radius: 999px; background: var(--tn); color: var(--pb); font-size: 12.5px; font-weight: 700; }
+.qa-canvas-frame { display: inline-block; padding: 10px; margin-bottom: 12px; background: #fff; border-radius: 12px; border: 1px solid var(--ln); }
+.qa-canvas-frame canvas { display: block; width: 220px; max-width: 100%; height: auto; }
+.qa-status { padding: 9px 12px; border-radius: 9px; font-size: 13px; font-weight: 500; margin-top: 10px; }
+.qa-status.ok { background: var(--ok-bg); color: var(--ok); }
+.qa-status.wn { background: var(--wn-bg); color: var(--wn); }
+.qa-status.er { background: var(--er-bg); color: var(--er); }
+.qa-status.info { background: var(--tn); color: var(--pb); }
+.qa-branch { margin-top: 10px; padding: 10px 12px; border-radius: 9px; background: var(--cd); border: 1px solid var(--ln); font-size: 12.5px; }
+.qa-hist-wrap { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--ln); }
+.qa-hist-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.qa-hist-chip { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--ln); background: var(--cd); color: var(--ink); font-size: 12px; cursor: pointer; }
+.qa-hist-chip:hover { border-color: var(--pb); color: var(--pb); }
+img.qa-thumb { width: 54px; height: 54px; display: block; background: #fff; border: 1px solid var(--ln); border-radius: 6px; cursor: zoom-in; }
+tr.qa-w td { background: var(--wn-bg); }
+tr.qa-e td { background: var(--er-bg); }

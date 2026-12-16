@@ -63,6 +63,7 @@
     <a class="nv" href="#payroll" data-go="payroll"><svg class="i"><use href="#i-rs"/></svg>Monthly Payroll</a>
     <a class="nv" href="#register" data-go="register"><svg class="i"><use href="#i-tb"/></svg>Payroll Register<em>Live</em></a>
     <a class="nv" href="#accounts" data-go="accounts"><svg class="i"><use href="#i-bk"/></svg>Supplier Accounts</a>
+    <a class="nv" href="#qr-audit" data-go="qr-audit"><svg class="i"><use href="#i-cc"/></svg>Account QR &amp; Audit<em>New</em></a>
     <a class="nv" href="#payslip" data-go="payslip"><svg class="i"><use href="#i-cc"/></svg>Payslip Generator</a>
 
     <div class="ng">Planning and quality</div>
@@ -189,6 +190,7 @@
           <a class="tl" href="#payroll"><span class="ic x"><svg class="i"><use href="#i-rs"/></svg></span><span class="tag">Live</span><h3>Monthly Payroll</h3><p>Paid days &amp; OT from attendance, salary register, bank advice &amp; bulk supplier payslip ZIP.</p></a>
           <a class="tl" href="#register"><span class="ic z"><svg class="i"><use href="#i-tb"/></svg></span><span class="tag new">Live</span><h3>Statutory Payroll Register</h3><p>Full wage register with Employee &amp; Employer PF/ESIC splits, PT, Net Pay and CTC exports.</p></a>
           <a class="tl" href="#accounts"><span class="ic z"><svg class="i"><use href="#i-bk"/></svg></span><span class="tag">Live</span><h3>Supplier Accounts</h3><p>Import wages tracking, calculate payable with commission &amp; advance, running statements.</p></a>
+          <a class="tl" href="#qr-audit"><span class="ic p"><svg class="i"><use href="#i-cc"/></svg></span><span class="tag new">New</span><h3>Account QR &amp; Bank Audit</h3><p>Generate UPI verification QRs (single, bulk Excel/CSV/PDF/OCR) with in-cell QR Excel &amp; master bank audit.</p></a>
           <a class="tl" href="#payslip"><span class="ic p"><svg class="i"><use href="#i-cc"/></svg></span><span class="tag">Live</span><h3>Payslip Generator</h3><p>Company-format PIN-protected PDF payslips with live paper preview and payroll auto-fill.</p></a>
         </div>
 
@@ -927,6 +929,181 @@
           </div>
         </section>
       </div>
+
+      <!-- ACCOUNT QR & BANK AUDIT PRO (HR & PAYROLL) -->
+      <div class="view" id="v-qa" hidden>
+        <section class="cd">
+          <div class="sh">
+            <span class="no"><svg class="i"><use href="#i-cc"/></svg></span>
+            <div style="flex:1">
+              <h2>Account QR &amp; Bank Audit</h2>
+              <p class="sub">UPI Account Verification QR Generator (Single &amp; Bulk Excel/CSV/PDF/Screenshot OCR with in-cell QR Excel) &amp; Master Sheet Bank Auditor.</p>
+            </div>
+          </div>
+
+          <div class="qa-safety" role="note">
+            <strong>How to verify safely:</strong> Scan the generated QR in any UPI app (GPay, PhonePe, Paytm, BHIM) and stop as soon as the account holder&rsquo;s registered name appears. <strong>Never enter an amount or your UPI PIN.</strong>
+          </div>
+
+          <div class="uan-tabs" role="tablist" aria-label="Account QR & Bank Audit modes" style="margin-bottom:14px">
+            <button id="qa-t1" class="on" role="tab" aria-selected="true" type="button">Single Account</button>
+            <button id="qa-t2" role="tab" aria-selected="false" type="button">Bulk Upload <span id="qa-badge-bulk" class="qa-tbadge" hidden>0</span></button>
+            <button id="qa-t3" role="tab" aria-selected="false" type="button">Master Sheet Audit <span id="qa-badge-audit" class="qa-tbadge" hidden>0</span></button>
+          </div>
+
+          <!-- TAB 1: SINGLE ACCOUNT -->
+          <section id="qa-p1" role="tabpanel">
+            <div class="qa-single-grid">
+              <div class="pn">
+                <div class="tb" style="justify-content:space-between;margin-bottom:10px">
+                  <div>
+                    <strong style="display:block">Account Details</strong>
+                    <span class="sub">Enter account number and IFSC to generate an instant UPI verification QR.</span>
+                  </div>
+                  <button id="qa-sample-btn" class="bt g s" type="button">Fill Sample</button>
+                </div>
+
+                <label class="fl" style="margin-bottom:10px">Account Number (9 to 18 digits)
+                  <input type="text" id="qa-acc" inputmode="numeric" autocomplete="off" placeholder="e.g. 203456789012">
+                </label>
+
+                <div class="tb" style="justify-content:space-between;margin-bottom:4px">
+                  <span class="fl" style="margin:0">IFSC Code (11 chars; 5th is 0)</span>
+                  <button id="qa-lookup-btn" class="bt g s" type="button" hidden>Lookup Branch Details</button>
+                </div>
+                <input type="text" id="qa-ifsc" autocomplete="off" maxlength="11" placeholder="e.g. SBIN0001234" style="width:100%;text-transform:uppercase;margin-bottom:8px">
+
+                <div id="qa-m1" class="qa-status" hidden></div>
+                <div id="qa-branch-box" class="qa-branch" hidden></div>
+
+                <div id="qa-hist-wrap" class="qa-hist-wrap" hidden>
+                  <div class="tb" style="justify-content:space-between;margin-bottom:6px">
+                    <span class="sub" style="font-weight:600">Recent QRs</span>
+                    <button id="qa-clear-hist" class="bt g s" type="button">Clear</button>
+                  </div>
+                  <div id="qa-hist-list" class="qa-hist-list"></div>
+                </div>
+              </div>
+
+              <div class="pn qa-qr-panel">
+                <div id="qa-qr-empty" class="qa-qr-empty">
+                  <p class="sub">Enter a valid Account Number &amp; IFSC to preview the UPI QR code here.</p>
+                </div>
+                <div id="qa-qb" class="qa-qb" hidden>
+                  <div style="margin-bottom:10px">
+                    <span id="qa-bank-badge" class="qa-bank-badge">Bank</span>
+                  </div>
+                  <div class="qa-canvas-frame">
+                    <canvas id="qa-cv"></canvas>
+                  </div>
+                  <div class="row" style="justify-content:center">
+                    <button class="bt" id="qa-dq" type="button" disabled>Download PNG</button>
+                    <button class="bt o" id="qa-copy-btn" type="button" disabled>Copy Image</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 2: BULK UPLOAD (PASSWORD PROTECTED) -->
+          <section id="qa-p2" role="tabpanel" hidden>
+            <div id="qa-bulk-lock" class="pn uan-gate">
+              <strong>Bulk Upload is Password Protected</strong>
+              <p class="sub" style="margin:4px 0 10px">Enter the access password to unlock Bulk Excel, CSV, PDF &amp; Screenshot QR processing.</p>
+              <form id="qa-bulk-form" class="row" style="align-items:stretch">
+                <input type="password" id="qa-bulk-pass" placeholder="Enter password" autocomplete="current-password" required style="flex:1;min-width:190px">
+                <button type="button" id="qa-toggle-pass" class="bt g s">Show</button>
+                <button type="submit" id="qa-unlock-bulk" class="bt">Unlock Bulk Upload</button>
+              </form>
+              <div id="qa-bulk-err" class="qa-status er" hidden></div>
+            </div>
+
+            <div id="qa-bulk-content" hidden>
+              <div class="pn" style="margin-bottom:12px">
+                <strong style="display:block">Bulk Account QR Generator</strong>
+                <p class="sub" style="margin-bottom:10px">Upload Excel, CSV, PDF, or a table screenshot to generate QRs and export an Excel with embedded in-cell QR codes.</p>
+                <label class="dz" id="qa-dz-bulk" for="qa-f">
+                  <input type="file" id="qa-f" accept=".xlsx,.xls,.csv,.pdf,image/png,image/jpeg,image/webp" hidden>
+                  <span class="uc"><svg class="i"><use href="#i-up"/></svg></span>
+                  <strong>Drop file here or click to browse</strong>
+                  <small>Supports .xlsx, .xls, .csv, .pdf, or screenshot (.png, .jpg, .webp)</small>
+                  <span id="qa-bulk-pill" class="chip" hidden style="margin-top:6px"></span>
+                </label>
+                <p class="sub" style="margin-top:8px">Excel/CSV requires <strong>A/c</strong> and <strong>IFSC</strong> columns; all other columns are preserved. PDF text and screenshots (via local browser OCR) run 100% locally.</p>
+                <div id="qa-m2" class="qa-status" hidden></div>
+              </div>
+
+              <div class="pn" id="qa-rc" hidden>
+                <div id="qa-bulk-kpis" class="kp" style="margin-bottom:12px"></div>
+                <div id="qa-sm" class="qa-status" hidden></div>
+                <div class="bar" style="margin:12px 0">
+                  <div class="row" style="flex:1">
+                    <input type="search" id="qa-bulk-search" placeholder="Search rows (name, A/c, IFSC, bank)..." style="min-width:210px;flex:1;max-width:300px">
+                    <div class="row" id="qa-bulk-filters" style="gap:6px">
+                      <button type="button" class="bt s" data-qa-filter="all">All</button>
+                      <button type="button" class="bt g s" data-qa-filter="ok">Ready</button>
+                      <button type="button" class="bt g s" data-qa-filter="w">Cleaned</button>
+                      <button type="button" class="bt g s" data-qa-filter="e">Errors</button>
+                    </div>
+                  </div>
+                  <button class="bt" id="qa-dx" type="button">Download Excel (Details + QR)</button>
+                </div>
+                <div class="tw"><table id="qa-tb"></table></div>
+                <p id="qa-bulk-note" class="sub" style="margin-top:10px" hidden></p>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 3: MASTER SHEET AUDIT -->
+          <section id="qa-p3" role="tabpanel" hidden>
+            <div class="pn" style="margin-bottom:12px">
+              <div class="tb" style="justify-content:space-between;margin-bottom:10px">
+                <div>
+                  <strong style="display:block">Master Sheet Bank Audit</strong>
+                  <span class="sub">Audit employee master sheets for missing/invalid accounts, bad IFSCs, bank-vs-IFSC mismatches, and shared account numbers.</span>
+                </div>
+                <button class="bt o s" id="qa-use-loaded" type="button" hidden>Audit Loaded Master Sheet</button>
+              </div>
+
+              <label class="dz" id="qa-dz-master" for="qa-mf">
+                <input type="file" id="qa-mf" accept=".xlsx,.xls" hidden>
+                <span class="uc"><svg class="i"><use href="#i-cl"/></svg></span>
+                <strong>Drop Master Excel here or click to browse</strong>
+                <small>Supports .xlsx and .xls (auto-selects sheet named MASTER if present)</small>
+                <span id="qa-master-pill" class="chip" hidden style="margin-top:6px"></span>
+              </label>
+
+              <p class="sub" style="margin-top:8px">Expected columns: <strong>SNO, Emp Name, SUPPLIER, A/c no, IFSC, Bank name</strong>. Exports a 4-tab Audit workbook and a full QR Excel for all rows.</p>
+              <div id="qa-m3" class="qa-status" hidden></div>
+            </div>
+
+            <div class="pn" id="qa-rc3" hidden>
+              <div id="qa-ms" class="kp" style="margin-bottom:12px"></div>
+              <div class="bar" style="margin:12px 0">
+                <div class="row" style="flex:1">
+                  <input type="search" id="qa-audit-search" placeholder="Search SNO, Emp Name, Supplier, A/c, IFSC..." style="min-width:210px;flex:1;max-width:300px">
+                  <select id="qa-audit-filter" aria-label="Filter audit rows">
+                    <option value="issues">All rows with issues</option>
+                    <option value="ser">Serious issues only</option>
+                    <option value="mm">Bank vs IFSC mismatch</option>
+                    <option value="sh">Shared accounts</option>
+                    <option value="bad">Empty / Invalid A/c or IFSC</option>
+                    <option value="all">All audited rows</option>
+                  </select>
+                </div>
+                <div class="row">
+                  <button class="bt" id="qa-da" type="button">Download Audit Excel</button>
+                  <button class="bt o" id="qa-dq3" type="button">Download QR Excel (All Rows)</button>
+                </div>
+              </div>
+              <div class="tw"><table id="qa-mt"></table></div>
+              <p id="qa-audit-note" class="sub" style="margin-top:10px" hidden></p>
+            </div>
+          </section>
+
+          <p class="nt" style="margin-top:12px"><b>Privacy &amp; Bank Support:</b> All Excel, CSV, PDF, and OCR processing stays in your browser. Some banks do not support account-number UPI addresses; in that case, verify with a &#8377;1 test transfer or your bank portal.</p>
+        </section>
+      </div>
     </main>
 
     <footer class="ft">&copy; Shutdown Planning / HR Dashboard. All rights reserved to Soumen Jana</footer>
@@ -1210,9 +1387,26 @@
   </section>
 </div>
 
+<!-- QR Zoom Modal (Account QR & Bank Audit) -->
+<div class="backdrop" id="qa-modal" hidden>
+  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="qa-modal-title" style="max-width:420px">
+    <div class="modal-hd">
+      <strong id="qa-modal-title" style="flex:1">Account QR</strong>
+      <button class="ib" id="qa-modal-close" type="button" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="modal-bd" style="text-align:center">
+      <div class="qa-canvas-frame" style="margin-bottom:10px"><img id="qa-modal-img" alt="UPI QR Code" style="width:220px;height:220px;display:block"></div>
+      <div id="qa-modal-meta" class="sub" style="margin-bottom:8px"></div>
+      <code id="qa-modal-upi" style="display:block;word-break:break-all;font-size:11.5px;color:var(--mu);margin-bottom:14px"></code>
+      <button id="qa-modal-dl" class="bt" type="button">Download PNG</button>
+    </div>
+  </section>
+</div>
+
 <script src="js/lib/exceljs.min.js" defer></script>
 <script src="js/lib/xlsx.full.min.js" defer></script>
 <script src="js/lib/pdf.min.js" defer></script>
+<script src="js/lib/qrcode.min.js" defer></script>
 <script src="js/lib/jszip.min.js" defer></script>
 <script src="js/lib/jspdf.umd.min.js" defer></script>
 <script src="js/lib/jspdf.plugin.autotable.min.js" defer></script>
@@ -1237,6 +1431,7 @@
 <script src="js/modules/bank.js" defer></script>
 <script src="js/modules/project.js" defer></script>
 <script src="js/modules/uan.js" defer></script>
+<script src="js/modules/qr-audit.js" defer></script>
 <script src="js/app.js" defer></script>
 </body>
 </html>

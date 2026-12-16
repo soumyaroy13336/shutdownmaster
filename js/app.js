@@ -9,7 +9,7 @@
     farmate: 'v-fm', fooding: 'v-fd', directory: 'v-dir', joining: 'v-jn',
     attendance: 'v-at', payroll: 'v-py', register: 'v-reg', accounts: 'v-sa',
     payslip: 'v-ps', planning: 'v-pl', budget: 'v-bu', compliance: 'v-cp',
-    cleaner: 'v-cl', bank: 'v-bk', audit: 'v-bk', rooms: 'v-rr', cashbook: 'v-cb', uan: 'v-uan'
+    cleaner: 'v-cl', bank: 'v-bk', audit: 'v-bk', rooms: 'v-rr', cashbook: 'v-cb', uan: 'v-uan', 'qr-audit': 'v-qa'
   };
 
   const TT = {
@@ -22,10 +22,10 @@
     planning: 'Manpower Planning', budget: 'Budget Estimator',
     compliance: 'Onboarding and Compliance', cleaner: 'Data Quality & Auto-Cleaner',
     bank: 'Bank Account Check', audit: 'Bank Details Audit',
-    rooms: 'Room Rent', cashbook: 'Cash Book', uan: 'UAN & Aadhar Directory'
+    rooms: 'Room Rent', cashbook: 'Cash Book', uan: 'UAN & Aadhar Directory', 'qr-audit': 'Account QR & Bank Audit'
   };
 
-  const NO_MASTER_REQUIRED = new Set(['home', 'payslip', 'joining', 'accounts', 'rooms', 'cashbook', 'uan']);
+  const NO_MASTER_REQUIRED = new Set(['home', 'payslip', 'joining', 'accounts', 'rooms', 'cashbook', 'uan', 'qr-audit']);
 
   function closeSide() {
     $('#side')?.classList.remove('open');
@@ -35,7 +35,7 @@
 
   function isViewAllowedForRole(v) {
     const r = HR.getRole ? HR.getRole() : 'admin';
-    if (r === 'supervisor' && ['payroll', 'register', 'accounts', 'payslip', 'bank', 'audit', 'rooms', 'cashbook'].includes(v)) return false;
+    if (r === 'supervisor' && ['payroll', 'register', 'accounts', 'payslip', 'bank', 'audit', 'rooms', 'cashbook', 'qr-audit'].includes(v)) return false;
     return true;
   }
 
@@ -112,7 +112,8 @@
       cleaner: () => HR.cleaner.refresh(),
       rooms: () => HR.project.refreshRooms(),
       cashbook: () => HR.project.refreshCash(),
-      uan: () => HR.uan?.refresh?.()
+      uan: () => HR.uan?.refresh?.(),
+      'qr-audit': () => HR.qrAudit?.refresh?.()
     };
     actions[v]?.();
   }
@@ -130,6 +131,7 @@
     HR.planning.refreshBudget();
     HR.compliance.refresh();
     HR.bank.reset();
+    HR.qrAudit?.refresh?.();
     if (HR.D) {
       $('#sel').hidden = false;
       $('#res').hidden = true;
@@ -570,7 +572,7 @@
         openCmd();
       } else if (e.key === 'Escape') {
         closeSide();
-        ['#emp-drawer', '#cmd-modal', '#cfg-modal', '#pin-modal', '#imp-modal', '#res-modal', '#audit-modal', '#lock-modal', '#at-imp-modal', '#draft-modal', '#sup-followup-modal'].forEach((s) => {
+        ['#emp-drawer', '#cmd-modal', '#cfg-modal', '#pin-modal', '#imp-modal', '#res-modal', '#audit-modal', '#lock-modal', '#at-imp-modal', '#draft-modal', '#sup-followup-modal', '#qa-modal'].forEach((s) => {
           if ($(s)) $(s).hidden = true;
         });
       }
@@ -623,6 +625,7 @@
     HR.bank.init();
     HR.project.init();
     HR.uan?.init?.();
+    HR.qrAudit?.init?.();
     HR.bindImportModal?.();
     initModals();
     applyRoleUI(HR.getRole());
