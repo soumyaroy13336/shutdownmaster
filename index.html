@@ -958,9 +958,22 @@
                 <div class="tb" style="justify-content:space-between;margin-bottom:10px">
                   <div>
                     <strong style="display:block">Account Details</strong>
-                    <span class="sub">Enter account number and IFSC to generate an instant UPI verification QR.</span>
+                    <span class="sub">Enter EP Number (from Master Sheet) or Account Number &amp; IFSC to generate an instant UPI verification QR.</span>
                   </div>
-                  <button id="qa-sample-btn" class="bt g s" type="button">Fill Sample</button>
+                  <div class="row" style="gap:6px">
+                    <button id="qa-ep-clear" class="bt g s" type="button">Clear</button>
+                    <button id="qa-sample-btn" class="bt g s" type="button">Fill Sample</button>
+                  </div>
+                </div>
+
+                <div style="margin-bottom:10px">
+                  <div class="tb" style="justify-content:space-between;margin-bottom:4px">
+                    <span class="fl" style="margin:0">EP Number (Auto-fill from Master Sheet)</span>
+                    <span id="qa-ep-badge" class="sub" style="font-size:11px"></span>
+                  </div>
+                  <input type="text" id="qa-ep" list="qa-ep-list" autocomplete="off" placeholder="Type or select EP Number to auto-fill A/C &amp; IFSC" style="width:100%">
+                  <datalist id="qa-ep-list"></datalist>
+                  <div id="qa-ep-info" class="qa-status info" hidden style="margin-top:6px"></div>
                 </div>
 
                 <label class="fl" style="margin-bottom:10px">Account Number (9 to 18 digits)

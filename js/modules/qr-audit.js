@@ -252,27 +252,120 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'qa-hist-chip';
-      btn.textContent = `${item.acc.slice(-4)} \u00B7 ${item.ifsc}`;
-      btn.title = `${item.acc} / ${item.ifsc}`;
+      btn.textContent = item.ep ? `${item.ep} \u00B7 ${item.acc.slice(-4)} \u00B7 ${item.ifsc}` : `${item.acc.slice(-4)} \u00B7 ${item.ifsc}`;
+      btn.title = `${item.name ? item.name + ' - ' : ''}${item.acc} / ${item.ifsc}`;
       btn.onclick = () => {
+        if ($('qa-ep')) $('qa-ep').value = item.ep || '';
         $('qa-acc').value = item.acc;
         $('qa-ifsc').value = item.ifsc;
-        updateSingle();
+        if (item.ep) lookupEp(item.ep, false);
+        else {
+          clearEpInfo();
+          updateSingle();
+        }
       };
       container.appendChild(btn);
     });
   }
 
-  function pushHistory(acc, ifsc) {
+  function pushHistory(acc, ifsc, ep = '', name = '') {
     const list = loadHistory().filter((x) => !(x.acc === acc && x.ifsc === ifsc));
-    list.unshift({ acc, ifsc });
+    list.unshift({ acc, ifsc, ep, name });
     try { localStorage.setItem('aq_history', JSON.stringify(list.slice(0, 6))); } catch (e) {}
     renderHistory();
   }
 
-  function updateSingle() {
+  function clearEpInfo() {
+    const info = $('qa-ep-info');
+    if (info) {
+      info.hidden = true;
+      info.textContent = '';
+      info.className = 'qa-status info';
+    }
+  }
+
+  function populateEpDatalist() {
+    const dl = $('qa-ep-list');
+    const badge = $('qa-ep-badge');
+    if (!dl) return;
+    dl.innerHTML = '';
+    const D = HR.D;
+    if (!D || !D.rows || !D.rows.length || D.fe < 0) {
+      if (badge) badge.textContent = 'No Master Sheet loaded';
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    let count = 0;
+    const seen = new Set();
+    for (let i = 0; i < D.rows.length; i++) {
+      const r = D.rows[i];
+      const ep = String(r[D.fe] ?? '').trim();
+      if (!ep || seen.has(ep.toUpperCase())) continue;
+      seen.add(ep.toUpperCase());
+      const opt = document.createElement('option');
+      opt.value = ep;
+      const nm = D.fn >= 0 ? String(r[D.fn] ?? '').trim() : '';
+      if (nm) opt.label = `${ep} — ${nm}`;
+      frag.appendChild(opt);
+      count++;
+    }
+    dl.appendChild(frag);
+    if (badge) badge.textContent = `${count} EP${count === 1 ? '' : 's'} ready`;
+  }
+
+  function lookupEp(epRaw, fillFields = true) {
+    const ep = String(epRaw ?? '').trim();
+    const info = $('qa-ep-info');
+    if (!ep) {
+      clearEpInfo();
+      return null;
+    }
+    const D = HR.D;
+    if (!D || !D.rows || !D.rows.length || D.fe < 0) {
+      if (info) {
+        info.className = 'qa-status wn';
+        info.textContent = 'Load a Master Sheet first to auto-fill by EP Number, or enter Account No & IFSC manually below.';
+        info.hidden = false;
+      }
+      return null;
+    }
+    const target = ep.toUpperCase();
+    const row = D.rows.find((r) => String(r[D.fe] ?? '').trim().toUpperCase() === target);
+    if (!row) {
+      if (info) {
+        info.className = 'qa-status wn';
+        info.textContent = `EP "${ep}" not found in loaded Master Sheet.`;
+        info.hidden = false;
+      }
+      return null;
+    }
+    const acc = D.ba >= 0 ? String(row[D.ba] ?? '').trim() : '';
+    const ifsc = D.bf >= 0 ? String(row[D.bf] ?? '').trim().toUpperCase() : '';
+    const name = D.fn >= 0 ? String(row[D.fn] ?? '').trim() : '';
+    const bankHolder = D.bp >= 0 ? String(row[D.bp] ?? '').trim() : '';
+    const supplier = D.sc >= 0 ? String(row[D.sc] ?? '').trim() : '';
+    const bankName = D.bn >= 0 ? String(row[D.bn] ?? '').trim() : '';
+
+    if (fillFields) {
+      if ($('qa-acc')) $('qa-acc').value = acc;
+      if ($('qa-ifsc')) $('qa-ifsc').value = ifsc;
+    }
+    if (info) {
+      const parts = [name || bankHolder || 'Matched Employee', supplier, bankName].filter(Boolean);
+      info.className = (acc && ifsc) ? 'qa-status ok' : 'qa-status wn';
+      info.textContent = (acc && ifsc)
+        ? `Matched: ${parts.join(' \u00B7 ')}`
+        : `Matched: ${parts.join(' \u00B7 ')} (Account No or IFSC missing in Master Sheet)`;
+      info.hidden = false;
+    }
+    if (fillFields) updateSingle(bankHolder || name || 'Account Verify', ep);
+    return { ep, acc, ifsc, name, bankHolder, supplier, bankName };
+  }
+
+  function updateSingle(pnOverride = '', epOverride = '') {
     const accVal = $('qa-acc')?.value || '';
     const ifscVal = $('qa-ifsc')?.value || '';
+    const epVal = epOverride || ($('qa-ep')?.value || '').trim();
     const r = clean(accVal, ifscVal);
     const m1 = $('qa-m1');
 
@@ -301,19 +394,20 @@
     );
     if ($('qa-lookup-btn')) $('qa-lookup-btn').hidden = false;
 
-    const uri = upiUri(r.acc, r.ifsc);
+    const pn = typeof pnOverride === 'string' && pnOverride.trim() ? pnOverride.trim() : 'Account Verify';
+    const uri = upiUri(r.acc, r.ifsc, pn);
     const canvas = qrCanvas(uri, 10, 4);
     const cv = $('qa-cv');
     cv.width = canvas.width;
     cv.height = canvas.height;
     cv.getContext('2d').drawImage(canvas, 0, 0);
 
-    $('qa-bank-badge').textContent = bankName;
+    $('qa-bank-badge').textContent = epVal ? `${bankName} \u00B7 ${epVal}` : bankName;
     $('qa-qr-empty').hidden = true;
     $('qa-qb').hidden = false;
     $('qa-dq').disabled = false;
     $('qa-copy-btn').disabled = false;
-    single = { r, canvas, uri };
+    single = { r, canvas, uri, ep: epVal, pn };
   }
 
   /* ---------- QR Zoom Modal ---------- */
@@ -850,14 +944,14 @@
     const arr = [
       head,
       ...D.rows.map((r, idx) => [
-        D.sn >= 0 ? r[D.sn] : (idx + 1),
+        idx + 1,
         D.fe >= 0 ? r[D.fe] : '',
         D.fn >= 0 ? r[D.fn] : '',
-        D.fs >= 0 ? r[D.fs] : '',
-        D.fb_n >= 0 ? r[D.fb_n] : '',
-        D.fb >= 0 ? r[D.fb] : '',
-        D.fi >= 0 ? r[D.fi] : '',
-        D.fk >= 0 ? r[D.fk] : ''
+        D.sc >= 0 ? r[D.sc] : '',
+        D.bp >= 0 ? r[D.bp] : '',
+        D.ba >= 0 ? r[D.ba] : '',
+        D.bf >= 0 ? r[D.bf] : '',
+        D.bn >= 0 ? r[D.bn] : ''
       ])
     ];
     try {
@@ -879,8 +973,24 @@
     $('qa-t2').onclick = () => switchTab(2);
     $('qa-t3').onclick = () => switchTab(3);
 
-    $('qa-acc').oninput = $('qa-ifsc').oninput = updateSingle;
+    $('qa-acc').oninput = $('qa-ifsc').oninput = () => updateSingle();
+    if ($('qa-ep')) {
+      $('qa-ep').oninput = (e) => lookupEp(e.target.value, true);
+      $('qa-ep').onchange = (e) => lookupEp(e.target.value, true);
+    }
+    if ($('qa-ep-clear')) {
+      $('qa-ep-clear').onclick = () => {
+        if ($('qa-ep')) $('qa-ep').value = '';
+        $('qa-acc').value = '';
+        $('qa-ifsc').value = '';
+        clearEpInfo();
+        updateSingle();
+        $('qa-ep')?.focus();
+      };
+    }
     $('qa-sample-btn').onclick = () => {
+      if ($('qa-ep')) $('qa-ep').value = '';
+      clearEpInfo();
       $('qa-acc').value = '203456789012';
       $('qa-ifsc').value = 'SBIN0001234';
       updateSingle();
@@ -912,11 +1022,13 @@
     };
     $('qa-dq').onclick = () => {
       if (!single) return;
-      pushHistory(single.r.acc, single.r.ifsc);
-      single.canvas.toBlob((blob) => saveFile(`qr_${single.r.acc}.png`, blob));
+      pushHistory(single.r.acc, single.r.ifsc, single.ep || '', single.pn || '');
+      const fname = single.ep ? `qr_${single.ep}_${single.r.acc}.png` : `qr_${single.r.acc}.png`;
+      single.canvas.toBlob((blob) => saveFile(fname, blob));
     };
     $('qa-copy-btn').onclick = async () => {
       if (!single) return;
+      pushHistory(single.r.acc, single.r.ifsc, single.ep || '', single.pn || '');
       try {
         const blob = await new Promise((res) => single.canvas.toBlob(res, 'image/png'));
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
@@ -1151,6 +1263,7 @@
     if (!initialized) return init();
     const btn = $('qa-use-loaded');
     if (btn) btn.hidden = !(HR.D && HR.D.rows && HR.D.rows.length);
+    populateEpDatalist();
   }
 
   HR.qrAudit = { init, refresh };
