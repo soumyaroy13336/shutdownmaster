@@ -56,6 +56,7 @@
     <a class="nv" href="#fooding" data-go="fooding"><svg class="i"><use href="#i-fl"/></svg>Fooding Sheet Generator</a>
 
     <div class="ng">HR and payroll</div>
+    <a class="nv" href="#employee360" data-go="employee360"><svg class="i"><use href="#i-us"/></svg>Employee 360<em>New</em></a>
     <a class="nv" href="#directory" data-go="directory"><svg class="i"><use href="#i-us"/></svg>Employee Directory</a>
     <a class="nv" href="#uan" data-go="uan"><svg class="i"><use href="#i-sh"/></svg>UAN Directory<em>Lock</em></a>
     <a class="nv" href="#joining" data-go="joining"><svg class="i"><use href="#i-us"/></svg>Joining and Gate Pass</a>
@@ -339,6 +340,51 @@
           <h3>Live Preview (first 50 employees)</h3>
           <div class="tw" id="fd-prev"></div>
         </section>
+      </div>
+
+      <!-- EMPLOYEE 360 -->
+      <div class="view" id="v-e360" hidden>
+        <section class="cd">
+          <div class="sh">
+            <span class="no"><svg class="i"><use href="#i-us"/></svg></span>
+            <div style="flex:1">
+              <h2>Employee Profile 360&deg;</h2>
+              <p class="sub">Complete 360&deg; employee view combining Master Sheet, Attendance, Payroll, Compliance, Joining, and uploaded Advance / Extra sheets.</p>
+            </div>
+            <div class="row" style="gap:8px;align-items:center">
+              <button class="bt o" id="e360-sheets-toggle" type="button">Extra Sheets (<span id="e360-sheet-cnt">0</span>)</button>
+              <button class="bt" id="e360-up-btn" type="button">+ Upload Advance / Extra Sheet</button>
+              <input type="file" id="e360-file" accept=".xlsx,.xlsm,.xls,.csv" hidden>
+            </div>
+          </div>
+
+          <div class="e360-search-bar">
+            <div class="e360-search-wrap">
+              <input type="search" id="e360-q" placeholder="Search employee by Name, EP No, Aadhaar, UAN, Mobile, or Supplier..." autocomplete="off">
+              <div class="e360-ac" id="e360-ac" hidden></div>
+            </div>
+            <select id="e360-sup" aria-label="Filter by Supplier" style="max-width:220px"><option value="">All Suppliers</option></select>
+            <label class="ck" style="white-space:nowrap"><input type="checkbox" id="e360-mask" checked> Mask PII</label>
+          </div>
+          <p class="ms" id="e360-msg" role="status"></p>
+        </section>
+
+        <!-- EXTRA SHEETS & SMART COLUMN MAPPER -->
+        <section class="cd" id="e360-sheets-panel" hidden>
+          <div class="sh">
+            <span class="no"><svg class="i"><use href="#i-tb"/></svg></span>
+            <div style="flex:1">
+              <h3>Uploaded Extra Sheets (Advance &amp; Custom Data)</h3>
+              <p class="sub">Upload any Excel (.xlsx/.xls) or CSV sheet. Columns for Employee ID/Name, Date, Amount, and Remarks are auto-detected and can be adjusted anytime.</p>
+            </div>
+            <button class="bt o" id="e360-sheets-close" type="button">Hide</button>
+          </div>
+          <div id="e360-mapper" hidden></div>
+          <div id="e360-sheets-list"></div>
+        </section>
+
+        <!-- 360 PROFILE CONTENT -->
+        <div id="e360-profile"></div>
       </div>
 
       <!-- EMPLOYEE DIRECTORY -->
@@ -1433,6 +1479,7 @@
 <script src="js/modules/farmate.js" defer></script>
 <script src="js/modules/fooding.js" defer></script>
 <script src="js/modules/directory.js" defer></script>
+<script src="js/modules/employee360.js" defer></script>
 <script src="js/modules/joining.js" defer></script>
 <script src="js/modules/attendance.js" defer></script>
 <script src="js/modules/payroll.js" defer></script>

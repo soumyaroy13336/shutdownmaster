@@ -6,7 +6,7 @@
 
   const MV = {
     home: 'v-home', analyzer: 'v-an', summary: 'v-an', export: 'v-an',
-    farmate: 'v-fm', fooding: 'v-fd', directory: 'v-dir', joining: 'v-jn',
+    farmate: 'v-fm', fooding: 'v-fd', directory: 'v-dir', employee360: 'v-e360', joining: 'v-jn',
     attendance: 'v-at', payroll: 'v-py', register: 'v-reg', accounts: 'v-sa',
     payslip: 'v-ps', planning: 'v-pl', budget: 'v-bu', compliance: 'v-cp',
     cleaner: 'v-cl', bank: 'v-bk', audit: 'v-bk', rooms: 'v-rr', cashbook: 'v-cb', uan: 'v-uan', 'qr-audit': 'v-qa'
@@ -15,7 +15,7 @@
   const TT = {
     home: 'Dashboard', analyzer: 'Supplier Master Analyzer', summary: 'Summary Generator',
     export: 'Excel, PDF & Work Order Packs', farmate: 'FARMATE & Custom Report Studio',
-    fooding: 'Fooding Sheet Generator', directory: 'Employee Directory 360\u00B0',
+    fooding: 'Fooding Sheet Generator', directory: 'Employee Directory 360\u00B0', employee360: 'Employee Profile 360\u00B0',
     joining: 'Joining and Gate Pass', attendance: 'Attendance Register',
     payroll: 'Monthly Payroll', register: 'Statutory Payroll Register',
     accounts: 'Supplier Accounts', payslip: 'Payslip Generator',
@@ -25,7 +25,7 @@
     rooms: 'Room Rent', cashbook: 'Cash Book', uan: 'UAN & Aadhar Directory', 'qr-audit': 'Account QR & Bank Audit'
   };
 
-  const NO_MASTER_REQUIRED = new Set(['home', 'payslip', 'joining', 'accounts', 'rooms', 'cashbook', 'uan', 'qr-audit']);
+  const NO_MASTER_REQUIRED = new Set(['home', 'employee360', 'payslip', 'joining', 'accounts', 'rooms', 'cashbook', 'uan', 'qr-audit']);
 
   function closeSide() {
     $('#side')?.classList.remove('open');
@@ -47,12 +47,15 @@
     });
     if (role === 'supervisor') {
       if ($('#dir-mask')) { $('#dir-mask').checked = true; $('#dir-mask').disabled = true; }
+      if ($('#e360-mask')) { $('#e360-mask').checked = true; $('#e360-mask').disabled = true; }
       if ($('#fm-mask')) { $('#fm-mask').checked = true; $('#fm-mask').disabled = true; }
     } else {
       if ($('#dir-mask')) $('#dir-mask').disabled = false;
+      if ($('#e360-mask')) $('#e360-mask').disabled = false;
       if ($('#fm-mask')) $('#fm-mask').disabled = false;
     }
     HR.directory?.refresh?.();
+    HR.employee360?.refresh?.();
     const cur = (w.location.hash || '#home').slice(1);
     if (!isViewAllowedForRole(cur)) {
       HR.toast('Redirected: Current role view focuses on Site / Attendance operations. (Local view only)', '');
@@ -100,6 +103,7 @@
       farmate: () => HR.farmate.refresh(),
       fooding: () => HR.fooding.refresh(),
       directory: () => HR.directory.refresh(),
+      employee360: () => HR.employee360?.refresh?.(),
       joining: () => HR.joining.render(),
       attendance: () => HR.attendance.refresh(),
       payroll: () => HR.payroll.refresh(),
@@ -124,6 +128,7 @@
     HR.farmate.refresh();
     HR.fooding.refresh();
     HR.directory.refresh();
+    HR.employee360?.refresh?.();
     HR.attendance.refresh();
     HR.payroll.refresh();
     HR.payslip.refresh();
@@ -202,10 +207,17 @@
         <label class="ck"><input type="checkbox" id="ed-mask" ${maskDef ? 'checked' : ''} ${isSup ? 'disabled' : ''}> Mask PII (Aadhaar, UAN, Bank A/C, Daily Rate) on Profile PDF</label>
       </div>
       <div class="row">
+        <button type="button" class="bt" id="ed-360">Open Full 360&deg;</button>
         <button type="button" class="bt" id="ed-ps" ${isSup ? 'hidden' : ''}>Open in Payslip</button>
         <button type="button" class="bt o" id="ed-bk" ${isSup ? 'hidden' : ''}>Verify Bank / IFSC</button>
         <button type="button" class="bt g" id="ed-pdf">Profile Card PDF</button>
       </div>`;
+
+    $('#ed-360').onclick = () => {
+      $('#emp-drawer').hidden = true;
+      HR.employee360?.openEmployee?.(rowIdx);
+      w.location.hash = 'employee360';
+    };
 
     $('#ed-ps').onclick = () => {
       $('#emp-drawer').hidden = true;
@@ -614,6 +626,7 @@
     HR.farmate.init();
     HR.fooding.init();
     HR.directory.init();
+    HR.employee360?.init?.();
     HR.joining.init();
     HR.attendance.init();
     HR.payroll.init();
