@@ -1483,31 +1483,51 @@
 
 <!-- Startup Login Wizard -->
 <div class="lw-backdrop" id="login-wizard" hidden role="dialog" aria-modal="true" aria-labelledby="lw-title">
-  <section class="lw-card">
-    <div class="lw-top">
-      <img src="logo.png?v=2" alt="Shutdown Planning">
-      <div>
-        <h2 id="lw-title">Shutdown Planning &amp; HR</h2>
-        <p>Sign in to access your workspace</p>
+  <section class="lw-split">
+    <div class="lw-left">
+      <svg class="lw-arcs" viewBox="0 0 500 500" fill="none" aria-hidden="true">
+        <path d="M90 480 C90 260, 260 90, 480 90" stroke="rgba(255,255,255,0.11)" stroke-width="1.5"/>
+        <path d="M150 480 C150 295, 295 150, 480 150" stroke="rgba(255,255,255,0.11)" stroke-width="1.5"/>
+        <path d="M210 480 C210 330, 330 210, 480 210" stroke="rgba(255,255,255,0.11)" stroke-width="1.5"/>
+        <path d="M270 480 C270 365, 365 270, 480 270" stroke="rgba(255,255,255,0.11)" stroke-width="1.5"/>
+      </svg>
+      <div class="lw-left-top">
+        <img src="logo.png?v=2" alt="Shutdown Planning" class="lw-left-logo">
+      </div>
+      <div class="lw-left-copy">
+        <h1>Hello,<br>Shutdown Command! <span class="lw-wave" aria-hidden="true">&#x1F44B;</span></h1>
+        <p>Manage shutdown manpower, attendance, statutory payroll, compliance &amp; account QR audits in one fast, private workspace.</p>
+      </div>
+      <div class="lw-left-foot">&copy; 2026 Shutdown Planning &middot; HR &amp; Payroll</div>
+    </div>
+
+    <div class="lw-right">
+      <div class="lw-right-inner">
+        <div class="lw-brand-name">Shutdown Planning</div>
+        <h2 id="lw-title">Welcome Back!</h2>
+        <p class="lw-sub">Enter your name and select your workspace role to continue.</p>
+
+        <form id="lw-form" class="lw-form" novalidate>
+          <label class="lw-field">
+            <span>User Name</span>
+            <input type="text" id="lw-name" autocomplete="name" placeholder="Enter your name" required>
+          </label>
+
+          <label class="lw-field">
+            <span>Role</span>
+            <select id="lw-role">
+              <option value="admin">Administrator</option>
+              <option value="hr">HR / Payroll</option>
+              <option value="planning">Planning / QC</option>
+              <option value="user">User</option>
+            </select>
+          </label>
+
+          <button type="submit" class="lw-btn" id="lw-submit">Login Now</button>
+          <p class="ms" id="lw-msg" role="status"></p>
+        </form>
       </div>
     </div>
-    <form class="lw-body" id="lw-form" novalidate>
-      <label class="fl" style="margin-bottom:12px">User Name
-        <input type="text" id="lw-name" autocomplete="name" placeholder="Enter your name" required>
-      </label>
-
-      <label class="fl" style="margin-bottom:16px">Role
-        <select id="lw-role">
-          <option value="admin">Administrator</option>
-          <option value="hr">HR / Payroll</option>
-          <option value="planning">Planning / QC</option>
-          <option value="user">User</option>
-        </select>
-      </label>
-
-      <button type="submit" class="bt" id="lw-submit" style="width:100%">Login</button>
-      <p class="ms" id="lw-msg" role="status"></p>
-    </form>
   </section>
 </div>
 
