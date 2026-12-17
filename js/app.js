@@ -7,7 +7,7 @@
   const MV = {
     home: 'v-home', analyzer: 'v-an', summary: 'v-an', export: 'v-an',
     farmate: 'v-fm', fooding: 'v-fd', directory: 'v-dir', employee360: 'v-e360', joining: 'v-jn',
-    attendance: 'v-at', payroll: 'v-py', register: 'v-reg', accounts: 'v-sa',
+    attendance: 'v-at', 'att-calendar': 'v-ac', payroll: 'v-py', register: 'v-reg', accounts: 'v-sa',
     payslip: 'v-ps', planning: 'v-pl', budget: 'v-bu', compliance: 'v-cp',
     cleaner: 'v-cl', bank: 'v-bk', audit: 'v-bk', rooms: 'v-rr', cashbook: 'v-cb', uan: 'v-uan', 'qr-audit': 'v-qa'
   };
@@ -16,7 +16,7 @@
     home: 'Dashboard', analyzer: 'Supplier Master Analyzer', summary: 'Summary Generator',
     export: 'Excel, PDF & Work Order Packs', farmate: 'FARMATE & Custom Report Studio',
     fooding: 'Fooding Sheet Generator', directory: 'Employee Directory 360\u00B0', employee360: 'Employee Profile 360\u00B0',
-    joining: 'Joining and Gate Pass', attendance: 'Attendance Register',
+    joining: 'Joining and Gate Pass', attendance: 'Attendance Register', 'att-calendar': 'Attendance Calendar',
     payroll: 'Monthly Payroll', register: 'Statutory Payroll Register',
     accounts: 'Supplier Accounts', payslip: 'Payslip Generator',
     planning: 'Manpower Planning', budget: 'Budget Estimator',
@@ -25,7 +25,7 @@
     rooms: 'Room Rent', cashbook: 'Cash Book', uan: 'UAN & Aadhar Directory', 'qr-audit': 'Account QR & Bank Audit'
   };
 
-  const NO_MASTER_REQUIRED = new Set(['home', 'employee360', 'payslip', 'joining', 'accounts', 'rooms', 'cashbook', 'uan', 'qr-audit']);
+  const NO_MASTER_REQUIRED = new Set(['home', 'employee360', 'att-calendar', 'payslip', 'joining', 'accounts', 'rooms', 'cashbook', 'uan', 'qr-audit']);
 
   function closeSide() {
     $('#side')?.classList.remove('open');
@@ -113,6 +113,7 @@
       employee360: () => HR.employee360?.refresh?.(),
       joining: () => HR.joining.render(),
       attendance: () => HR.attendance.refresh(),
+      'att-calendar': () => HR.attCalendar?.refresh?.(),
       payroll: () => HR.payroll.refresh(),
       register: () => HR.payroll.refresh(),
       accounts: () => HR.accounts.refresh(),

@@ -62,6 +62,7 @@
       <a class="nv" href="#uan" data-go="uan"><svg class="i"><use href="#i-sh"/></svg>UAN Directory<em>Lock</em></a>
       <a class="nv" href="#joining" data-go="joining"><svg class="i"><use href="#i-us"/></svg>Joining and Gate Pass</a>
       <a class="nv" href="#attendance" data-go="attendance"><svg class="i"><use href="#i-cal"/></svg>Attendance Register</a>
+      <a class="nv" href="#att-calendar" data-go="att-calendar"><svg class="i"><use href="#i-cal"/></svg>Attendance Calendar<em>New</em></a>
       <a class="nv" href="#payroll" data-go="payroll"><svg class="i"><use href="#i-rs"/></svg>Monthly Payroll</a>
       <a class="nv" href="#register" data-go="register"><svg class="i"><use href="#i-tb"/></svg>Payroll Register<em>Live</em></a>
       <a class="nv" href="#accounts" data-go="accounts"><svg class="i"><use href="#i-bk"/></svg>Supplier Accounts</a>
@@ -555,6 +556,56 @@
           </div>
           <p class="ms" id="m12" role="status"></p>
         </section>
+      </div>
+
+      <!-- EMPLOYEE ATTENDANCE CALENDAR (SALARY SHEET EXPLORER) -->
+      <div class="view" id="v-ac" hidden>
+        <section class="cd ac-top-card">
+          <div class="sh">
+            <span class="no"><svg class="i"><use href="#i-cal"/></svg></span>
+            <div style="flex:1">
+              <h2>Employee Attendance Calendar</h2>
+              <p class="sub">Upload monthly Form XVI / Salary Attendance Excel sheets (e.g. November &amp; December) and search by EP Number or Name to view a single-page calendar with Overtime &amp; Only-for-Fooding (<code>F</code>) days.</p>
+            </div>
+            <div class="row" style="gap:8px;flex-wrap:wrap">
+              <button class="bt o s" id="ac-demo" type="button">Load Sample Demo</button>
+              <button class="bt g s" id="ac-clear" type="button" hidden>Clear Sheets</button>
+            </div>
+          </div>
+
+          <div class="ac-upload-row" id="ac-drop">
+            <input type="file" id="ac-file" accept=".xlsx,.xls" multiple hidden>
+            <div class="ac-drop-inner">
+              <div class="ac-drop-copy">
+                <strong>Drop November &amp; December Salary / Attendance Excel files here</strong>
+                <span class="mu">Supports Form XVI Attendance sheets (multiple <code>.xlsx</code> files at once). Saved locally in your browser.</span>
+              </div>
+              <button class="bt s" id="ac-pick" type="button">Choose Excel Files</button>
+            </div>
+          </div>
+
+          <div class="ac-months-bar" id="ac-months-bar" hidden></div>
+          <p class="ms" id="ac-msg" role="status"></p>
+        </section>
+
+        <section class="cd ac-search-card" id="ac-search-card" hidden>
+          <div class="ac-search-wrap">
+            <div class="ac-search-box">
+              <svg class="i ac-search-ico"><use href="#i-sr"/></svg>
+              <input type="search" id="ac-q" placeholder="Search by EP Number (e.g. PP5800355600) or Employee Name (e.g. SURESH SHARMA)..." autocomplete="off">
+              <button class="ib" id="ac-q-clear" type="button" title="Clear search" hidden><svg class="i"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="ac-filter-pills" id="ac-filters">
+              <button type="button" class="ac-pill on" data-acf="all">All Employees</button>
+              <button type="button" class="ac-pill" data-acf="att">With Attendance</button>
+              <button type="button" class="ac-pill" data-acf="fooding">Fooding Only (F)</button>
+              <button type="button" class="ac-pill" data-acf="ot">With Overtime</button>
+            </div>
+          </div>
+          <div class="ac-suggest" id="ac-suggest" hidden></div>
+        </section>
+
+        <div id="ac-report" hidden></div>
       </div>
 
       <!-- MONTHLY PAYROLL -->
@@ -1577,6 +1628,7 @@
 <script src="js/modules/project.js" defer></script>
 <script src="js/modules/uan.js" defer></script>
 <script src="js/modules/qr-audit.js" defer></script>
+<script src="js/modules/att-calendar.js" defer></script>
 <script src="js/app.js" defer></script>
 </body>
 </html>
