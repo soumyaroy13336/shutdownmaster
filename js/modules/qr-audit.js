@@ -1266,5 +1266,14 @@
     populateEpDatalist();
   }
 
-  HR.qrAudit = { init, refresh };
+  function prefillEp(ep) {
+    if (!initialized) init();
+    switchTab(1);
+    if ($('qa-ep')) {
+      $('qa-ep').value = String(ep || '').trim();
+      lookupEp($('qa-ep').value, true);
+    }
+  }
+
+  HR.qrAudit = { init, refresh, prefillEp };
 })(window);

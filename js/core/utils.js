@@ -418,30 +418,75 @@
     return `${pid}::nm:${fallback || String(rowIdx ?? 0)}`;
   };
 
-  // Client-Side Role View Switcher (Honest static UI view mode — NOT server RBAC)
+  // Client-Side Role & User Profile Session (All 4 roles currently grant full workspace access)
   HR.ROLES = {
-    admin: 'Admin / Full View',
-    hr: 'HR & Joining View',
-    accounts: 'Accounts & Payroll View',
-    supervisor: 'Site Supervisor (PII Masked)'
+    admin: 'Administrator',
+    hr: 'HR / Payroll',
+    planning: 'Planning / QC',
+    user: 'User'
   };
+  HR.ROLE_META = {
+    admin: { label: 'Administrator', badge: 'Owner', desc: 'Full workspace command, approvals, settings & audit control' },
+    hr: { label: 'HR / Payroll', badge: 'HR', desc: 'Employee 360, attendance register, monthly payroll & compliance' },
+    planning: { label: 'Planning / QC', badge: 'QC', desc: 'Manpower planning, budget estimation, data quality & bank audits' },
+    user: { label: 'User', badge: 'Ops', desc: 'Daily operations, reports, directory lookup & QR verification' }
+  };
+
   let CUR_ROLE = HR.loadLS('role-v1', 'admin');
-  if (!HR.ROLES[CUR_ROLE]) CUR_ROLE = 'admin';
+  if (!HR.ROLES[CUR_ROLE]) {
+    CUR_ROLE = CUR_ROLE === 'accounts' ? 'hr' : (CUR_ROLE === 'supervisor' ? 'user' : 'admin');
+    HR.saveLS('role-v1', CUR_ROLE);
+  }
   HR.getRole = () => CUR_ROLE;
   HR.setRole = (role) => {
     if (!HR.ROLES[role]) return;
     const prev = CUR_ROLE;
     CUR_ROLE = role;
     HR.saveLS('role-v1', role);
-    if (prev !== role) HR.audit('ROLE_VIEW_CHANGE', 'Workspace View', prev, role, 'Client UI view mode changed');
+    const prof = HR.getUserProfile();
+    if (prof && prof.name) {
+      prof.role = role;
+      HR.saveLS('user-profile-v1', prof);
+    }
+    if (prev !== role) HR.audit('ROLE_VIEW_CHANGE', 'Workspace Role', prev, role, 'Active user role changed');
     HR.onRoleChange?.(role);
   };
-  HR.canRole = (cap) => {
-    if (CUR_ROLE === 'admin') return true;
-    if (CUR_ROLE === 'hr') return cap !== 'bankAdvice' && cap !== 'utr';
-    if (CUR_ROLE === 'accounts') return cap !== 'joiningEdit';
-    if (CUR_ROLE === 'supervisor') return !['salary', 'bankAdvice', 'utr', 'piiFull', 'payrollLock', 'accounts'].includes(cap);
-    return true;
+  HR.canRole = () => true;
+
+  HR.getUserProfile = () => {
+    const p = HR.loadLS('user-profile-v1', null);
+    return p && typeof p === 'object' ? p : null;
+  };
+  HR.setUserProfile = (profile) => {
+    const clean = {
+      name: String(profile?.name || '').trim(),
+      designation: String(profile?.designation || '').trim(),
+      role: HR.ROLES[profile?.role] ? profile.role : CUR_ROLE,
+      loginAt: profile?.loginAt || new Date().toISOString()
+    };
+    HR.saveLS('user-profile-v1', clean);
+    try { sessionStorage.setItem('sd_auth_ok', '1'); } catch (e) {}
+    CUR_ROLE = clean.role;
+    HR.saveLS('role-v1', clean.role);
+    HR.audit('USER_LOGIN', clean.name || 'User', '', HR.ROLES[clean.role], clean.designation || 'Workspace login');
+    HR.onRoleChange?.(clean.role);
+    return clean;
+  };
+  HR.isLoggedIn = () => {
+    const prof = HR.getUserProfile();
+    if (!prof || !prof.name) return false;
+    try {
+      return sessionStorage.getItem('sd_auth_ok') === '1' || localStorage.getItem('sd_keep_login') === '1';
+    } catch (e) {
+      return true;
+    }
+  };
+  HR.logoutUser = () => {
+    try {
+      sessionStorage.removeItem('sd_auth_ok');
+      localStorage.removeItem('sd_keep_login');
+    } catch (e) {}
+    HR.audit('USER_LOGOUT', HR.getUserProfile()?.name || 'User', CUR_ROLE, '', 'Signed out to login wizard');
   };
 
   // Local Immutable Change Audit Log

@@ -33,34 +33,41 @@
     if (bd) bd.hidden = true;
   }
 
-  function isViewAllowedForRole(v) {
-    const r = HR.getRole ? HR.getRole() : 'admin';
-    if (r === 'supervisor' && ['payroll', 'register', 'accounts', 'payslip', 'bank', 'audit', 'rooms', 'cashbook', 'qr-audit'].includes(v)) return false;
+  function isViewAllowedForRole() {
     return true;
+  }
+
+  function renderSidebarProfile() {
+    const prof = HR.getUserProfile?.();
+    const role = HR.getRole ? HR.getRole() : 'admin';
+    const roleLabel = HR.ROLES?.[role] || 'User';
+    const name = prof?.name || 'Guest User';
+    const desig = prof?.designation || roleLabel;
+    const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'U';
+    const loginTime = prof?.loginAt ? new Date(prof.loginAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Active session';
+    const projName = HR.D?.projectName || 'Local Workspace';
+
+    if ($('#sd-prof-initials')) $('#sd-prof-initials').textContent = initials;
+    if ($('#sd-prof-name')) $('#sd-prof-name').textContent = name;
+    if ($('#sd-prof-role')) $('#sd-prof-role').textContent = roleLabel;
+    if ($('#sd-prof-desig')) $('#sd-prof-desig').textContent = prof?.designation ? prof.designation : 'Online';
+    if ($('#sd-menu-name')) $('#sd-menu-name').textContent = name;
+    if ($('#sd-menu-desig')) $('#sd-menu-desig').textContent = `${roleLabel} \u00B7 ${desig}`;
+    if ($('#sd-menu-time')) $('#sd-menu-time').textContent = `Signed in: ${loginTime}`;
+    if ($('#sd-menu-proj')) $('#sd-menu-proj').textContent = `Project: ${projName}`;
   }
 
   function applyRoleUI(role) {
     if ($('#role-view')) $('#role-view').value = role;
     HR.$$('.nv[data-go]').forEach((a) => {
-      const go = a.dataset.go;
-      a.classList.toggle('role-hidden', !isViewAllowedForRole(go));
+      a.classList.remove('role-hidden');
     });
-    if (role === 'supervisor') {
-      if ($('#dir-mask')) { $('#dir-mask').checked = true; $('#dir-mask').disabled = true; }
-      if ($('#e360-mask')) { $('#e360-mask').checked = true; $('#e360-mask').disabled = true; }
-      if ($('#fm-mask')) { $('#fm-mask').checked = true; $('#fm-mask').disabled = true; }
-    } else {
-      if ($('#dir-mask')) $('#dir-mask').disabled = false;
-      if ($('#e360-mask')) $('#e360-mask').disabled = false;
-      if ($('#fm-mask')) $('#fm-mask').disabled = false;
-    }
+    if ($('#dir-mask')) $('#dir-mask').disabled = false;
+    if ($('#e360-mask')) $('#e360-mask').disabled = false;
+    if ($('#fm-mask')) $('#fm-mask').disabled = false;
+    renderSidebarProfile();
     HR.directory?.refresh?.();
     HR.employee360?.refresh?.();
-    const cur = (w.location.hash || '#home').slice(1);
-    if (!isViewAllowedForRole(cur)) {
-      HR.toast('Redirected: Current role view focuses on Site / Attendance operations. (Local view only)', '');
-      w.location.hash = 'home';
-    }
   }
 
   function applyPrivacyUI() {
@@ -137,6 +144,7 @@
     HR.compliance.refresh();
     HR.bank.reset();
     HR.qrAudit?.refresh?.();
+    renderSidebarProfile();
     if (HR.D) {
       $('#sel').hidden = false;
       $('#res').hidden = true;
@@ -584,10 +592,82 @@
         openCmd();
       } else if (e.key === 'Escape') {
         closeSide();
+        if ($('#sd-prof-menu')) $('#sd-prof-menu').hidden = true;
+        if ($('#sd-prof-btn')) $('#sd-prof-btn').setAttribute('aria-expanded', 'false');
         ['#emp-drawer', '#cmd-modal', '#cfg-modal', '#pin-modal', '#imp-modal', '#res-modal', '#audit-modal', '#lock-modal', '#at-imp-modal', '#draft-modal', '#sup-followup-modal', '#qa-modal'].forEach((s) => {
           if ($(s)) $(s).hidden = true;
         });
       }
+    });
+  }
+
+  function openLoginWizard(prefillOnly = false) {
+    const wiz = $('#login-wizard');
+    if (!wiz) return;
+    const prof = HR.getUserProfile?.();
+    const activeRole = prof?.role || HR.getRole?.() || 'admin';
+    if ($('#lw-name')) $('#lw-name').value = prof?.name || '';
+    if ($('#lw-role')) $('#lw-role').value = HR.ROLES?.[activeRole] ? activeRole : 'admin';
+    if ($('#lw-msg')) $('#lw-msg').textContent = '';
+    wiz.hidden = false;
+    if (!prefillOnly) closeSide();
+    setTimeout(() => $('#lw-name')?.focus(), 40);
+  }
+
+  function initLoginAndProfile() {
+    const form = $('#lw-form');
+    if (form) {
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        const name = ($('#lw-name')?.value || '').trim();
+        if (!name) {
+          HR.say('#lw-msg', 'Please enter your name.', 1);
+          $('#lw-name')?.focus();
+          return;
+        }
+        const roleVal = $('#lw-role')?.value || 'admin';
+        const role = HR.ROLES?.[roleVal] ? roleVal : 'admin';
+        HR.setUserProfile({ name, role, loginAt: new Date().toISOString() });
+        $('#login-wizard').hidden = true;
+        renderSidebarProfile();
+        HR.toast(`Signed in as ${name} (${HR.ROLES[role]})`, 'ok');
+      };
+    }
+
+    const profBtn = $('#sd-prof-btn');
+    const profMenu = $('#sd-prof-menu');
+    if (profBtn && profMenu) {
+      profBtn.onclick = (e) => {
+        e.stopPropagation();
+        const nextHidden = !profMenu.hidden;
+        profMenu.hidden = nextHidden;
+        profBtn.setAttribute('aria-expanded', nextHidden ? 'false' : 'true');
+        if (!nextHidden) renderSidebarProfile();
+      };
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('#sd-profile-wrap')) {
+          profMenu.hidden = true;
+          profBtn.setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
+
+    $('#sd-prof-edit')?.addEventListener('click', () => {
+      if (profMenu) profMenu.hidden = true;
+      if (profBtn) profBtn.setAttribute('aria-expanded', 'false');
+      openLoginWizard(true);
+    });
+    $('#sd-prof-audit')?.addEventListener('click', () => {
+      if (profMenu) profMenu.hidden = true;
+      if (profBtn) profBtn.setAttribute('aria-expanded', 'false');
+      $('#audit-open')?.click();
+    });
+    $('#sd-prof-logout')?.addEventListener('click', () => {
+      if (profMenu) profMenu.hidden = true;
+      if (profBtn) profBtn.setAttribute('aria-expanded', 'false');
+      HR.logoutUser?.();
+      renderSidebarProfile();
+      openLoginWizard(false);
     });
   }
 
@@ -641,6 +721,7 @@
     HR.qrAudit?.init?.();
     HR.bindImportModal?.();
     initModals();
+    initLoginAndProfile();
     applyRoleUI(HR.getRole());
     applyPrivacyUI();
 
@@ -649,6 +730,9 @@
     // Auto-restore cached Master Sheet from IndexedDB if present
     await HR.restoreCachedMaster();
     route(w.location.hash.slice(1) || 'home');
+    if (!HR.isLoggedIn?.()) {
+      openLoginWizard(false);
+    }
   }
 
   if (document.readyState === 'loading') {

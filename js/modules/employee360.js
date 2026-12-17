@@ -8,7 +8,7 @@
   let EXTRA_SHEETS = [];
   let PENDING_WB = null;
   let SELECTED_IDX = -1;
-  let ACTIVE_TAB = 'all';
+  let ACTIVE_TAB = 'overview';
   let AC_IDX = -1;
 
   function pid() {
@@ -592,31 +592,42 @@
     if (!host) return;
     if (!HR.D) {
       host.innerHTML = `
-        <section class="cd" style="text-align:center;padding:32px 20px">
-          <h3>Master Sheet Not Loaded Yet</h3>
-          <p class="sub" style="max-width:520px;margin:8px auto 16px">Upload your Excel Master Sheet on the Dashboard (or load Sample Demo) to view full Employee 360&deg; profiles. You can already upload Advance / Extra sheets above!</p>
+        <section class="cd" style="text-align:center;padding:40px 24px">
+          <div class="uc" style="margin:0 auto 12px"><svg class="i"><use href="#i-us"/></svg></div>
+          <h3 style="margin:0 0 6px">Master Sheet Not Loaded Yet</h3>
+          <p class="sub" style="max-width:520px;margin:0 auto 18px">Upload your Excel Master Sheet on the Dashboard (or load Sample Demo) to open the formal Employee 360&deg; Profile Dashboard. You can already upload Advance / Extra sheets above.</p>
           <a class="bt" href="#home" data-go="home">Go to Dashboard Upload</a>
         </section>`;
       return;
     }
 
     const D = HR.D;
-    const sample = getMatches('').slice(0, 8);
+    const sample = getMatches('').slice(0, 12);
     host.innerHTML = `
       <section class="cd">
         <div class="sh">
-          <span class="no"><svg class="i"><use href="#i-sr"/></svg></span>
-          <div>
-            <h3>Select an Employee to View 360&deg; Profile</h3>
-            <p class="sub">${HR.N(D.rows.length)} employees loaded in Master Sheet &middot; ${EXTRA_SHEETS.length} extra sheet(s) linked.</p>
+          <span class="no"><svg class="i"><use href="#i-us"/></svg></span>
+          <div style="flex:1">
+            <h3>Select an Employee to Open 360&deg; Profile Dashboard</h3>
+            <p class="sub">${HR.N(D.rows.length)} employees available in Master Sheet &middot; ${EXTRA_SHEETS.length} extra sheet(s) linked. Search above or pick a profile card below.</p>
           </div>
         </div>
-        <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">
+        <div class="e360-emp-grid">
           ${sample.map((idx) => {
             const r = D.rows[idx];
             const nm = D.fn >= 0 ? String(r[D.fn] ?? '').trim() : 'Employee';
             const ep = D.fe >= 0 ? String(r[D.fe] ?? '').trim() : '-';
-            return `<button type="button" class="bt o" data-e360-pick="${idx}">${HR.E(nm)} (${HR.E(ep)})</button>`;
+            const tr = D.tc >= 0 ? String(r[D.tc] ?? '').trim() : '';
+            const sup = D.sc >= 0 ? HR.lab(HR.key(r[D.sc])) : '';
+            const ini = nm.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'E';
+            return `<button type="button" class="e360-emp-tile" data-e360-pick="${idx}">
+              <span class="e360-emp-ini">${HR.E(ini)}</span>
+              <span class="e360-emp-meta">
+                <b>${HR.E(nm)}</b>
+                <small>EP: ${HR.E(ep)}${tr ? ' \u00B7 ' + HR.E(tr) : ''}</small>
+                <small>${HR.E(sup || 'Master Sheet')}</small>
+              </span>
+            </button>`;
           }).join('')}
         </div>
       </section>`;
@@ -662,6 +673,7 @@
       ['Work Order', !!wo && wo !== '-']
     ];
     const passedChecks = checks.filter((c) => c[1]).length;
+    const readinessPct = Math.round((passedChecks / checks.length) * 100);
 
     const { advances, customGroups } = matchExtraRows(empInfo);
     const totalAdvance = HR.r2(advances.reduce((s, a) => s + a.amount, 0));
@@ -669,207 +681,98 @@
     const payList = collectPayroll(r, att.months);
     const joinRec = collectJoining(empInfo);
     const latestPay = payList[0] || null;
+    const totalMarkedDays = att.totalP + att.totalA + att.totalHD;
+    const attRate = totalMarkedDays ? Math.round(((att.totalP + att.totalHD * 0.5) / totalMarkedDays) * 100) : null;
 
     const initials = nm.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'E';
-    const kv = (lbl, val) => `<tr><td style="width:42%;color:var(--mu)">${HR.E(lbl)}</td><td><b>${HR.E(val || '-')}</b></td></tr>`;
+    const kvBox = (lbl, val, mono = false) => `
+      <div class="e360-kv-item${mono ? ' mono' : ''}">
+        <small>${HR.E(lbl)}</small>
+        <b>${HR.E(val || '-')}</b>
+      </div>`;
 
-    // Track standard indices so we also display any extra Master Sheet columns
     const stdCols = new Set([D.fe, D.fn, D.ff, D.fdb, D.fa, D.fu, D.fc, D.tc, D.fo, D.sc, D.fw, D.bp, D.ba, D.bf, D.bn, D.fg_st, D.ac, D.fr, D.es, D.dr, D.gp_iss, D.gp_exp].filter((i) => i >= 0));
     const extraMasterCols = D.headers.map((h, i) => ({ h, i, v: g(i) })).filter((x) => !stdCols.has(x.i) && x.v !== '');
 
-    const showMaster = ACTIVE_TAB === 'all' || ACTIVE_TAB === 'master';
-    const showAdv = ACTIVE_TAB === 'all' || ACTIVE_TAB === 'advance';
-    const showAtt = ACTIVE_TAB === 'all' || ACTIVE_TAB === 'attendance';
-    const showPay = ACTIVE_TAB === 'all' || ACTIVE_TAB === 'payroll';
-
-    host.innerHTML = `
-      <section class="cd">
-        <div class="e360-hero">
-          <div class="e360-id-left">
-            <div class="e360-avatar">${HR.E(initials)}</div>
-            <div>
-              <div class="row" style="gap:8px;align-items:center">
-                <h2 style="margin:0">${HR.E(nm)}</h2>
-                <span class="pl ${exited ? 'no' : 'ok'}">${exited ? 'Exited (' + HR.E(g(D.fr)) + ')' : 'Active'}</span>
-              </div>
-              <p class="sub" style="margin:4px 0 0">EP: <b>${HR.E(ep)}</b> &middot; ${HR.E(tr)} &middot; ${HR.E(sup)} &middot; WO: ${HR.E(wo)}</p>
-            </div>
-          </div>
-          <div class="row" style="gap:8px;flex-wrap:wrap">
-            <button type="button" class="bt" id="e360-pdf">Export 360&deg; PDF</button>
-            <button type="button" class="bt o" id="e360-ps" ${isSup ? 'hidden' : ''}>Open in Payslip</button>
-            <button type="button" class="bt o" id="e360-bk" ${isSup ? 'hidden' : ''}>Verify Bank</button>
-          </div>
-        </div>
-
-        <div class="tb" style="margin-top:12px">
-          ${checks.map(([lbl, ok]) => `<span class="pl ${ok ? 'ok' : 'no'}">${ok ? '\u2713 ' : '\u2717 '}${lbl}</span>`).join('')}
-        </div>
-
-        <div class="e360-kpis">
-          <div class="e360-kpi">
-            <small>Total Advance Taken</small>
-            <strong>${HR.RS(totalAdvance)}</strong>
-            <span>${HR.N(advances.length)} transaction(s)</span>
-          </div>
-          <div class="e360-kpi">
-            <small>Attendance Recorded</small>
-            <strong>${HR.N(att.totalP)} P / ${HR.N(att.totalA)} A</strong>
-            <span>${HR.N(att.totalHD)} HD &middot; ${att.totalOT} OT hrs</span>
-          </div>
-          <div class="e360-kpi">
-            <small>${latestPay ? `Latest Net Pay (${latestPay.ym})` : 'Daily Rate'}</small>
-            <strong>${isSup ? 'Restricted' : (latestPay ? HR.RS(latestPay.net) : (g(D.dr) ? HR.RS(parseAmount(g(D.dr))) : '-'))}</strong>
-            <span>${latestPay ? `${latestPay.paidDays} paid days` : 'From Master / Payroll'}</span>
-          </div>
-          <div class="e360-kpi">
-            <small>Compliance Score</small>
-            <strong>${passedChecks} / ${checks.length}</strong>
-            <span>${customGroups.length ? `+ ${customGroups.length} custom sheet(s)` : 'Master Sheet linked'}</span>
-          </div>
-        </div>
-
-        <div class="e360-tabs" role="tablist">
-          <button type="button" class="e360-tab ${ACTIVE_TAB === 'all' ? 'on' : ''}" data-e360-tab="all">All-in-One 360&deg;</button>
-          <button type="button" class="e360-tab ${ACTIVE_TAB === 'advance' ? 'on' : ''}" data-e360-tab="advance">Advances &amp; Extra Sheets (${advances.length})</button>
-          <button type="button" class="e360-tab ${ACTIVE_TAB === 'master' ? 'on' : ''}" data-e360-tab="master">Master Sheet</button>
-          <button type="button" class="e360-tab ${ACTIVE_TAB === 'attendance' ? 'on' : ''}" data-e360-tab="attendance">Attendance (${att.daily.length})</button>
-          <button type="button" class="e360-tab ${ACTIVE_TAB === 'payroll' ? 'on' : ''}" data-e360-tab="payroll">Payroll (${payList.length})</button>
-        </div>
-      </section>
-
-      ${showAdv ? `
-      <section class="cd">
-        <div class="sh">
-          <span class="no"><svg class="i"><use href="#i-rs"/></svg></span>
-          <div style="flex:1">
-            <h3>Advance History &amp; Extra Sheet Records</h3>
-            <p class="sub">Automatically matched from uploaded Advance &amp; Custom sheets by EP, Name, Aadhaar, UAN, or Mobile.</p>
-          </div>
-          <strong class="e360-amt">Total Advance: ${HR.RS(totalAdvance)}</strong>
-        </div>
-        ${advances.length ? `
-          <div class="tw">
-            <table>
-              <thead><tr><th>Date</th><th>Amount</th><th>Remarks / Mode</th><th>Source Sheet</th></tr></thead>
-              <tbody>
-                ${advances.map((a) => `
-                  <tr>
-                    <td><b>${HR.E(a.date)}</b></td>
-                    <td class="e360-amt">${HR.RS(a.amount)}</td>
-                    <td>${HR.E(a.remarks || '-')}</td>
-                    <td><span class="pl">${HR.E(a.sheetTitle)}</span></td>
-                  </tr>`).join('')}
-              </tbody>
-            </table>
-          </div>` : `<p class="mu">No advance records found for ${HR.E(nm)} in uploaded Advance sheets. ${EXTRA_SHEETS.length ? '' : 'Use "+ Upload Advance / Extra Sheet" above to upload an Advance sheet.'}</p>`}
-
-        ${customGroups.map(({ sheet, rows }) => `
-          <div style="margin-top:16px">
-            <strong>${HR.E(sheet.title)} (${rows.length} matching row${rows.length > 1 ? 's' : ''})</strong>
-            <div class="tw" style="margin-top:6px">
-              <table>
-                <thead><tr>${sheet.headers.map((h) => `<th>${HR.E(h)}</th>`).join('')}</tr></thead>
-                <tbody>${rows.map((row) => `<tr>${row.map((c) => `<td>${HR.E(c ?? '')}</td>`).join('')}</tr>`).join('')}</tbody>
-              </table>
-            </div>
-          </div>`).join('')}
-      </section>` : ''}
-
-      ${showMaster ? `
-      <section class="cd">
-        <div class="sh">
+    const identityCard = `
+      <section class="cd" style="margin-bottom:0">
+        <div class="sh" style="margin-bottom:14px">
           <span class="no"><svg class="i"><use href="#i-us"/></svg></span>
-          <div><h3>Master Sheet &amp; Onboarding Details</h3><p class="sub">Complete record from ${HR.E(D.name || 'Master Sheet')}.</p></div>
+          <div><h3 style="margin:0">Identity &amp; Deployment Profile</h3><p class="sub">Personal details, trade assignment &amp; work order mapping.</p></div>
         </div>
-        <div class="e360-grid">
-          <div class="pn">
-            <strong>Identity &amp; Deployment</strong>
-            <table style="margin-top:8px"><tbody>
-              ${kv('EP Number', ep)}
-              ${kv('Full Name', nm)}
-              ${kv('Father Name', g(D.ff))}
-              ${kv('Date of Birth', g(D.fdb) + (age ? ` (Age ${age} yrs)` : ''))}
-              ${kv('Contact No', g(D.fc))}
-              ${kv('Designation / Trade', tr)}
-              ${kv('Supplier / Vendor', sup)}
-              ${kv('Work Order', wo)}
-              ${kv('Date of Joining', g(D.fo))}
-              ${kv('Remarks / Exit', g(D.fr))}
-            </tbody></table>
-          </div>
-          <div class="pn">
-            <strong>KYC, Bank &amp; Statutory</strong>
-            <table style="margin-top:8px"><tbody>
-              ${kv('Aadhaar No', mask ? HR.maskAadhaar(g(D.fa)) : g(D.fa))}
-              ${kv('UAN No', mask && g(D.fu) ? 'XXXXXXXX' + g(D.fu).slice(-4) : g(D.fu))}
-              ${kv('ESIC No', g(D.es))}
-              ${kv('Bank Beneficiary', mask ? '(Masked)' : g(D.bp))}
-              ${kv('Bank Account No', mask ? HR.maskBank(g(D.ba)) : g(D.ba))}
-              ${kv('IFSC Code', mask ? '(Masked)' : g(D.bf))}
-              ${kv('Bank Name', g(D.bn))}
-              ${kv('Account Check', g(D.ac))}
-              ${kv('Gate Pass Status', g(D.fg_st))}
-              ${kv('Gate Pass Issue / Exp', [g(D.gp_iss), g(D.gp_exp)].filter(Boolean).join(' to '))}
-              ${kv('Daily Rate', isSup || mask ? '(Masked)' : g(D.dr))}
-            </tbody></table>
-          </div>
+        <div class="e360-kv-grid">
+          ${kvBox('EP Number', ep, true)}
+          ${kvBox('Full Name', nm)}
+          ${kvBox('Father Name', g(D.ff))}
+          ${kvBox('Date of Birth', g(D.fdb) + (age ? ` (${age} yrs)` : ''))}
+          ${kvBox('Contact No', g(D.fc), true)}
+          ${kvBox('Designation / Trade', tr)}
+          ${kvBox('Supplier / Contractor', sup)}
+          ${kvBox('Work Order No', wo, true)}
+          ${kvBox('Date of Joining', g(D.fo))}
+          ${kvBox('Remarks / Exit Status', g(D.fr) || (exited ? 'Exited' : 'Active'))}
         </div>
-        ${extraMasterCols.length ? `
-          <div class="pn" style="margin-top:14px">
-            <strong>Additional Master Sheet Columns</strong>
-            <table style="margin-top:8px"><tbody>
-              ${extraMasterCols.map((x) => kv(x.h, x.v)).join('')}
-            </tbody></table>
-          </div>` : ''}
-        ${joinRec ? `
-          <div class="pn" style="margin-top:14px">
-            <strong>Joining Register Match</strong>
-            <table style="margin-top:8px"><tbody>
-              ${kv('Joining Date', joinRec.doj || '-')}
-              ${kv('Gate Pass No', joinRec.gpNo || '-')}
-              ${kv('Safety Induction', joinRec.safety || '-')}
-              ${kv('Medical Status', joinRec.medical || '-')}
-            </tbody></table>
-          </div>` : ''}
-      </section>` : ''}
+      </section>`;
 
-      ${showAtt ? `
-      <section class="cd">
-        <div class="sh">
+    const kycBankCard = `
+      <section class="cd" style="margin-bottom:0">
+        <div class="sh" style="margin-bottom:14px">
+          <span class="no"><svg class="i"><use href="#i-bk"/></svg></span>
+          <div style="flex:1"><h3 style="margin:0">Bank, KYC &amp; Statutory Compliance</h3><p class="sub">PII masking is ${mask ? 'enabled' : 'disabled'} via top toggle.</p></div>
+          <button type="button" class="bt o s" id="e360-qr">Generate QR</button>
+        </div>
+        <div class="e360-kv-grid">
+          ${kvBox('Aadhaar Number', mask ? HR.maskAadhaar(g(D.fa)) : g(D.fa), true)}
+          ${kvBox('UAN Number', mask && g(D.fu) ? 'XXXXXXXX' + g(D.fu).slice(-4) : g(D.fu), true)}
+          ${kvBox('ESIC Number', g(D.es), true)}
+          ${kvBox('Bank Beneficiary', mask ? '(Masked)' : g(D.bp))}
+          ${kvBox('Bank Account No', mask ? HR.maskBank(g(D.ba)) : g(D.ba), true)}
+          ${kvBox('IFSC Code', mask ? '(Masked)' : g(D.bf), true)}
+          ${kvBox('Bank Name', g(D.bn))}
+          ${kvBox('Account Check', g(D.ac))}
+          ${kvBox('Gate Pass Status', g(D.fg_st))}
+          ${kvBox('Gate Pass Validity', [g(D.gp_iss), g(D.gp_exp)].filter(Boolean).join(' to '))}
+          ${kvBox('Daily Rate', mask ? '(Masked)' : (g(D.dr) ? HR.RS(parseAmount(g(D.dr))) : '-'))}
+        </div>
+      </section>`;
+
+    const attendanceCard = `
+      <section class="cd" style="margin-bottom:0">
+        <div class="sh" style="margin-bottom:14px">
           <span class="no"><svg class="i"><use href="#i-cal"/></svg></span>
-          <div><h3>Attendance Summary &amp; Daily Log</h3><p class="sub">Month-wise attendance and recent daily marks from Attendance Register.</p></div>
+          <div style="flex:1"><h3 style="margin:0">Attendance &amp; Shift Log</h3><p class="sub">Month-wise summary and recent daily attendance entries.</p></div>
+          ${attRate !== null ? `<span class="pl ok">${attRate}% Attendance</span>` : ''}
         </div>
         ${att.months.length ? `
           <div class="tw" style="margin-bottom:12px">
             <table>
-              <thead><tr><th>Month</th><th>Present</th><th>Absent</th><th>Half-Day</th><th>Leave</th><th>WO</th><th>OT Hours</th></tr></thead>
+              <thead><tr><th>Month</th><th>P</th><th>A</th><th>HD</th><th>L</th><th>WO</th><th>OT Hrs</th></tr></thead>
               <tbody>
                 ${att.months.map((m) => `<tr><td><b>${HR.E(m.ym)}</b></td><td>${m.P}</td><td>${m.A}</td><td>${m.HD}</td><td>${m.L}</td><td>${m.WO}</td><td>${m.OT}</td></tr>`).join('')}
               </tbody>
             </table>
           </div>
-          <details>
-            <summary style="cursor:pointer;font-weight:600;font-size:13px">View Recent Daily Marks (${Math.min(30, att.daily.length)} of ${att.daily.length})</summary>
+          <details ${ACTIVE_TAB === 'attendance' ? 'open' : ''}>
+            <summary style="cursor:pointer;font-weight:600;font-size:13px">Recent Daily Marks (${Math.min(30, att.daily.length)} of ${att.daily.length})</summary>
             <div class="tw" style="margin-top:8px">
               <table>
                 <thead><tr><th>Date</th><th>Status</th><th>OT Hrs</th><th>Remarks</th></tr></thead>
                 <tbody>${att.daily.slice(0, 30).map((d) => `<tr><td>${HR.E(d.date)}</td><td><b>${HR.E(d.status)}</b></td><td>${d.ot}</td><td>${HR.E(d.rem || '-')}</td></tr>`).join('')}</tbody>
               </table>
             </div>
-          </details>` : '<p class="mu">No attendance records marked yet for this employee.</p>'}
-      </section>` : ''}
+          </details>` : '<p class="mu" style="margin:0">No attendance records marked yet for this employee.</p>'}
+      </section>`;
 
-      ${showPay ? `
-      <section class="cd">
-        <div class="sh">
+    const payrollCard = `
+      <section class="cd" style="margin-bottom:0">
+        <div class="sh" style="margin-bottom:14px">
           <span class="no"><svg class="i"><use href="#i-cc"/></svg></span>
-          <div><h3>Payroll &amp; Payslip Summary</h3><p class="sub">Calculated and locked monthly payroll snapshots.</p></div>
+          <div style="flex:1"><h3 style="margin:0">Payroll &amp; Salary Ledger</h3><p class="sub">Calculated and locked monthly payroll snapshots.</p></div>
         </div>
-        ${isSup ? '<p class="mu">Payroll figures are restricted in Supervisor Role View.</p>' : (payList.length ? `
+        ${payList.length ? `
           <div class="tw">
             <table>
-              <thead><tr><th>Month</th><th>Paid Days</th><th>Rate</th><th>Gross</th><th>Deductions</th><th>Net Pay</th><th>Status / UTR</th></tr></thead>
+              <thead><tr><th>Month</th><th>Paid Days</th><th>Rate</th><th>Gross</th><th>Ded.</th><th>Net Pay</th><th>Status</th></tr></thead>
               <tbody>
                 ${payList.map((p) => `
                   <tr>
@@ -883,8 +786,162 @@
                   </tr>`).join('')}
               </tbody>
             </table>
-          </div>` : '<p class="mu">No payroll records found for this employee yet.</p>')}
-      </section>` : ''}
+          </div>` : '<p class="mu" style="margin:0">No payroll records generated yet for this employee.</p>'}
+      </section>`;
+
+    const advancesCard = `
+      <section class="cd" style="margin-bottom:0">
+        <div class="sh" style="margin-bottom:14px">
+          <span class="no"><svg class="i"><use href="#i-rs"/></svg></span>
+          <div style="flex:1">
+            <h3 style="margin:0">Advance Ledger &amp; Extra Sheets</h3>
+            <p class="sub">Auto-matched by EP, Name, Aadhaar, UAN, or Contact.</p>
+          </div>
+          <strong class="e360-amt">${HR.RS(totalAdvance)}</strong>
+        </div>
+        ${advances.length ? `
+          <div class="tw">
+            <table>
+              <thead><tr><th>Date</th><th>Amount</th><th>Remarks / Mode</th><th>Source Sheet</th></tr></thead>
+              <tbody>
+                ${advances.map((a) => `
+                  <tr>
+                    <td><b>${HR.E(a.date)}</b></td>
+                    <td class="e360-amt">${HR.RS(a.amount)}</td>
+                    <td>${HR.E(a.remarks || '-')}</td>
+                    <td><span class="pl in">${HR.E(a.sheetTitle)}</span></td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>` : `<p class="mu" style="margin:0">No advance records found for ${HR.E(nm)}. ${EXTRA_SHEETS.length ? '' : 'Use "+ Upload Advance / Extra Sheet" above to attach advance sheets.'}</p>`}
+        ${customGroups.map(({ sheet, rows }) => `
+          <div style="margin-top:14px">
+            <strong style="font-size:13px">${HR.E(sheet.title)} (${rows.length} row${rows.length > 1 ? 's' : ''})</strong>
+            <div class="tw" style="margin-top:6px">
+              <table>
+                <thead><tr>${sheet.headers.map((h) => `<th>${HR.E(h)}</th>`).join('')}</tr></thead>
+                <tbody>${rows.map((row) => `<tr>${row.map((c) => `<td>${HR.E(c ?? '')}</td>`).join('')}</tr>`).join('')}</tbody>
+              </table>
+            </div>
+          </div>`).join('')}
+      </section>`;
+
+    const extraMasterCard = (extraMasterCols.length || joinRec) ? `
+      <section class="cd" style="margin-bottom:0">
+        <div class="sh" style="margin-bottom:14px">
+          <span class="no"><svg class="i"><use href="#i-fl"/></svg></span>
+          <div><h3 style="margin:0">Joining Register &amp; Additional Attributes</h3><p class="sub">Extra columns from Master Sheet &amp; site joining record.</p></div>
+        </div>
+        <div class="e360-kv-grid">
+          ${joinRec ? kvBox('Joining Register DOJ', joinRec.doj || '-') : ''}
+          ${joinRec ? kvBox('Joining Gate Pass No', joinRec.gpNo || '-', true) : ''}
+          ${joinRec ? kvBox('Safety Induction', joinRec.safety || '-') : ''}
+          ${joinRec ? kvBox('Medical Status', joinRec.medical || '-') : ''}
+          ${extraMasterCols.map((x) => kvBox(x.h, x.v)).join('')}
+        </div>
+      </section>` : '';
+
+    let tabBody = '';
+    if (ACTIVE_TAB === 'overview') {
+      tabBody = `
+        <div class="e360-dash-grid">
+          <div class="e360-dash-col">
+            ${identityCard}
+            ${kycBankCard}
+            ${extraMasterCard}
+          </div>
+          <div class="e360-dash-col">
+            ${payrollCard}
+            ${attendanceCard}
+            ${advancesCard}
+          </div>
+        </div>`;
+    } else if (ACTIVE_TAB === 'master') {
+      tabBody = `<div class="e360-dash-grid"><div class="e360-dash-col">${identityCard}</div><div class="e360-dash-col">${kycBankCard}${extraMasterCard}</div></div>`;
+    } else if (ACTIVE_TAB === 'advance') {
+      tabBody = advancesCard;
+    } else if (ACTIVE_TAB === 'attendance') {
+      tabBody = attendanceCard;
+    } else if (ACTIVE_TAB === 'payroll') {
+      tabBody = payrollCard;
+    }
+
+    host.innerHTML = `
+      <section class="cd e360-hero-card">
+        <div class="e360-banner">
+          <span class="e360-banner-tag">Employee 360&deg; Executive Profile</span>
+        </div>
+        <div class="e360-hero-body">
+          <div class="e360-hero">
+            <div class="e360-id-left">
+              <div class="e360-avatar">${HR.E(initials)}</div>
+              <div style="min-width:0">
+                <div class="row" style="gap:8px;align-items:center">
+                  <h2 style="margin:0">${HR.E(nm)}</h2>
+                  <span class="pl ${exited ? 'no' : 'ok'}">${exited ? 'Exited (' + HR.E(g(D.fr)) + ')' : 'Active Workforce'}</span>
+                </div>
+                <div class="e360-meta-row">
+                  <span class="e360-meta-chip">EP: ${HR.E(ep)}</span>
+                  <span class="e360-meta-chip">${HR.E(tr)}</span>
+                  <span class="e360-meta-chip">${HR.E(sup)}</span>
+                  <span class="e360-meta-chip">WO: ${HR.E(wo)}</span>
+                  ${g(D.fo) ? `<span class="e360-meta-chip">DOJ: ${HR.E(g(D.fo))}</span>` : ''}
+                </div>
+              </div>
+            </div>
+            <div class="row" style="gap:8px;flex-wrap:wrap">
+              <button type="button" class="bt" id="e360-pdf">Export 360&deg; PDF</button>
+              <button type="button" class="bt o" id="e360-qr-top">Account QR</button>
+              <button type="button" class="bt o" id="e360-ps">Open in Payslip</button>
+              <button type="button" class="bt g" id="e360-bk">Verify Bank</button>
+            </div>
+          </div>
+
+          <div class="e360-readiness">
+            <div class="e360-readiness-top">
+              <span>Onboarding &amp; Statutory Verification Readiness</span>
+              <span>${passedChecks} / ${checks.length} Verified (${readinessPct}%)</span>
+            </div>
+            <div class="e360-pbar"><i style="width:${readinessPct}%"></i></div>
+            <div class="row" style="gap:6px;flex-wrap:wrap">
+              ${checks.map(([lbl, ok]) => `<span class="pl ${ok ? 'ok' : 'no'}">${ok ? '\u2713 ' : '\u2717 '}${lbl}</span>`).join('')}
+            </div>
+          </div>
+
+          <div class="e360-kpis">
+            <div class="e360-kpi ok">
+              <small>Attendance Summary</small>
+              <strong>${HR.N(att.totalP)} P / ${HR.N(att.totalA)} A</strong>
+              <span>${attRate !== null ? `${attRate}% rate \u00B7 ` : ''}${HR.N(att.totalHD)} HD \u00B7 ${att.totalOT} OT hrs</span>
+            </div>
+            <div class="e360-kpi">
+              <small>${latestPay ? `Latest Net Pay (${latestPay.ym})` : 'Daily Wage Rate'}</small>
+              <strong>${latestPay ? HR.RS(latestPay.net) : (g(D.dr) ? HR.RS(parseAmount(g(D.dr))) : '-')}</strong>
+              <span>${latestPay ? `${latestPay.paidDays} paid days \u00B7 Gross ${HR.RS(latestPay.gross)}` : 'From Master Sheet'}</span>
+            </div>
+            <div class="e360-kpi wn">
+              <small>Total Advance Taken</small>
+              <strong>${HR.RS(totalAdvance)}</strong>
+              <span>${HR.N(advances.length)} transaction(s) recorded</span>
+            </div>
+            <div class="e360-kpi ac">
+              <small>Gate Pass &amp; Records</small>
+              <strong>${HR.E(g(D.fg_st) || 'Not Set')}</strong>
+              <span>${customGroups.length ? `+ ${customGroups.length} custom sheet(s)` : `${passedChecks}/${checks.length} KYC checks`}</span>
+            </div>
+          </div>
+
+          <div class="e360-tabs" role="tablist">
+            <button type="button" class="e360-tab ${ACTIVE_TAB === 'overview' ? 'on' : ''}" data-e360-tab="overview">Executive Overview</button>
+            <button type="button" class="e360-tab ${ACTIVE_TAB === 'master' ? 'on' : ''}" data-e360-tab="master">Employment &amp; KYC</button>
+            <button type="button" class="e360-tab ${ACTIVE_TAB === 'attendance' ? 'on' : ''}" data-e360-tab="attendance">Attendance (${att.daily.length})</button>
+            <button type="button" class="e360-tab ${ACTIVE_TAB === 'payroll' ? 'on' : ''}" data-e360-tab="payroll">Payroll (${payList.length})</button>
+            <button type="button" class="e360-tab ${ACTIVE_TAB === 'advance' ? 'on' : ''}" data-e360-tab="advance">Advances &amp; Extra (${advances.length})</button>
+          </div>
+        </div>
+      </section>
+
+      ${tabBody}
     `;
 
     host.querySelectorAll('[data-e360-tab]').forEach((btn) => {
@@ -893,6 +950,13 @@
         renderProfile();
       };
     });
+
+    const openQr = () => {
+      w.location.hash = 'qr-audit';
+      setTimeout(() => HR.qrAudit?.prefillEp?.(ep), 30);
+    };
+    $('#e360-qr')?.addEventListener('click', openQr);
+    $('#e360-qr-top')?.addEventListener('click', openQr);
 
     const psBtn = $('#e360-ps');
     if (psBtn) {
@@ -1056,7 +1120,7 @@
     refresh,
     openEmployee: (idx) => {
       SELECTED_IDX = idx;
-      ACTIVE_TAB = 'all';
+      ACTIVE_TAB = 'overview';
       refresh();
     }
   };
