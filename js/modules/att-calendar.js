@@ -616,7 +616,6 @@
         <span><i class="ac-dot st-wo">W/OFF</i> Weekoff</span>
         <span><i class="ac-dot st-lv">L</i> Leave</span>
         <span><i class="ac-dot st-ph">P/H</i> Holiday</span>
-        <span><i class="ac-dot st-fd">F</i> Only for Fooding</span>
         <span><i class="ac-dot st-ot">+Xh</i> Overtime</span>
       </div>
     `;
