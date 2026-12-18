@@ -414,6 +414,31 @@
       });
   }
 
+  function positionDropdown() {
+    const box = $('#ac-suggest');
+    const wrap = $('#ac-search-card');
+    if (!box || !wrap || box.hidden) return;
+    box.classList.remove('align-right');
+    box.style.maxWidth = '';
+    const vw = document.documentElement.clientWidth || w.innerWidth;
+    const minLeft = vw > 980 ? 244 : 10;
+    const maxRight = vw - 10;
+    const rect = wrap.getBoundingClientRect();
+    if (vw <= 720) {
+      box.style.width = `${Math.max(200, rect.width)}px`;
+      return;
+    }
+    const desired = Math.min(360, maxRight - minLeft);
+    // Align right if there's plenty of room to the left (without hitting sidebar)
+    if (rect.right - desired >= minLeft) {
+      box.classList.add('align-right');
+      box.style.width = `${desired}px`;
+    } else {
+      // Otherwise align left and clamp width to remaining viewport space
+      box.style.width = `${Math.max(220, Math.min(desired, maxRight - Math.max(rect.left, minLeft)))}px`;
+    }
+  }
+
   function renderSuggestions(openDropdown = false) {
     const box = $('#ac-suggest');
     const qInput = $('#ac-q');
@@ -433,6 +458,7 @@
     const shown = matches.slice(0, 40);
 
     box.hidden = false;
+    positionDropdown();
     if (!shown.length) {
       box.innerHTML = `<div class="ac-empty-sug">No employee matched "<b>${HR.E(q)}</b>". Try another EP Number or Name.</div>`;
       return;
@@ -883,6 +909,8 @@
       if (box) box.hidden = true;
       renderReport();
     });
+
+    w.addEventListener('resize', positionDropdown);
 
     document.addEventListener('click', (e) => {
       const wrap = $('#ac-search-card');

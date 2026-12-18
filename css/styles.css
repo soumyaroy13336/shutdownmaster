@@ -1479,13 +1479,14 @@ tr.qa-e td { background: var(--er-bg); }
   top: calc(100% + 4px);
   left: 0;
   right: 0;
-  z-index: 60;
+  z-index: 24;
   background: var(--cd);
   border: 1px solid var(--ln);
   border-radius: 10px;
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16);
   max-height: 320px;
   overflow-y: auto;
+  overflow-x: hidden;
 }
 .e360-ac-item {
   width: 100%;
@@ -2373,18 +2374,23 @@ tr.qa-e td { background: var(--er-bg); }
 }
 .ac-tb-msg:empty { display: none; }
 
-/* Floating Search Dropdown (no layout shift / no scroll!) */
+/* Floating Search Dropdown (safe clamp, never overlaps sidebar or viewport edge) */
 .ac-suggest {
   position: absolute;
   top: calc(100% + 5px);
-  right: 0;
-  width: min(440px, 92vw);
-  z-index: 90;
+  left: 0;
+  right: auto;
+  width: min(360px, calc(100vw - 28px));
+  z-index: 24;
   background: var(--cd);
   border: 1px solid var(--ln);
   border-radius: 10px;
   box-shadow: var(--sh-lg);
   overflow: hidden;
+}
+.ac-suggest.align-right {
+  left: auto;
+  right: 0;
 }
 .ac-sug-hd {
   padding: 6px 10px;
