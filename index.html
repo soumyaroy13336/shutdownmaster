@@ -560,49 +560,41 @@
 
       <!-- EMPLOYEE ATTENDANCE CALENDAR (SALARY SHEET EXPLORER) -->
       <div class="view" id="v-ac" hidden>
-        <section class="cd ac-top-card">
-          <div class="sh">
-            <span class="no"><svg class="i"><use href="#i-cal"/></svg></span>
-            <div style="flex:1">
-              <h2>Employee Attendance Calendar</h2>
-              <p class="sub">Upload monthly Form XVI / Salary Attendance Excel sheets (e.g. November &amp; December) and search by EP Number or Name to view a single-page calendar with Overtime &amp; Only-for-Fooding (<code>F</code>) days.</p>
+        <section class="cd ac-toolbar" id="ac-drop">
+          <input type="file" id="ac-file" accept=".xlsx,.xls" multiple hidden>
+          <div class="ac-tb-row">
+            <div class="ac-tb-left">
+              <strong class="ac-tb-title">Attendance Calendar</strong>
+              <div class="ac-months-bar" id="ac-months-bar" hidden></div>
             </div>
-            <div class="row" style="gap:8px;flex-wrap:wrap">
-              <button class="bt o s" id="ac-demo" type="button">Load Sample Demo</button>
-              <button class="bt g s" id="ac-clear" type="button" hidden>Clear Sheets</button>
-            </div>
-          </div>
 
-          <div class="ac-upload-row" id="ac-drop">
-            <input type="file" id="ac-file" accept=".xlsx,.xls" multiple hidden>
-            <div class="ac-drop-inner">
-              <div class="ac-drop-copy">
-                <strong>Drop November &amp; December Salary / Attendance Excel files here</strong>
-                <span class="mu">Supports Form XVI Attendance sheets (multiple <code>.xlsx</code> files at once). Saved locally in your browser.</span>
+            <div class="ac-tb-right">
+              <div class="ac-search-wrap" id="ac-search-card" hidden>
+                <div class="ac-search-box">
+                  <svg class="i ac-search-ico"><use href="#i-sr"/></svg>
+                  <input type="search" id="ac-q" placeholder="EP No or Name..." autocomplete="off">
+                  <button class="ib" id="ac-q-clear" type="button" title="Clear search" hidden><svg class="i"><use href="#i-x"/></svg></button>
+                </div>
+                <div class="ac-suggest" id="ac-suggest" hidden></div>
               </div>
-              <button class="bt s" id="ac-pick" type="button">Choose Excel Files</button>
+
+              <select class="ac-filter-sel" id="ac-filter-sel" aria-label="Filter employees" hidden>
+                <option value="all">All</option>
+                <option value="att">Active Only</option>
+                <option value="fooding">Fooding (F)</option>
+                <option value="ot">Overtime</option>
+              </select>
+
+              <button class="bt s" id="ac-pick" type="button" title="Upload or drop .xlsx attendance sheets">+ Upload Excel</button>
+              <button class="bt o s" id="ac-demo" type="button">Demo</button>
+              <button class="bt g s" id="ac-clear" type="button" hidden title="Clear saved sheets">Clear</button>
             </div>
           </div>
-
-          <div class="ac-months-bar" id="ac-months-bar" hidden></div>
-          <p class="ms" id="ac-msg" role="status"></p>
+          <p class="ms ac-tb-msg" id="ac-msg" role="status"></p>
         </section>
 
-        <section class="cd ac-search-card" id="ac-search-card" hidden>
-          <div class="ac-search-wrap">
-            <div class="ac-search-box">
-              <svg class="i ac-search-ico"><use href="#i-sr"/></svg>
-              <input type="search" id="ac-q" placeholder="Search by EP Number (e.g. PP5800355600) or Employee Name (e.g. SURESH SHARMA)..." autocomplete="off">
-              <button class="ib" id="ac-q-clear" type="button" title="Clear search" hidden><svg class="i"><use href="#i-x"/></svg></button>
-            </div>
-            <div class="ac-filter-pills" id="ac-filters">
-              <button type="button" class="ac-pill on" data-acf="all">All Employees</button>
-              <button type="button" class="ac-pill" data-acf="att">With Attendance</button>
-              <button type="button" class="ac-pill" data-acf="fooding">Fooding Only (F)</button>
-              <button type="button" class="ac-pill" data-acf="ot">With Overtime</button>
-            </div>
-          </div>
-          <div class="ac-suggest" id="ac-suggest" hidden></div>
+        <section class="cd ac-empty-state" id="ac-empty">
+          <p class="mu">Click <strong>+ Upload Excel</strong> (or drop your November &amp; December <code>.xlsx</code> files on the top bar) or click <strong>Demo</strong> to view an employee's single-page attendance calendar.</p>
         </section>
 
         <div id="ac-report" hidden></div>

@@ -343,34 +343,39 @@
   function renderMonthsBar() {
     const bar = $('#ac-months-bar');
     const searchCard = $('#ac-search-card');
+    const filterSel = $('#ac-filter-sel');
     const clearBtn = $('#ac-clear');
+    const emptyBox = $('#ac-empty');
     if (!bar) return;
 
     const keys = Object.keys(STORE.months).sort();
     if (!keys.length) {
       bar.hidden = true;
       if (searchCard) searchCard.hidden = true;
+      if (filterSel) filterSel.hidden = true;
       if (clearBtn) clearBtn.hidden = true;
+      if (emptyBox) emptyBox.hidden = false;
       $('#ac-report').hidden = true;
       return;
     }
 
     bar.hidden = false;
     if (searchCard) searchCard.hidden = false;
+    if (filterSel) filterSel.hidden = false;
     if (clearBtn) clearBtn.hidden = false;
+    if (emptyBox) emptyBox.hidden = true;
 
     bar.innerHTML = keys.map((k) => {
       const m = STORE.months[k];
+      const shortM = SHORT_MONTHS[m.monthIdx];
+      const shortY = String(m.year).slice(-2);
       return `
-        <div class="ac-mchip">
-          <div class="ac-mchip-main">
-            <strong>${HR.E(m.monthName)} ${m.year}</strong>
-            <span>${m.activeCount} active / ${m.totalCount} total${m.foodingCount ? ` · <b class="ac-f-txt">${m.foodingCount} Fooding (F)</b>` : ''}</span>
-          </div>
-          <button type="button" class="ib ac-m-del" data-delm="${HR.E(k)}" title="Remove ${HR.E(m.monthName)} ${m.year}">
-            <svg class="i"><use href="#i-x"/></svg>
-          </button>
-        </div>
+        <span class="ac-mchip" title="${HR.E(m.monthName)} ${m.year}: ${m.activeCount} active / ${m.totalCount} total">
+          <b>${shortM} ${shortY}</b>
+          <small>${m.activeCount}</small>
+          ${m.foodingCount ? `<small class="ac-f-txt">${m.foodingCount}F</small>` : ''}
+          <button type="button" class="ac-m-del" data-delm="${HR.E(k)}" title="Remove ${HR.E(m.monthName)} ${m.year}">&times;</button>
+        </span>
       `;
     }).join('');
   }
@@ -409,7 +414,7 @@
       });
   }
 
-  function renderSuggestions() {
+  function renderSuggestions(openDropdown = false) {
     const box = $('#ac-suggest');
     const qInput = $('#ac-q');
     const qClear = $('#ac-q-clear');
@@ -419,7 +424,7 @@
     if (qClear) qClear.hidden = !q;
 
     const { monthKeys, list } = buildUnifiedIndex();
-    if (!list.length) {
+    if (!list.length || !openDropdown) {
       box.hidden = true;
       return;
     }
@@ -507,10 +512,7 @@
     return `
       <article class="cd ac-cal-card">
         <div class="ac-cal-hd">
-          <div>
-            <h3>${HR.E(monthName)} ${year}</h3>
-            <small class="mu">${daysInMonth} Days · ${rec ? 'Record Found' : 'No Record in Sheet'}</small>
-          </div>
+          <h3>${HR.E(monthName)} ${year}</h3>
           <div class="ac-cal-badges">
             <span class="pl ok">Paid: <b>${sum.paid}</b></span>
             ${sum.ot ? `<span class="pl ac-pl-ot">OT: <b>${sum.ot}h</b></span>` : ''}
@@ -524,26 +526,19 @@
         <div class="ac-cal-grid">${cells.join('')}</div>
 
         <div class="ac-m-stats">
-          <div><span>Present &amp; HD</span><b>${sum.p}</b></div>
-          <div><span>W/Off &amp; C/Off</span><b>${sum.wo}</b></div>
-          <div><span>Leave</span><b>${sum.lv}</b></div>
-          <div><span>Absent</span><b>${sum.ab}</b></div>
-          <div><span>Paid Holiday</span><b>${sum.ph}</b></div>
-          <div><span>Overtime</span><b>${sum.ot} hrs</b></div>
+          <span>Present: <b>${sum.p}</b></span>
+          <span>W/Off: <b>${sum.wo}</b></span>
+          <span>Leave: <b>${sum.lv}</b></span>
+          <span>Absent: <b>${sum.ab}</b></span>
+          <span>Holiday: <b>${sum.ph}</b></span>
+          <span>OT: <b>${sum.ot}h</b></span>
         </div>
 
         ${fCount > 0 ? `
-          <div class="ac-fooding-box">
-            <div class="ac-fooding-hd">
-              <span class="ac-f-badge">F</span>
-              <div>
-                <strong>Only for Fooding (F): ${fCount} ${fCount === 1 ? 'Day' : 'Days'}</strong>
-                <small>Marked as <code>F</code> at the end of ${HR.E(monthName)} sheet &mdash; counted only for fooding (not paid wage days).</small>
-              </div>
-            </div>
-            <div class="ac-f-pills">
-              ${Array.from({ length: fCount }, (_, idx) => `<span class="ac-f-chip">F #${idx + 1} · Only Fooding</span>`).join('')}
-            </div>
+          <div class="ac-fooding-strip">
+            <span class="ac-f-badge">F</span>
+            <strong>Only for Fooding (F): ${fCount} ${fCount === 1 ? 'Day' : 'Days'}</strong>
+            <span class="ac-f-note">(Last columns &mdash; only fooding, no wage)</span>
           </div>
         ` : ''}
       </article>
@@ -570,34 +565,32 @@
         <div class="ac-emp-top">
           <div class="ac-emp-id">
             <div class="ac-avatar">${HR.E(initials)}</div>
-            <div>
-              <div class="ac-emp-kicker">EMPLOYEE ATTENDANCE CALENDAR REPORT</div>
-              <h2>${HR.E(emp.name || 'Employee')}</h2>
+            <div class="ac-emp-info">
+              <div class="ac-emp-name-row">
+                <h2>${HR.E(emp.name || 'Employee')}</h2>
+                <code>${HR.E(emp.ep || '-')}</code>
+              </div>
               <div class="ac-emp-meta">
-                <span><b>EP No:</b> <code>${HR.E(emp.ep || '-')}</code></span>
-                <span><b>UAN:</b> ${HR.E(emp.uan || '-')}</span>
-                <span><b>Trade:</b> ${HR.E(emp.desig || '-')}</span>
-                <span><b>Supplier:</b> ${HR.E(emp.sup || '-')}</span>
-                <span><b>DOJ:</b> ${HR.E(emp.doj || '-')}</span>
-                ${emp.mob ? `<span><b>Mobile:</b> ${HR.E(emp.mob)}</span>` : ''}
+                <span>${HR.E(emp.desig || '-')}</span>
+                <span>&middot;</span>
+                <span>${HR.E(emp.sup || '-')}</span>
+                ${emp.uan ? `<span>&middot; UAN ${HR.E(emp.uan)}</span>` : ''}
+                ${emp.doj ? `<span>&middot; DOJ ${HR.E(emp.doj)}</span>` : ''}
+                ${emp.mob ? `<span>&middot; ${HR.E(emp.mob)}</span>` : ''}
               </div>
             </div>
           </div>
-          <div class="ac-emp-actions no-print">
-            <button type="button" class="bt o s" id="ac-export-xl">Export Excel</button>
-            <button type="button" class="bt s" id="ac-print">Print / Save PDF</button>
-          </div>
-        </div>
 
-        <div class="ac-kpi-strip">
-          <div class="ac-kpi"><span>Total Present</span><b>${emp.totalPresent}</b></div>
-          <div class="ac-kpi"><span>Total Paid Days</span><b>${emp.totalPaid}</b></div>
-          <div class="ac-kpi"><span>Total Overtime</span><b>${emp.totalOt} hrs</b></div>
-          <div class="ac-kpi${emp.totalFooding ? ' warn' : ''}">
-            <span>Only for Fooding (F)</span>
-            <b>${emp.totalFooding} ${emp.totalFooding === 1 ? 'Day' : 'Days'}</b>
+          <div class="ac-kpi-inline">
+            <div class="ac-kpi-pill"><span>Present</span><b>${emp.totalPresent}</b></div>
+            <div class="ac-kpi-pill"><span>Paid</span><b>${emp.totalPaid}</b></div>
+            <div class="ac-kpi-pill ot"><span>OT</span><b>${emp.totalOt}h</b></div>
+            <div class="ac-kpi-pill${emp.totalFooding ? ' warn' : ''}"><span>Fooding (F)</span><b>${emp.totalFooding}</b></div>
+            <div class="ac-emp-actions no-print">
+              <button type="button" class="bt o s" id="ac-export-xl" title="Export Excel">Excel</button>
+              <button type="button" class="bt s" id="ac-print" title="Print / Save PDF">Print</button>
+            </div>
           </div>
-          <div class="ac-kpi"><span>Months Loaded</span><b>${monthKeys.length}</b></div>
         </div>
       </section>
 
@@ -605,19 +598,16 @@
         ${monthKeys.map((mk) => renderMonthCalendarCard(STORE.months[mk], emp.byMonth[mk])).join('')}
       </div>
 
-      <section class="cd ac-legend-card">
-        <strong>Attendance Code Legend</strong>
-        <div class="ac-legend-grid">
-          <span><i class="ac-dot st-p">P</i> Present</span>
-          <span><i class="ac-dot st-hd">H/D</i> Half Day</span>
-          <span><i class="ac-dot st-ab">AB</i> Absent</span>
-          <span><i class="ac-dot st-wo">W/OFF</i> Weekoff / C/OFF</span>
-          <span><i class="ac-dot st-lv">L</i> Leave (CL/SL/PL)</span>
-          <span><i class="ac-dot st-ph">P/H</i> Paid / National Holiday</span>
-          <span><i class="ac-dot st-fd">F</i> Only for Fooding (No Wage)</span>
-          <span><i class="ac-dot st-ot">+Xh</i> Overtime Hours</span>
-        </div>
-      </section>
+      <div class="ac-legend-bar">
+        <span><i class="ac-dot st-p">P</i> Present</span>
+        <span><i class="ac-dot st-hd">H/D</i> Half Day</span>
+        <span><i class="ac-dot st-ab">AB</i> Absent</span>
+        <span><i class="ac-dot st-wo">W/OFF</i> Weekoff</span>
+        <span><i class="ac-dot st-lv">L</i> Leave</span>
+        <span><i class="ac-dot st-ph">P/H</i> Holiday</span>
+        <span><i class="ac-dot st-fd">F</i> Only for Fooding</span>
+        <span><i class="ac-dot st-ot">+Xh</i> Overtime</span>
+      </div>
     `;
 
     $('#ac-print')?.addEventListener('click', () => w.print());
@@ -811,9 +801,9 @@
     SELECTED_KEY = 'PP5800355600';
     saveStore();
     renderMonthsBar();
-    renderSuggestions();
+    renderSuggestions(false);
     renderReport();
-    HR.say('#ac-msg', 'Sample November & December 2026 demo loaded. Notice the "Only for Fooding (F)" section!', 0);
+    HR.say('#ac-msg', 'Sample Nov & Dec 2026 demo loaded.', 0);
   }
 
   function bindEvents() {
@@ -864,28 +854,40 @@
       renderReport();
     });
 
-    $('#ac-q')?.addEventListener('input', () => renderSuggestions());
+    $('#ac-q')?.addEventListener('focus', () => renderSuggestions(true));
+    $('#ac-q')?.addEventListener('input', () => renderSuggestions(true));
+    $('#ac-q')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const box = $('#ac-suggest');
+        if (box) box.hidden = true;
+      }
+    });
     $('#ac-q-clear')?.addEventListener('click', () => {
       if ($('#ac-q')) $('#ac-q').value = '';
-      renderSuggestions();
+      renderSuggestions(true);
       $('#ac-q')?.focus();
     });
 
-    $('#ac-filters')?.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-acf]');
-      if (!btn) return;
-      ACTIVE_FILTER = btn.dataset.acf;
-      HR.$$('#ac-filters .ac-pill').forEach((p) => p.classList.toggle('on', p === btn));
-      renderSuggestions();
+    $('#ac-filter-sel')?.addEventListener('change', (e) => {
+      ACTIVE_FILTER = e.target.value || 'all';
+      renderSuggestions(true);
     });
 
     $('#ac-suggest')?.addEventListener('click', (e) => {
       const item = e.target.closest('[data-ackey]');
       if (!item) return;
       SELECTED_KEY = item.dataset.ackey;
-      renderSuggestions();
+      const box = $('#ac-suggest');
+      if (box) box.hidden = true;
       renderReport();
-      $('#ac-report')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    document.addEventListener('click', (e) => {
+      const wrap = $('#ac-search-card');
+      const box = $('#ac-suggest');
+      if (box && wrap && !wrap.contains(e.target) && e.target.id !== 'ac-filter-sel') {
+        box.hidden = true;
+      }
     });
   }
 
@@ -897,7 +899,7 @@
       const first = list.find((e) => e.hasFooding && e.hasAtt) || list.find((e) => e.hasAtt) || list[0];
       if (first) SELECTED_KEY = first.key;
     }
-    renderSuggestions();
+    renderSuggestions(false);
     renderReport();
   }
 
