@@ -443,8 +443,10 @@
       }
       if (!rec) return;
 
-      const st = String(rec.s || rec.status || '').toUpperCase();
-      const ot = Number(rec.ot || 0);
+      const isArr = Array.isArray(rec);
+      const st = String(isArr ? (rec[0] ?? '') : (rec.s || rec.status || '')).toUpperCase();
+      const ot = Number(isArr ? (rec[1] ?? 0) : (rec.ot || 0));
+      const rem = isArr ? (rec[2] ? `Shift: ${rec[2]}` : '') : (rec.r || rec.rem || '');
       if (st === 'P') totalP++;
       else if (st === 'A') totalA++;
       else if (st === 'HD') totalHD++;
@@ -462,7 +464,7 @@
       mo.OT = HR.r2(mo.OT + ot);
       byMonth.set(ym, mo);
 
-      daily.push({ date: ds, status: st || '-', ot, rem: rec.r || rec.rem || '' });
+      daily.push({ date: ds, status: st || '-', ot, rem });
     });
 
     daily.sort((a, b) => b.date.localeCompare(a.date));
@@ -488,8 +490,10 @@
         if (!c) return;
         const locked = !!lockedProj[ym];
         const utr = pyData?.utr?.[pid()]?.[ym]?.[r._uid] || '';
-        if (c.paidDays > 0 || c.gross > 0 || locked) {
-          list.push({ ym, ...c, locked, utr });
+        const paidDays = c.paidDays ?? c.days ?? 0;
+        const ded = c.ded ?? ((+c.pf || 0) + (+c.es || 0) + (+c.adv || 0) + (+c.oth || 0));
+        if (paidDays > 0 || c.gross > 0 || locked) {
+          list.push({ ym, ...c, paidDays, ded, locked, utr });
         }
       } catch (e) {}
     });

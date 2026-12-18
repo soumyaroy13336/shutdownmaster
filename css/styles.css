@@ -1129,24 +1129,25 @@ tfoot td {
 /* Toast */
 .toasts {
   position: fixed;
-  right: 18px;
-  top: 72px;
-  z-index: 80;
+  right: 16px;
+  bottom: 16px;
+  top: auto;
+  z-index: 100;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  max-width: min(360px, calc(100vw - 36px));
+  gap: 6px;
+  max-width: min(320px, calc(100vw - 32px));
   pointer-events: none;
 }
 
 .toast {
-  background: #0f223d;
+  background: #0f172a;
   color: #fff;
-  padding: 11px 15px;
-  border-radius: 11px;
-  font-size: 13px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 12px;
   box-shadow: var(--sh-lg);
-  border-left: 4px solid var(--ac);
+  border-left: 3px solid var(--ac);
   pointer-events: auto;
   cursor: pointer;
 }
@@ -1160,6 +1161,7 @@ tfoot td {
 }
 
 @media (max-width: 720px) {
+  .toasts { bottom: 62px; right: 10px; left: 10px; max-width: none; }
   .bn {
     display: flex;
     position: fixed;

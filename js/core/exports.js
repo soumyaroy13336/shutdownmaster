@@ -121,11 +121,20 @@
     return ws;
   }
 
-  HR.xl = async function (hd, body, sheetName = 'Data') {
+  HR.xl = async function (hd, body, sheetName = 'Data', maybeRows) {
     if (!w.ExcelJS) throw new Error('Excel engine not loaded yet.');
+    // Backward-compatible: accept both (headers, rows, sheetName) AND (title, subtitle, headers, rows)
+    let actualHd = hd;
+    let actualBody = body;
+    let actualSheet = sheetName || 'Data';
+    if (typeof hd === 'string' && Array.isArray(sheetName) && Array.isArray(maybeRows)) {
+      actualSheet = hd.replace(/[\\/?*[\]:]/g, '_').slice(0, 28) || 'Data';
+      actualHd = sheetName;
+      actualBody = maybeRows;
+    }
     const wb = new w.ExcelJS.Workbook();
     wb.creator = HR.CO.n || 'Shutdown HR Dashboard';
-    addStyledSheet(wb, sheetName, hd, body);
+    addStyledSheet(wb, actualSheet, actualHd, actualBody);
     return new Blob([await wb.xlsx.writeBuffer()], { type: HR.XT });
   };
 

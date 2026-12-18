@@ -176,8 +176,14 @@
     ['#sd', '#st', '#sr', '#h2', '#h3', '#h4', '#h5', '#h6', '#spf', '#spp', '#spc', '#sef', '#sep', '#sec', '#d1', '#d2', '#d3', '#d4', '#d5', '#d6'].forEach((s) => {
       if ($(s)) $(s).disabled = synced;
     });
-    if ($('#ps-sync-note') && !synced) {
-      $('#ps-sync-note').textContent = 'Manual Slip Mode \u2014 edits only affect this custom slip (does not alter Monthly Payroll).';
+    if ($('#ps-sync-note')) {
+      if (synced) {
+        $('#ps-sync-note').textContent = 'Synced from Monthly Payroll \u2014 figures pull live from payroll. Switch to Manual mode for custom edits.';
+      } else if (($('#ps-mode')?.value || 'synced') === 'synced') {
+        $('#ps-sync-note').textContent = 'Synced Mode \u2014 select a supplier & employee above to load figures from Monthly Payroll.';
+      } else {
+        $('#ps-sync-note').textContent = 'Manual Slip Mode \u2014 edits only affect this custom slip (does not alter Monthly Payroll).';
+      }
     }
     $('#lb').textContent = fixed ? 'Basic (fixed monthly)' : 'Basic (days x rate)';
     const p = readFormData();
