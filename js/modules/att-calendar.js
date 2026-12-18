@@ -547,6 +547,7 @@
 
   function renderReport() {
     const out = $('#ac-report');
+    const emptyBox = $('#ac-empty');
     if (!out) return;
 
     const { monthKeys, list } = buildUnifiedIndex();
@@ -554,9 +555,19 @@
     if (!emp) {
       out.hidden = true;
       out.innerHTML = '';
+      if (emptyBox) {
+        emptyBox.hidden = false;
+        const msgEl = emptyBox.querySelector('p');
+        if (msgEl) {
+          msgEl.innerHTML = monthKeys.length
+            ? `<strong>${monthKeys.length} month(s) loaded</strong> (${list.length} employees). Type an <strong>EP Number</strong> or <strong>Name</strong> in the search box above to view their calendar.`
+            : `Click <strong>+ Upload Excel</strong> (or drop your November &amp; December <code>.xlsx</code> files on the top bar) or click <strong>Demo</strong> to view an employee's single-page attendance calendar.`;
+        }
+      }
       return;
     }
 
+    if (emptyBox) emptyBox.hidden = true;
     out.hidden = false;
     const initials = (emp.name || 'E').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'E';
 
@@ -675,15 +686,7 @@
 
     saveStore();
     renderMonthsBar();
-
-    // Auto-select first employee with attendance or fooding if none selected
-    if (!SELECTED_KEY) {
-      const { list } = buildUnifiedIndex();
-      const first = list.find((e) => e.hasFooding && e.hasAtt) || list.find((e) => e.hasAtt) || list[0];
-      if (first) SELECTED_KEY = first.key;
-    }
-
-    renderSuggestions();
+    renderSuggestions(false);
     renderReport();
 
     if (errors.length && !loadedLabels.length) {
@@ -894,11 +897,6 @@
   function refresh() {
     bindEvents();
     renderMonthsBar();
-    const { list } = buildUnifiedIndex();
-    if (list.length && !SELECTED_KEY) {
-      const first = list.find((e) => e.hasFooding && e.hasAtt) || list.find((e) => e.hasAtt) || list[0];
-      if (first) SELECTED_KEY = first.key;
-    }
     renderSuggestions(false);
     renderReport();
   }
