@@ -3327,3 +3327,203 @@ tbody tr:hover { background: color-mix(in srgb, var(--tn) 65%, transparent); }
   .tbar #pt { order: 0; }
   .tbar-up .chip { max-width: 110px; }
 }
+
+/* =========================================================
+   GLOBAL COMPACT DENSITY v2.1
+   Brings Attendance-Calendar-level sleek compactness to
+   every search bar, dropzone, card, KPI, tab, form & table.
+   ========================================================= */
+
+/* Compact Topbar & Main Container */
+.tbar { height: 46px; padding: 0 14px; gap: 7px; }
+.tbar strong { font-size: 13.5px; }
+.ib { width: 28px; height: 28px; border-radius: 6px; }
+.cmd-btn { height: 28px; padding: 0 8px; font-size: 11.5px; }
+.tbar-up { height: 28px; padding: 0 4px 0 8px; font-size: 11.5px; }
+.tbar-up .chip { height: 20px; font-size: 10.5px; padding: 0 7px; }
+.ct { padding: 10px 14px 6px; }
+.ft { padding: 10px 14px 16px; font-size: 11px; }
+
+/* Compact Hero & Cards */
+.dh { padding: 12px 16px; margin-bottom: 10px; border-radius: 9px; gap: 12px; }
+.dh h1 { font-size: clamp(16px, 2vw, 19px); margin: 2px 0 3px; }
+.dh p { font-size: 11.5px; line-height: 1.4; }
+.eb { font-size: 9.5px; }
+.dd { font-size: 11px; }
+
+.cd { padding: 11px 13px; margin-bottom: 10px; border-radius: 9px; }
+.sh { gap: 8px; margin-bottom: 8px; }
+.sh h2 { font-size: 13.5px; }
+.sh .sub, .sub { font-size: 11.5px; line-height: 1.35; }
+.sh .no { width: 22px; height: 22px; border-radius: 6px; font-size: 11px; }
+
+/* Compact Grids & Toolbars */
+.g2 { gap: 10px; }
+.g3 { gap: 9px; }
+.g4 { gap: 8px; }
+.tb { gap: 6px; margin-bottom: 8px; }
+.tb strong { font-size: 12.5px; }
+.bar { gap: 8px; margin-bottom: 8px; }
+.bar-inline { gap: 6px; }
+
+/* Compact KPI Tiles */
+.kp { gap: 8px; margin-bottom: 10px; }
+.k { padding: 8px 11px; border-radius: 8px; }
+.k b { font-size: 16px; line-height: 1.2; }
+.k span { font-size: 10.5px; }
+
+/* Compact Buttons */
+.bt { min-height: 28px; height: 28px; padding: 0 10px; font-size: 11.5px; border-radius: 6px; gap: 5px; }
+.bt.s { min-height: 26px; height: 26px; padding: 0 8px; font-size: 11px; border-radius: 5px; }
+
+/* Compact Form Controls & ALL Search Bars */
+.fl { font-size: 10.5px; gap: 3px; }
+input[type="text"],
+input[type="number"],
+input[type="date"],
+input[type="month"],
+input[type="password"],
+input[type="search"],
+input[type="email"],
+select {
+  min-height: 28px;
+  height: 28px;
+  padding: 2px 8px;
+  font-size: 12px;
+  border-radius: 6px;
+}
+textarea {
+  padding: 6px 8px;
+  font-size: 12px;
+  border-radius: 6px;
+}
+
+/* Uniform Compact Search Bars Across Every Page (matching Attendance Calendar) */
+input[type="search"] {
+  height: 28px;
+  min-height: 28px;
+  padding: 2px 9px;
+  font-size: 12px;
+  border-radius: 7px;
+  background-color: var(--cd2);
+  border: 1px solid var(--ln);
+  max-width: 280px;
+}
+#q, #jnq, #jn-radar-sup, #qa-bulk-search, #qa-audit-search, #at-fld-q {
+  width: 230px;
+  max-width: 100%;
+}
+#ac-q {
+  padding-left: 30px !important;
+  padding-right: 28px !important;
+  height: 28px;
+}
+#e360-q {
+  width: 100%;
+  max-width: 340px;
+}
+#uan-q {
+  width: 100%;
+  max-width: 360px;
+}
+#cmd-input, #audit-q {
+  max-width: 100%;
+}
+.e360-search-wrap {
+  max-width: 340px;
+}
+.e360-toolbar, .e360-search-bar {
+  gap: 7px !important;
+  margin-bottom: 8px !important;
+}
+
+/* Compact ALL File Dropzones into Slim Horizontal Strips */
+.dz {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  padding: 8px 12px !important;
+  min-height: 0 !important;
+  border-radius: 8px !important;
+  text-align: left !important;
+  border-width: 1px !important;
+  background: var(--cd2) !important;
+  flex-wrap: wrap;
+}
+.dz .uc {
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 7px !important;
+  margin: 0 !important;
+  flex: none;
+}
+.dz .uc .i { width: 14px; height: 14px; }
+.dz strong { font-size: 12px !important; margin: 0 !important; }
+.dz span:not(.uc), .dz small { font-size: 11px !important; color: var(--mu); margin: 0 !important; }
+
+/* Compact Tables */
+.tw { border-radius: 7px; }
+table { font-size: 11.5px; }
+th { font-size: 10px; padding: 5px 8px; }
+td { padding: 5px 8px; }
+.pl { font-size: 10px; padding: 1px 6px; border-radius: 4px; }
+
+/* Compact Employee 360° */
+.e360-hero { padding: 12px 14px !important; border-radius: 9px !important; }
+.e360-av { width: 40px !important; height: 40px !important; font-size: 15px !important; border-radius: 9px !important; }
+.e360-hero h2 { font-size: 16px !important; }
+.e360-kpis { gap: 7px !important; margin-top: 9px !important; }
+.e360-kpi { padding: 7px 10px !important; border-radius: 7px !important; }
+.e360-kpi small { font-size: 9.5px !important; margin-bottom: 2px !important; }
+.e360-kpi strong { font-size: 14.5px !important; }
+.e360-kpi span { font-size: 10.5px !important; }
+.e360-tabs { gap: 5px !important; margin-top: 9px !important; padding-top: 8px !important; }
+.e360-tab { padding: 4px 9px !important; font-size: 11px !important; border-radius: 6px !important; }
+.e360-kv-grid { gap: 6px !important; }
+.e360-kv-item { padding: 6px 8px !important; border-radius: 6px !important; }
+.e360-kv-item small { font-size: 9.5px !important; }
+.e360-kv-item b { font-size: 11.5px !important; }
+.e360-emp-grid { gap: 7px !important; }
+.e360-emp-tile { padding: 8px 10px !important; border-radius: 8px !important; }
+
+/* Compact UAN Directory */
+.uan-stats { gap: 7px !important; margin-top: 8px !important; }
+.uan-stat { padding: 7px 10px !important; border-radius: 7px !important; }
+.uan-stat b { font-size: 16px !important; }
+.uan-stat span { font-size: 10.5px !important; }
+.uan-tabs { gap: 5px !important; margin-top: 9px !important; }
+.uan-tabs button { padding: 4px 10px !important; font-size: 11.5px !important; border-radius: 6px !important; }
+.uan-num { font-size: 12.5px !important; }
+.uan-chip { font-size: 10.5px !important; padding: 1px 7px !important; }
+.uan-sug-item { padding: 6px 10px !important; }
+.uan-sug-nums { font-size: 12px !important; }
+.uan-sug-sub { font-size: 11px !important; }
+
+/* Compact QR Audit */
+.qa-safety { padding: 7px 10px !important; font-size: 11.5px !important; border-radius: 7px !important; }
+.qa-single-grid { gap: 10px !important; }
+.qa-qr-panel { min-height: 185px !important; padding: 12px !important; }
+.qa-canvas-frame canvas { width: 165px !important; }
+
+/* Compact Modals */
+.modal-hd { padding: 10px 14px; }
+.modal-hd strong { font-size: 13px; }
+.modal-bd { padding: 12px 14px; }
+.uh-tile { padding: 8px 10px; gap: 8px; border-radius: 7px; }
+.uh-ico { width: 28px; height: 28px; border-radius: 6px; }
+.uh-tile strong { font-size: 12px; }
+.uh-tile small { font-size: 10.5px; }
+
+/* Mobile Safe Search Widths */
+@media (max-width: 720px) {
+  input[type="search"],
+  #q, #jnq, #jn-radar-sup, #qa-bulk-search, #qa-audit-search, #at-fld-q,
+  #e360-q, #uan-q, .e360-search-wrap {
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+  .ct { padding: 8px 8px 6px; }
+  .cd { padding: 10px 11px; }
+}
