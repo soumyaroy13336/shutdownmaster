@@ -126,16 +126,13 @@
         <span>Quick Jump</span>
         <kbd>Ctrl+K</kbd>
       </button>
-      <span class="chip" id="chip">No file loaded</span>
-      <select class="role-sel" id="role-view" aria-label="Active workspace role" title="Active workspace role">
-        <option value="admin">Role: Administrator</option>
-        <option value="hr">Role: HR / Payroll</option>
-        <option value="planning">Role: Planning / QC</option>
-        <option value="user">Role: User</option>
-      </select>
-      <button class="session-pill" id="session-pill" type="button" title="Toggle Shared Computer / Private Session Mode">Local Save</button>
+      <button class="tbar-up" id="upload-hub-open" type="button" title="Upload Master Sheet, Attendance Calendar, Wages, Room Rent, Cash Book, UAN &amp; QR files">
+        <svg class="i"><use href="#i-up"/></svg>
+        <span class="tbar-up-lbl">Uploads</span>
+        <span class="chip" id="chip">No file loaded</span>
+      </button>
       <button class="ib" id="audit-open" type="button" title="Audit Trail &amp; Change Log"><svg class="i"><use href="#i-cl"/></svg></button>
-      <button class="ib" id="cfg-open" type="button" title="Company settings, privacy &amp; full workspace backup"><svg class="i"><use href="#i-st"/></svg></button>
+      <button class="ib" id="cfg-open" type="button" title="Settings, Local Save &amp; Workspace Backup"><svg class="i"><use href="#i-st"/></svg></button>
       <button class="ib" id="th" type="button" aria-label="Switch light or dark theme" title="Toggle theme"><svg class="i"><use href="#i-th"/></svg></button>
     </header>
 
@@ -156,33 +153,23 @@
           </div>
         </section>
 
-        <section class="cd" id="up" aria-labelledby="h1u">
-          <div class="sh">
-            <span class="no">1</span>
-            <div>
-              <h2 id="h1u">Upload your Master Sheet</h2>
-              <p class="sub">Supports <code>.xlsx</code> and <code>.xlsm</code> (auto-saved locally in IndexedDB across reloads). Every file is processed offline in your browser and never sent anywhere.</p>
-            </div>
-          </div>
-
-          <label class="dz" id="dz">
-            <input type="file" id="fi" accept=".xlsx,.xlsm">
-            <span class="uc"><svg class="i"><use href="#i-up"/></svg></span>
-            <strong>Upload your master excel file</strong>
-            <span>Click to choose or drag and drop it here</span>
-            <small id="fn">No file selected</small>
-          </label>
-
-          <div class="bar" style="margin-top:12px">
-            <div class="row">
-              <button class="bt o s" id="demo-load" type="button">Load Sample Shutdown Sheet (Demo)</button>
-              <button class="bt g s" id="idb-clear" type="button" hidden>Clear Saved Sheet</button>
-            </div>
-            <div class="row" id="sheet-pick-wrap" hidden>
-              <label class="fl" style="flex-direction:row;align-items:center;gap:8px">
-                <span>Worksheet</span>
-                <select id="sheet-pick" style="width:auto"></select>
-              </label>
+        <section class="cd home-up-strip" id="up" aria-labelledby="h1u">
+          <div class="home-up-row">
+            <label class="dz dz-mini" id="dz">
+              <input type="file" id="fi" accept=".xlsx,.xlsm">
+              <svg class="i"><use href="#i-up"/></svg>
+              <span><strong>Master Sheet</strong> &middot; <small id="fn">Drop .xlsx or click to upload</small></span>
+            </label>
+            <div class="row" style="gap:6px;flex-wrap:wrap">
+              <button class="bt s" type="button" id="home-open-hub">All Uploads</button>
+              <button class="bt o s" id="demo-load" type="button">Load Demo</button>
+              <button class="bt g s" id="idb-clear" type="button" hidden>Clear</button>
+              <div class="row" id="sheet-pick-wrap" hidden>
+                <label class="fl" style="flex-direction:row;align-items:center;gap:6px">
+                  <span style="font-size:11px">Sheet</span>
+                  <select id="sheet-pick" style="width:auto;height:28px"></select>
+                </label>
+              </div>
             </div>
           </div>
           <p class="ms" id="m1" role="status"></p>
@@ -1305,8 +1292,9 @@
         <button class="bt g" id="cfg-clear-idb" type="button">Clear Cached Master Sheet</button>
       </div>
       <hr style="border:0;border-top:1px solid var(--ln);margin:14px 0">
-      <h3 style="margin-top:6px">Shared Computer Privacy &amp; Static Hosting Disclosure</h3>
-      <label class="ck" style="margin-bottom:10px"><input type="checkbox" id="cfg-session-only"> Shared Computer / Private Session Mode (keep edits in memory only; clear persisted copies)</label>
+      <h3 style="margin-top:6px">Local Save &amp; Privacy Mode</h3>
+      <p class="sub" style="margin-bottom:8px" id="cfg-save-status">Current Mode: <b>Local Save Enabled</b> (data persists in this browser)</p>
+      <label class="ck" style="margin-bottom:10px"><input type="checkbox" id="cfg-session-only"> Switch to Private Session Only (keep edits in memory only; disable Local Save &amp; clear stored copies)</label>
       <div class="row" style="margin-bottom:10px">
         <button class="bt g" id="cfg-wipe-all" type="button" style="color:var(--er);border-color:var(--er)">Wipe All Local Browser Data</button>
       </div>
@@ -1569,6 +1557,78 @@
           <button type="submit" class="lw-btn" id="lw-submit">Login Now</button>
           <p class="ms" id="lw-msg" role="status"></p>
         </form>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Unified Upload Center Modal -->
+<div class="backdrop" id="upload-hub-modal" hidden>
+  <section class="modal wide uh-modal" role="dialog" aria-modal="true" aria-labelledby="uh-title">
+    <div class="modal-hd">
+      <div style="flex:1">
+        <strong id="uh-title">Upload Center</strong>
+        <small class="mu" style="display:block">All workspace file imports in one place &middot; processed 100% locally in your browser</small>
+      </div>
+      <button class="ib" id="uh-close" type="button" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="modal-bd">
+      <div class="uh-grid">
+        <button type="button" class="uh-tile primary" data-uh-target="fi" data-uh-view="home">
+          <span class="uh-ico"><svg class="i"><use href="#i-up"/></svg></span>
+          <div><strong>Master Sheet</strong><small>.xlsx / .xlsm &middot; Core manpower database</small></div>
+          <span class="uh-tag">Core</span>
+        </button>
+        <button type="button" class="uh-tile" data-uh-target="ac-file" data-uh-view="att-calendar">
+          <span class="uh-ico"><svg class="i"><use href="#i-cal"/></svg></span>
+          <div><strong>Attendance Calendar</strong><small>Nov / Dec Form XVI .xlsx (multi-file)</small></div>
+          <span class="uh-tag">Calendar</span>
+        </button>
+        <button type="button" class="uh-tile" data-uh-target="e360-file" data-uh-view="employee360">
+          <span class="uh-ico"><svg class="i"><use href="#i-us"/></svg></span>
+          <div><strong>Employee 360&deg; Sheet</strong><small>.xlsx / .csv &middot; Standalone lookup</small></div>
+        </button>
+        <button type="button" class="uh-tile" data-uh-target="at-imp" data-uh-view="attendance">
+          <span class="uh-ico"><svg class="i"><use href="#i-cal"/></svg></span>
+          <div><strong>Attendance Register</strong><small>.xlsx &middot; Import daily attendance</small></div>
+        </button>
+        <button type="button" class="uh-tile" data-uh-target="py-utr-imp" data-uh-view="payroll">
+          <span class="uh-ico"><svg class="i"><use href="#i-rs"/></svg></span>
+          <div><strong>Bank Result / UTR</strong><small>.xlsx &middot; Reconcile payroll payout</small></div>
+        </button>
+        <button type="button" class="uh-tile" data-uh-target="axf" data-uh-view="accounts">
+          <span class="uh-ico"><svg class="i"><use href="#i-bk"/></svg></span>
+          <div><strong>Supplier Accounts</strong><small>.xlsx &middot; Wages tracking sheet</small></div>
+        </button>
+        <button type="button" class="uh-tile" data-uh-target="rrf" data-uh-view="rooms">
+          <span class="uh-ico"><svg class="i"><use href="#i-hm"/></svg></span>
+          <div><strong>Room Rent Sheet</strong><small>.xlsx &middot; Accommodation master</small></div>
+        </button>
+        <button type="button" class="uh-tile" data-uh-target="cbf" data-uh-view="cashbook">
+          <span class="uh-ico"><svg class="i"><use href="#i-rs"/></svg></span>
+          <div><strong>Cash Book</strong><small>.xlsx &middot; Expense &amp; HO receipts</small></div>
+        </button>
+        <button type="button" class="uh-tile" data-uh-target="uan-fi" data-uh-view="uan">
+          <span class="uh-ico"><svg class="i"><use href="#i-sh"/></svg></span>
+          <div><strong>UAN &amp; Aadhaar Directory</strong><small>.xlsx / .csv / .pdf (multi-file)</small></div>
+        </button>
+        <button type="button" class="uh-tile" data-uh-target="qa-f" data-uh-view="qr-audit">
+          <span class="uh-ico"><svg class="i"><use href="#i-cc"/></svg></span>
+          <div><strong>Account QR Bulk</strong><small>.xlsx / .csv / .pdf / images</small></div>
+        </button>
+        <button type="button" class="uh-tile" data-uh-target="qa-mf" data-uh-view="qr-audit">
+          <span class="uh-ico"><svg class="i"><use href="#i-cc"/></svg></span>
+          <div><strong>QR Master Audit</strong><small>.xlsx &middot; Standalone bank audit</small></div>
+        </button>
+        <button type="button" class="uh-tile" data-uh-target="cfg-import-all">
+          <span class="uh-ico"><svg class="i"><use href="#i-zp"/></svg></span>
+          <div><strong>Restore Backup (.json)</strong><small>Full workspace restore v2</small></div>
+        </button>
+      </div>
+      <div class="uh-foot">
+        <span class="mu">Quick Demo:</span>
+        <button class="bt o s" type="button" id="uh-demo-master">Sample Master Sheet</button>
+        <button class="bt o s" type="button" id="uh-demo-cal">Sample Attendance Calendar</button>
       </div>
     </div>
   </section>

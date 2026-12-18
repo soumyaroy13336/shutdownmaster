@@ -72,11 +72,12 @@
 
   function applyPrivacyUI() {
     const on = !!HR.sessionOnly;
-    if ($('#session-pill')) {
-      $('#session-pill').textContent = on ? 'Session Only (No Save)' : 'Local Save';
-      $('#session-pill').classList.toggle('on', on);
-    }
     if ($('#cfg-session-only')) $('#cfg-session-only').checked = on;
+    if ($('#cfg-save-status')) {
+      $('#cfg-save-status').innerHTML = on
+        ? 'Current Mode: <b style="color:var(--wn)">Private Session Only</b> (Local Save is disabled)'
+        : 'Current Mode: <b style="color:var(--ok)">Local Save Enabled</b> (data persists in this browser)';
+    }
   }
 
   function route(v) {
@@ -538,10 +539,12 @@
     };
 
     // Session Only Privacy Toggle & Full Browser Wipe
-    $('#session-pill').onclick = () => {
-      $('#cfg-modal').hidden = false;
-      $('#cfg-session-only').focus();
-    };
+    if ($('#session-pill')) {
+      $('#session-pill').onclick = () => {
+        $('#cfg-modal').hidden = false;
+        $('#cfg-session-only').focus();
+      };
+    }
     $('#cfg-session-only').onchange = async (e) => {
       const on = e.target.checked;
       await HR.setSessionOnly(on, on);
@@ -556,10 +559,52 @@
       setTimeout(() => w.location.reload(), 450);
     };
 
-    // Role View Switcher
-    $('#role-view').onchange = (e) => {
-      HR.setRole(e.target.value);
+    // Unified Upload Center Hub
+    const openUploadHub = () => {
+      const m = $('#upload-hub-modal');
+      if (m) m.hidden = false;
     };
+    const closeUploadHub = () => {
+      const m = $('#upload-hub-modal');
+      if (m) m.hidden = true;
+    };
+    $('#upload-hub-open')?.addEventListener('click', openUploadHub);
+    $('#home-open-hub')?.addEventListener('click', openUploadHub);
+    $('#uh-close')?.addEventListener('click', closeUploadHub);
+    $('#upload-hub-modal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'upload-hub-modal') closeUploadHub();
+      const tile = e.target.closest('[data-uh-target]');
+      if (!tile) return;
+      const targetId = tile.dataset.uhTarget;
+      const view = tile.dataset.uhView;
+      closeUploadHub();
+      if (view && w.location.hash.slice(1) !== view) {
+        if (NO_MASTER_REQUIRED.has(view) || HR.D) {
+          w.location.hash = view;
+        }
+      }
+      setTimeout(() => {
+        const inp = document.getElementById(targetId);
+        if (inp) inp.click();
+      }, 40);
+    });
+    $('#uh-demo-master')?.addEventListener('click', () => {
+      closeUploadHub();
+      w.location.hash = 'home';
+      setTimeout(() => $('#demo-load')?.click(), 40);
+    });
+    $('#uh-demo-cal')?.addEventListener('click', () => {
+      closeUploadHub();
+      w.location.hash = 'att-calendar';
+      setTimeout(() => $('#ac-demo')?.click(), 60);
+    });
+
+    // Role View Switcher (removed from topbar; kept guarded if re-added)
+    if ($('#role-view')) {
+      $('#role-view').onchange = (e) => {
+        HR.setRole(e.target.value);
+      };
+    }
     HR.onRoleChange = applyRoleUI;
     HR.onPrivacyChange = applyPrivacyUI;
 
