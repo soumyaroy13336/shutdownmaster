@@ -1024,6 +1024,7 @@
     HR.project.init();
     HR.uan?.init?.();
     HR.qrAudit?.init?.();
+    HR.themeStudio?.init?.();
     HR.bindImportModal?.();
     initModals();
     initLoginAndProfile();

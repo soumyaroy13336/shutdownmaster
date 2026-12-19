@@ -14,9 +14,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=4.2">
+<link rel="stylesheet" href="css/styles.css?v=5.0">
 </head>
 <body>
+<div class="wp-layer" id="wp-layer" hidden aria-hidden="true">
+  <canvas id="wp-canvas"></canvas>
+  <img id="wp-img" alt="" hidden>
+  <video id="wp-video" autoplay loop muted playsinline hidden></video>
+  <div class="wp-dim" id="wp-dim"></div>
+</div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-up" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
 <symbol id="i-chart" viewBox="0 0 24 24"><path d="M12 20V10M18 20V4M6 20v-4"/></symbol>
@@ -1312,6 +1318,21 @@
       <div class="row" style="margin-bottom:10px">
         <button class="bt g" id="cfg-wipe-all" type="button" style="color:var(--er);border-color:var(--er)">Wipe All Local Browser Data</button>
       </div>
+      <hr style="border:0;border-top:1px solid var(--ln);margin:14px 0">
+      <h3 style="margin-top:4px">Theme &amp; Live Wallpaper Studio</h3>
+      <p class="sub" style="margin-bottom:8px">Choose an animated live wallpaper theme or upload your own photo/video (saved locally in browser).</p>
+      <div class="ts-grid" id="ts-grid"></div>
+      <div class="ts-controls">
+        <label class="ts-slider"><span>Dim Overlay <b id="ts-dim-val">58%</b></span><input type="range" id="ts-dim" min="15" max="88" value="58"></label>
+        <label class="ts-slider"><span>Blur <b id="ts-blur-val">6px</b></span><input type="range" id="ts-blur" min="0" max="20" value="6"></label>
+      </div>
+      <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap;align-items:center">
+        <input type="file" id="ts-upload-file" accept="image/*,video/mp4,video/webm" hidden>
+        <button class="bt o s" id="ts-upload-btn" type="button">+ Upload Photo / Video Wallpaper</button>
+        <button class="bt g s" id="ts-clear-custom" type="button" hidden>Remove Custom</button>
+        <label class="ck" style="margin-left:auto;font-size:11.5px"><input type="checkbox" id="ts-pause"> Pause animation</label>
+      </div>
+      <hr style="border:0;border-top:1px solid var(--ln);margin:14px 0">
       <p class="mu" style="font-size:12px"><b>Privacy &amp; Architecture Note:</b> All data is stored strictly inside this browser profile. Static hosting (GitHub Pages / Vercel) does <b>not</b> sync across team devices or enforce server RBAC; use Backup v2 to move projects between computers, or connect a backend API for multi-user site sync.</p>
     </div>
   </section>
@@ -1774,6 +1795,7 @@
 <script src="js/modules/uan.js" defer></script>
 <script src="js/modules/qr-audit.js" defer></script>
 <script src="js/modules/att-calendar.js?v=4.2" defer></script>
-<script src="js/app.js?v=4.0" defer></script>
+<script src="js/modules/theme-studio.js?v=5.0" defer></script>
+<script src="js/app.js?v=5.0" defer></script>
 </body>
 </html>
