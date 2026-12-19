@@ -4152,3 +4152,52 @@ html[data-wallpaper] .ac-sug-item.kb-active {
     justify-content: flex-start !important;
   }
 }
+
+/* Brighter, Crisper Balanced Light & Dark + Wallpaper Vibrancy (v5.4) */
+:root {
+  --bg: #f0f2f6;
+  --cd: #fafbfd;
+  --cd2: #f3f5f8;
+  --ink: #1e293b;
+  --mu: #526074;
+  --ln: #dbe1ea;
+  --pr: #2563eb;
+  --pr2: #1d4ed8;
+  --pb: #3b82f6;
+  --ac: #2563eb;
+  --tn: #e7ebf2;
+}
+:root[data-theme="dark"] {
+  --bg: #1e2430;
+  --cd: #262e3d;
+  --cd2: #2d3748;
+  --ink: #e4ebf5;
+  --mu: #98a6bb;
+  --ln: rgba(228, 235, 245, 0.12);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1e2430;
+    --cd: #262e3d;
+    --cd2: #2d3748;
+    --ink: #e4ebf5;
+    --mu: #98a6bb;
+    --ln: rgba(228, 235, 245, 0.12);
+  }
+}
+html[data-wallpaper] .cd {
+  background: rgba(26, 33, 46, 0.64) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
+html[data-wallpaper] .tbar {
+  background: rgba(20, 26, 38, 0.68) !important;
+}
+html[data-wallpaper] .sd {
+  background: rgba(15, 20, 30, 0.72) !important;
+}
+.ts-controls-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+@media (max-width: 560px) {
+  .ts-controls-3 { grid-template-columns: 1fr !important; }
+}

@@ -47,7 +47,7 @@
   let W = 0, H = 0, T = 0;
 
   function loadState() {
-    const def = { theme: 'default', dim: 58, blur: 6, paused: false, hasCustom: false };
+    const def = { theme: 'default', dim: 32, blur: 2, brightness: 108, paused: false, hasCustom: false };
     try {
       const raw = JSON.parse(localStorage.getItem(LS_KEY) || '{}');
       return { ...def, ...raw };
@@ -399,11 +399,13 @@
         }
       }
       if (dimEl) {
-        dimEl.style.background = `rgba(12, 16, 24, ${Math.min(0.9, Math.max(0.15, STATE.dim / 100))})`;
+        dimEl.style.background = `rgba(10, 14, 22, ${Math.min(0.88, Math.max(0, STATE.dim / 100))})`;
       }
-      if (cEl) cEl.style.filter = `blur(${STATE.blur}px)`;
-      if (imgEl) imgEl.style.filter = `blur(${STATE.blur}px)`;
-      if (vidEl) vidEl.style.filter = `blur(${STATE.blur}px)`;
+      const bri = Math.min(1.5, Math.max(0.6, (STATE.brightness || 108) / 100));
+      const fStr = `blur(${STATE.blur}px) brightness(${bri})`;
+      if (cEl) cEl.style.filter = fStr;
+      if (imgEl) imgEl.style.filter = fStr;
+      if (vidEl) vidEl.style.filter = fStr;
 
       // Accent color tint per theme or photo wallpaper
       const meta = THEMES.find((t) => t.id === STATE.theme) || photoMeta;
@@ -429,8 +431,10 @@
     HR.$$('#ts-wp-grid .ts-wp-card').forEach((btn) => btn.classList.toggle('on', btn.dataset.wp === STATE.theme));
     if ($('#ts-dim')) $('#ts-dim').value = STATE.dim;
     if ($('#ts-blur')) $('#ts-blur').value = STATE.blur;
+    if ($('#ts-bri')) $('#ts-bri').value = STATE.brightness || 108;
     if ($('#ts-dim-val')) $('#ts-dim-val').textContent = STATE.dim + '%';
     if ($('#ts-blur-val')) $('#ts-blur-val').textContent = STATE.blur + 'px';
+    if ($('#ts-bri-val')) $('#ts-bri-val').textContent = (STATE.brightness || 108) + '%';
     if ($('#ts-pause')) $('#ts-pause').checked = !!STATE.paused;
     if ($('#ts-clear-custom')) $('#ts-clear-custom').hidden = !STATE.hasCustom;
   }
@@ -503,6 +507,11 @@
     });
     $('#ts-blur')?.addEventListener('input', (e) => {
       STATE.blur = +e.target.value;
+      saveState();
+      applyWallpaper();
+    });
+    $('#ts-bri')?.addEventListener('input', (e) => {
+      STATE.brightness = +e.target.value;
       saveState();
       applyWallpaper();
     });
