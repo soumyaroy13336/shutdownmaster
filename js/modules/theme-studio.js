@@ -3,7 +3,7 @@
 
   const HR = w.HR;
   const $ = HR.$;
-  const LS_KEY = 'theme-studio-v2';
+  const LS_KEY = 'theme-studio-v3';
   const IDB_NAME = 'ms-wallpaper-db';
   const IDB_STORE = 'custom';
 
@@ -47,7 +47,7 @@
   let W = 0, H = 0, T = 0;
 
   function loadState() {
-    const def = { theme: 'default', dim: 15, blur: 1, brightness: 128, paused: false, hasCustom: false };
+    const def = { theme: 'default', dim: 0, blur: 0, brightness: 160, paused: false, hasCustom: false };
     try {
       const raw = JSON.parse(localStorage.getItem(LS_KEY) || '{}');
       return { ...def, ...raw };
@@ -401,7 +401,7 @@
       if (dimEl) {
         dimEl.style.background = `rgba(10, 14, 22, ${Math.min(0.88, Math.max(0, STATE.dim / 100))})`;
       }
-      const bri = Math.min(1.85, Math.max(0.6, (STATE.brightness || 128) / 100));
+      const bri = Math.min(5.0, Math.max(0.5, (STATE.brightness || 160) / 100));
       const fStr = `blur(${STATE.blur}px) brightness(${bri})`;
       if (cEl) cEl.style.filter = fStr;
       if (imgEl) imgEl.style.filter = fStr;
@@ -431,10 +431,10 @@
     HR.$$('#ts-wp-grid .ts-wp-card').forEach((btn) => btn.classList.toggle('on', btn.dataset.wp === STATE.theme));
     if ($('#ts-dim')) $('#ts-dim').value = STATE.dim;
     if ($('#ts-blur')) $('#ts-blur').value = STATE.blur;
-    if ($('#ts-bri')) $('#ts-bri').value = STATE.brightness || 128;
+    if ($('#ts-bri')) $('#ts-bri').value = STATE.brightness || 160;
     if ($('#ts-dim-val')) $('#ts-dim-val').textContent = STATE.dim + '%';
     if ($('#ts-blur-val')) $('#ts-blur-val').textContent = STATE.blur + 'px';
-    if ($('#ts-bri-val')) $('#ts-bri-val').textContent = (STATE.brightness || 128) + '%';
+    if ($('#ts-bri-val')) $('#ts-bri-val').textContent = (STATE.brightness || 160) + '%';
     if ($('#ts-pause')) $('#ts-pause').checked = !!STATE.paused;
     if ($('#ts-clear-custom')) $('#ts-clear-custom').hidden = !STATE.hasCustom;
   }
