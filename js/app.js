@@ -954,6 +954,23 @@
     });
     $('#sd-prof-logout')?.addEventListener('click', doSignOut);
     $('#cfg-signout')?.addEventListener('click', doSignOut);
+    $('#cfg-pw-save')?.addEventListener('click', async () => {
+      const inp = $('#cfg-new-pw');
+      const btn = $('#cfg-pw-save');
+      const pw = inp?.value || '';
+      if (btn) btn.disabled = true;
+      HR.say('#cfg-pw-msg', 'Updating password...', 0);
+      try {
+        await HR.auth.changePassword(pw);
+        if (inp) inp.value = '';
+        HR.say('#cfg-pw-msg', 'Password updated successfully!', 0);
+        HR.toast('Password updated', 'ok');
+      } catch (err) {
+        HR.say('#cfg-pw-msg', err.message || 'Could not update password.', 1);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
 
     syncAuthMode();
     syncMethod();

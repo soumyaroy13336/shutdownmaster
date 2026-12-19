@@ -1280,6 +1280,11 @@
         <span class="pl ok" id="cfg-acct-role">User</span>
         <button class="bt o s" id="cfg-signout" type="button">Sign Out</button>
       </div>
+      <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap">
+        <input type="password" id="cfg-new-pw" placeholder="New password (min 6 chars)" autocomplete="new-password" style="flex:1;min-width:180px">
+        <button class="bt s" id="cfg-pw-save" type="button">Change Password</button>
+      </div>
+      <p class="ms" id="cfg-pw-msg" role="status" style="margin-top:4px"></p>
       <hr style="border:0;border-top:1px solid var(--ln);margin:12px 0">
       <p class="sub" style="margin-bottom:12px">Customize the optional company name and address shown on PDF reports and joining forms (left blank by default).</p>
       <label class="fl" style="margin-bottom:10px">Company Name<input type="text" id="cfg-co-n" placeholder="Enter company name (optional)"></label>
@@ -1744,7 +1749,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script>
 <script src="js/core/utils.js?v=3.0" defer></script>
-<script src="js/core/auth.js?v=3.2" defer></script>
+<script src="js/core/auth.js?v=3.3" defer></script>
 <script src="js/core/exports.js?v=2.2" defer></script>
 <script src="js/core/data-engine.js" defer></script>
 
@@ -1767,6 +1772,6 @@
 <script src="js/modules/uan.js" defer></script>
 <script src="js/modules/qr-audit.js" defer></script>
 <script src="js/modules/att-calendar.js?v=2.2" defer></script>
-<script src="js/app.js?v=3.2" defer></script>
+<script src="js/app.js?v=3.3" defer></script>
 </body>
 </html>

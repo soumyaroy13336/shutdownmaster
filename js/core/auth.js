@@ -280,6 +280,17 @@
     return id.value;
   }
 
+  async function changePassword(newPassword) {
+    const pw = String(newPassword || '');
+    if (pw.length < 6) throw new Error('New password must be at least 6 characters.');
+    const sb = getClient(useRemember);
+    if (!sb || !activeSession?.user) throw new Error('Please sign in first to change your password.');
+    const { data, error } = await sb.auth.updateUser({ password: pw });
+    if (error) throw new Error(friendlyError(error));
+    logAuthEvent(sb, activeSession.user.id, 'PASSWORD_CHANGE', activeProfile?.email || activeProfile?.phone || '', 'settings');
+    return data.user;
+  }
+
   async function signOut() {
     const sb = getClient(useRemember);
     if (sb && activeSession?.user) {
@@ -309,6 +320,7 @@
     verifyOtp,
     signUp,
     resetPassword,
+    changePassword,
     signOut,
     getProfile: () => activeProfile,
     getSession: () => activeSession,
