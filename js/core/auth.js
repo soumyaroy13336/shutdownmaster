@@ -75,10 +75,13 @@
     const msg = String(err?.message || err || 'Authentication failed.');
     if (/invalid login credentials/i.test(msg)) return 'Invalid mobile/email or password.';
     if (/email not confirmed/i.test(msg)) return 'Please confirm your email address from your Gmail inbox first.';
-    if (/phone provider|sms.*not.*enabled|unsupported phone/i.test(msg)) {
-      return 'SMS OTP provider is not configured yet in Supabase. Use Gmail ID (Password or Email OTP) or connect Twilio/MSG91 in Supabase Auth.';
+    if (/phone.*provider|sms.*not.*enabled|unsupported phone/i.test(msg)) {
+      return 'Mobile Number login/OTP requires SMS Provider (Twilio/MSG91) in Supabase Dashboard. Please sign in with your Gmail ID + Password for now.';
     }
-    if (/signups not allowed|user not found/i.test(msg)) {
+    if (/otp.*disabled|signups not allowed/i.test(msg)) {
+      return 'Email OTP is disabled for existing sign-ins in Supabase. Please use Gmail ID + Password (or click "Forgot?" to get an email link).';
+    }
+    if (/user not found/i.test(msg)) {
       return 'Account not found. Please switch to "Sign Up" to create an account first.';
     }
     if (/rate limit|too many requests/i.test(msg)) {
@@ -184,8 +187,9 @@
     const sb = getClient(useRemember);
     if (!sb) throw new Error('Auth service is still loading. Please check internet connection and retry.');
 
+    const redirectTo = w.location.origin + w.location.pathname;
     const params = id.type === 'email'
-      ? { email: id.value, options: { shouldCreateUser: false } }
+      ? { email: id.value, options: { shouldCreateUser: true, emailRedirectTo: redirectTo } }
       : { phone: id.value, options: { shouldCreateUser: false } };
 
     const { error } = await sb.auth.signInWithOtp(params);
@@ -238,12 +242,18 @@
       requested_role: safeRole
     };
 
+    const redirectTo = w.location.origin + w.location.pathname;
     const payload = cleanEmail
-      ? { email: cleanEmail, password, options: { data: meta } }
+      ? { email: cleanEmail, password, options: { data: meta, emailRedirectTo: redirectTo } }
       : { phone: phoneObj.value, password, options: { data: meta } };
 
     const { data, error } = await sb.auth.signUp(payload);
     if (error) throw new Error(friendlyError(error));
+
+    // Supabase returns empty identities array when email is already registered (silent repeated signup)
+    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      throw new Error('This Gmail ID is already registered! Switch to "Sign In" tab and log in (or use "Forgot?" to reset password).');
+    }
 
     if (data.session && data.user) {
       activeSession = data.session;
