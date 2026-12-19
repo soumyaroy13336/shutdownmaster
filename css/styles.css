@@ -3691,3 +3691,140 @@ td { padding: 5px 8px; }
 @media (max-width: 520px) {
   .lw-two { grid-template-columns: 1fr; }
 }
+
+/* =========================================================
+   EYE-FRIENDLY ERGONOMIC PALETTE (v4.2)
+   Soft Warm Paper (Light) & Matte Slate Charcoal (Dark)
+   Zero harsh white glare or pure-black halation for long use
+   ========================================================= */
+:root {
+  --bg: #e7e5df;
+  --cd: #f1efea;
+  --cd2: #eae7e1;
+  --ink: #2c313a;
+  --mu: #5f6672;
+  --ln: #d2cec4;
+  --pr: #3b6998;
+  --pr2: #315880;
+  --pb: #4d7cac;
+  --ac: #3b6998;
+  --tn: #e1ded7;
+  --ok: #2e704c;
+  --ok-bg: rgba(46, 112, 76, 0.12);
+  --wn: #8f5c23;
+  --wn-bg: rgba(143, 92, 35, 0.12);
+  --er: #9c4040;
+  --er-bg: rgba(156, 64, 64, 0.11);
+  --sh: 0 1px 2px rgba(34, 38, 46, 0.06);
+  --sh-lg: 0 16px 40px rgba(34, 38, 46, 0.16), 0 0 0 1px rgba(34, 38, 46, 0.08);
+  --sb-bg: #232832;
+  --sb-ink: #c1c7d2;
+  --sb-hd: #7f8898;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1e2229;
+    --cd: #252a33;
+    --cd2: #2b313b;
+    --ink: #c9d0db;
+    --mu: #8e97a6;
+    --ln: rgba(201, 208, 219, 0.11);
+    --pr: #6c97c6;
+    --pr2: #5882b0;
+    --pb: #7ca5d1;
+    --ac: #6c97c6;
+    --tn: #313844;
+    --ok: #6cb389;
+    --ok-bg: rgba(108, 179, 137, 0.14);
+    --wn: #cca060;
+    --wn-bg: rgba(204, 160, 96, 0.14);
+    --er: #cc7a7a;
+    --er-bg: rgba(204, 122, 122, 0.14);
+    --sh: 0 1px 2px rgba(0, 0, 0, 0.22);
+    --sh-lg: 0 18px 46px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(201, 208, 219, 0.09);
+    --sb-bg: #181b21;
+    --sb-ink: #b6becb;
+    --sb-hd: #737d8e;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #1e2229;
+  --cd: #252a33;
+  --cd2: #2b313b;
+  --ink: #c9d0db;
+  --mu: #8e97a6;
+  --ln: rgba(201, 208, 219, 0.11);
+  --pr: #6c97c6;
+  --pr2: #5882b0;
+  --pb: #7ca5d1;
+  --ac: #6c97c6;
+  --tn: #313844;
+  --ok: #6cb389;
+  --ok-bg: rgba(108, 179, 137, 0.14);
+  --wn: #cca060;
+  --wn-bg: rgba(204, 160, 96, 0.14);
+  --er: #cc7a7a;
+  --er-bg: rgba(204, 122, 122, 0.14);
+  --sh: 0 1px 2px rgba(0, 0, 0, 0.22);
+  --sh-lg: 0 18px 46px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(201, 208, 219, 0.09);
+  --sb-bg: #181b21;
+  --sb-ink: #b6becb;
+  --sb-hd: #737d8e;
+  color-scheme: dark;
+}
+
+/* Softened hero banner & login left panel */
+.dh {
+  background: linear-gradient(135deg, #27303f 0%, #31425a 100%) !important;
+  border-color: rgba(255, 255, 255, 0.07) !important;
+}
+.dh h1 { color: #e4e9f0 !important; }
+.dh p { color: #c1cad8 !important; }
+.eb { color: #a7c3e2 !important; }
+.lw-left {
+  background: linear-gradient(145deg, #202733 0%, #2b384b 100%) !important;
+}
+.lw-right {
+  background: var(--cd) !important;
+  color: var(--ink) !important;
+}
+.nv.on {
+  background: rgba(108, 151, 198, 0.16) !important;
+  color: #e6ebf2 !important;
+}
+.nv.on::before { background: #6c97c6 !important; }
+.nv.on .i { color: #8ab0d8 !important; }
+
+/* Keyboard-selected suggestion highlight in Attendance Calendar */
+.ac-sug-item.kb-active {
+  background: color-mix(in srgb, var(--pr) 16%, var(--cd)) !important;
+  box-shadow: inset 3px 0 0 var(--pr);
+}
+
+/* Softened muted calendar status cells (easy on eyes) */
+.ac-day.st-p { background: rgba(46, 112, 76, 0.11); border-color: rgba(46, 112, 76, 0.28); }
+.ac-day.st-p .ac-code { color: var(--ok); }
+.ac-day.st-hd { background: rgba(143, 92, 35, 0.12); border-color: rgba(143, 92, 35, 0.30); }
+.ac-day.st-hd .ac-code { color: var(--wn); }
+.ac-day.st-ab { background: rgba(156, 64, 64, 0.11); border-color: rgba(156, 64, 64, 0.28); }
+.ac-day.st-ab .ac-code { color: var(--er); }
+.ac-day.st-wo { background: rgba(110, 120, 138, 0.11); border-color: rgba(110, 120, 138, 0.26); }
+.ac-day.st-wo .ac-code { color: var(--mu); }
+.ac-day.st-lv { background: rgba(59, 105, 152, 0.12); border-color: rgba(59, 105, 152, 0.30); }
+.ac-day.st-lv .ac-code { color: var(--pr); }
+.ac-day.st-ph { background: rgba(115, 92, 152, 0.12); border-color: rgba(115, 92, 152, 0.28); }
+.ac-day.st-ph .ac-code { color: #8c73b8; }
+.ac-day.st-fd { background: rgba(176, 118, 48, 0.13); border-color: rgba(176, 118, 48, 0.32); }
+.ac-day.st-fd .ac-code { color: var(--wn); }
+.ac-ot-tag { background: var(--pr) !important; }
+.ac-pl-ot { background: color-mix(in srgb, var(--pr) 14%, var(--cd)) !important; color: var(--pr) !important; }
+.ac-pl-f, .ac-fooding-strip { background: var(--wn-bg) !important; border-color: color-mix(in srgb, var(--wn) 34%, var(--ln)) !important; }
+.ac-pl-f, .ac-fooding-strip strong, .ac-f-txt { color: var(--wn) !important; }
+.ac-f-badge { background: var(--wn) !important; }
+
+/* Soften global toast */
+.toast { background: #262c36 !important; color: #e1e6ee !important; }

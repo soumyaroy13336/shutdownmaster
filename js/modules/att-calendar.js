@@ -30,6 +30,7 @@
   let STORE = loadStore();
   let ACTIVE_FILTER = 'all';
   let SELECTED_KEY = '';
+  let KB_IDX = -1;
   let BOUND = false;
 
   function loadStore() {
@@ -468,10 +469,12 @@
       ? `Showing ${shown.length} of ${matches.length} matches`
       : `Quick Select (${matches.length} employees — showing top ${shown.length} active first)`;
 
+    KB_IDX = shown.length ? 0 : -1;
+
     box.innerHTML = `
-      <div class="ac-sug-hd">${HR.E(headerTxt)}</div>
+      <div class="ac-sug-hd">${HR.E(headerTxt)} <small style="float:right;opacity:.75">↑↓ &middot; Enter</small></div>
       <div class="ac-sug-list">
-        ${shown.map((e) => {
+        ${shown.map((e, idx) => {
           const pills = monthKeys.map((mk) => {
             const m = STORE.months[mk];
             const rec = e.byMonth[mk];
@@ -486,7 +489,7 @@
           }).join('');
 
           return `
-            <button type="button" class="ac-sug-item${e.key === SELECTED_KEY ? ' on' : ''}" data-ackey="${HR.E(e.key)}">
+            <button type="button" class="ac-sug-item${e.key === SELECTED_KEY ? ' on' : ''}${idx === KB_IDX ? ' kb-active' : ''}" data-ackey="${HR.E(e.key)}" data-acidx="${idx}">
               <div class="ac-sug-left">
                 <strong>${HR.E(e.name || 'Unnamed')}</strong>
                 <span><code>${HR.E(e.ep || '-')}</code> · ${HR.E(e.desig || '-')} · ${HR.E(e.sup || '-')}</span>
@@ -882,12 +885,47 @@
       renderReport();
     });
 
+    function syncKbActive(items) {
+      items.forEach((el, idx) => el.classList.toggle('kb-active', idx === KB_IDX));
+      const cur = items[KB_IDX];
+      if (cur) cur.scrollIntoView({ block: 'nearest' });
+    }
+
     $('#ac-q')?.addEventListener('focus', () => renderSuggestions(true));
     $('#ac-q')?.addEventListener('input', () => renderSuggestions(true));
     $('#ac-q')?.addEventListener('keydown', (e) => {
+      const box = $('#ac-suggest');
       if (e.key === 'Escape') {
-        const box = $('#ac-suggest');
         if (box) box.hidden = true;
+        return;
+      }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter') {
+        if (!box || box.hidden) {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            renderSuggestions(true);
+            e.preventDefault();
+          }
+          return;
+        }
+        const items = HR.$$('#ac-suggest .ac-sug-item');
+        if (!items.length) return;
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          KB_IDX = (KB_IDX + 1) % items.length;
+          syncKbActive(items);
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          KB_IDX = KB_IDX <= 0 ? items.length - 1 : KB_IDX - 1;
+          syncKbActive(items);
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          const chosen = items[KB_IDX >= 0 ? KB_IDX : 0];
+          if (chosen && chosen.dataset.ackey) {
+            SELECTED_KEY = chosen.dataset.ackey;
+            box.hidden = true;
+            renderReport();
+          }
+        }
       }
     });
     $('#ac-q-clear')?.addEventListener('click', () => {
