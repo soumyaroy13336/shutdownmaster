@@ -4201,3 +4201,48 @@ html[data-wallpaper] .sd {
 @media (max-width: 560px) {
   .ts-controls-3 { grid-template-columns: 1fr !important; }
 }
+
+/* High-Brightness Crisp Boost (v5.5) */
+:root {
+  --bg: #f4f6fa;
+  --cd: #ffffff;
+  --cd2: #f8f9fc;
+  --ink: #0f172a;
+  --mu: #475569;
+  --ln: #e2e8f0;
+  --tn: #eef2f7;
+}
+:root[data-theme="dark"] {
+  --bg: #232b3a;
+  --cd: #2d3748;
+  --cd2: #344054;
+  --ink: #f1f5f9;
+  --mu: #a6b4c8;
+  --ln: rgba(241, 245, 249, 0.14);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #232b3a;
+    --cd: #2d3748;
+    --cd2: #344054;
+    --ink: #f1f5f9;
+    --mu: #a6b4c8;
+    --ln: rgba(241, 245, 249, 0.14);
+  }
+}
+html[data-wallpaper] .cd {
+  background: rgba(28, 36, 52, 0.50) !important;
+  border-color: rgba(255, 255, 255, 0.20) !important;
+}
+html[data-wallpaper] .tbar {
+  background: rgba(22, 29, 44, 0.56) !important;
+}
+html[data-wallpaper] .sd {
+  background: rgba(17, 23, 35, 0.60) !important;
+}
+html[data-wallpaper] .k,
+html[data-wallpaper] .ac-day,
+html[data-wallpaper] .e360-kpi,
+html[data-wallpaper] .e360-kv-item {
+  background: rgba(28, 36, 52, 0.56) !important;
+}
