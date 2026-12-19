@@ -4048,3 +4048,107 @@ html[data-wallpaper] .lw-backdrop {
 @media (max-width: 560px) {
   .ts-wp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* =========================================================
+   STACKING-CONTEXT OVERLAP FIX (v5.2)
+   backdrop-filter creates a new stacking context on every .cd
+   card, so dropdown-host cards MUST have higher z-index than
+   sibling content cards while staying below .tbar & .sd!
+   ========================================================= */
+.ac-toolbar,
+.cd:has(.ac-suggest),
+.cd:has(.e360-ac),
+.cd:has(.uan-sug) {
+  position: relative;
+  z-index: 20 !important;
+  overflow: visible !important;
+}
+#ac-report,
+.ac-emp-banner,
+.ac-calendars-wrap,
+.ac-cal-card,
+.e360-hero,
+.e360-grid {
+  position: relative;
+  z-index: 1;
+}
+.ac-suggest,
+.e360-ac,
+.uan-sug {
+  z-index: 22 !important;
+}
+.tbar { z-index: 25 !important; }
+.sd { z-index: 40 !important; }
+.backdrop { z-index: 60 !important; }
+.toasts { z-index: 100 !important; }
+.lw-backdrop { z-index: 120 !important; }
+
+/* Opaque-enough frosted dropdowns when wallpaper active */
+html[data-wallpaper] .ac-suggest,
+html[data-wallpaper] .e360-ac,
+html[data-wallpaper] .uan-sug {
+  background: rgba(18, 22, 31, 0.97) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55) !important;
+}
+
+/* Dropdown Polish: full-width rows, clean hint, zero bleed-through (v5.3) */
+.ac-sug-hd {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.ac-kb-hint {
+  opacity: 0.75;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-size: 10px;
+}
+.ac-sug-list,
+.ac-sug-item {
+  width: 100% !important;
+  max-width: none !important;
+  box-sizing: border-box;
+}
+.ac-sug-left strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.e360-ac-item {
+  padding-right: 14px !important;
+  box-sizing: border-box;
+}
+/* Fully solid opaque dropdowns over wallpapers — zero bleed-through! */
+html[data-wallpaper] .ac-suggest,
+html[data-wallpaper] .e360-ac,
+html[data-wallpaper] .uan-sug,
+html[data-wallpaper] .ac-sug-item,
+html[data-wallpaper] .e360-ac-item,
+html[data-wallpaper] .uan-sug-item {
+  background: #171b24 !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-wallpaper] .ac-sug-hd {
+  background: #1f2532 !important;
+}
+html[data-wallpaper] .ac-sug-item:hover,
+html[data-wallpaper] .e360-ac-item:hover,
+html[data-wallpaper] .ac-sug-item.kb-active {
+  background: #232c3d !important;
+}
+@media (max-width: 560px) {
+  .ac-sug-item {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 4px !important;
+  }
+  .ac-sug-right {
+    justify-content: flex-start !important;
+  }
+}

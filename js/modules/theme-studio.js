@@ -30,7 +30,11 @@
     { id: 'img-sea', name: 'Moonlit Sea', src: 'assets/wallpapers/wp-sea.jpg', accent: '#67e8f9' },
     { id: 'img-volcano', name: 'Volcano Night', src: 'assets/wallpapers/wp-volcano.jpg', accent: '#fb923c' },
     { id: 'img-desert', name: 'Desert Dunes', src: 'assets/wallpapers/wp-desert.jpg', accent: '#fbbf24' },
-    { id: 'img-space', name: 'Deep Space', src: 'assets/wallpapers/wp-space.jpg', accent: '#a78bfa' }
+    { id: 'img-space', name: 'Deep Space', src: 'assets/wallpapers/wp-space.jpg', accent: '#a78bfa' },
+    { id: 'img-lake', name: 'Crystal Lake', src: 'assets/wallpapers/wp-lake.jpg', accent: '#2dd4bf' },
+    { id: 'img-canyon', name: 'Slot Canyon', src: 'assets/wallpapers/wp-canyon.jpg', accent: '#f97316' },
+    { id: 'img-jellyfish', name: 'Jellyfish Glow', src: 'assets/wallpapers/wp-jellyfish.jpg', accent: '#818cf8' },
+    { id: 'img-forest', name: 'Forest Trail', src: 'assets/wallpapers/wp-forest.jpg', accent: '#86efac' }
   ];
 
   let STATE = loadState();

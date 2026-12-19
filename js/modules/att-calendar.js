@@ -472,7 +472,7 @@
     KB_IDX = shown.length ? 0 : -1;
 
     box.innerHTML = `
-      <div class="ac-sug-hd">${HR.E(headerTxt)} <small style="float:right;opacity:.75">↑↓ &middot; Enter</small></div>
+      <div class="ac-sug-hd"><span>${HR.E(headerTxt)}</span><small class="ac-kb-hint">↑↓ &middot; Enter</small></div>
       <div class="ac-sug-list">
         ${shown.map((e, idx) => {
           const pills = monthKeys.map((mk) => {
