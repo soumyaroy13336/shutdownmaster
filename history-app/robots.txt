@@ -1,4 +1,0 @@
-User-agent: *
-Allow: /
-
-Sitemap: https://soumyaroy13336.github.io/tripura-tet-prep-hub-2026/sitemap.xml

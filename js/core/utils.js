@@ -460,6 +460,8 @@
   HR.setUserProfile = (profile) => {
     const clean = {
       name: String(profile?.name || '').trim(),
+      email: String(profile?.email || '').trim(),
+      phone: String(profile?.phone || '').trim(),
       designation: String(profile?.designation || '').trim(),
       role: HR.ROLES[profile?.role] ? profile.role : CUR_ROLE,
       loginAt: profile?.loginAt || new Date().toISOString()

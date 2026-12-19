@@ -2,61 +2,52 @@
   'use strict';
 
   const HR = w.HR;
-  const SUPABASE_URL = 'https://pkgvjmgvyetjrlnyxfrh.supabase.co';
-  const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_DwtcLZ6XIUr-RRgYu9AwSg_Rb9NPihX';
+  const FIREBASE_CONFIG = {
+    apiKey: 'AIzaSyAVCOcXPu8U22dkQ26cNdFyQCESaIyRbVI',
+    authDomain: 'master-shutdown-hr.firebaseapp.com',
+    projectId: 'master-shutdown-hr',
+    storageBucket: 'master-shutdown-hr.firebasestorage.app',
+    messagingSenderId: '464428823621',
+    appId: '1:464428823621:web:525f4fa5110b30b9639f2c'
+  };
 
-  let client = null;
-  let rememberedClient = null;
-  let activeSession = null;
+  // Fallback role mapping only if Firestore DB is still being initialized
+  const DEFAULT_CODE_ROLES = {
+    '0001': 'admin', '0002': 'admin',
+    '0003': 'hr', '0004': 'hr', '0005': 'hr',
+    '0006': 'planning', '0007': 'planning',
+    '0008': 'user', '0009': 'user', '0010': 'user'
+  };
+
+  let app = null;
+  let auth = null;
+  let db = null;
+  let activeUser = null;
   let activeProfile = null;
-  let useRemember = false;
+  let confirmationResult = null;
+  let recaptchaVerifier = null;
 
-  function pickStorage(remember) {
-    try {
-      return remember ? w.localStorage : w.sessionStorage;
-    } catch (e) {
-      return undefined;
+  function ensureFirebase() {
+    if (!w.firebase || !w.firebase.initializeApp) return false;
+    if (!app) {
+      app = w.firebase.apps && w.firebase.apps.length
+        ? w.firebase.app()
+        : w.firebase.initializeApp(FIREBASE_CONFIG);
+      auth = w.firebase.auth();
+      if (w.firebase.firestore) db = w.firebase.firestore();
     }
-  }
-
-  function getClient(remember = useRemember) {
-    if (!w.supabase || !w.supabase.createClient) return null;
-    if (remember) {
-      if (!rememberedClient) {
-        rememberedClient = w.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-          auth: {
-            persistSession: true,
-            autoRefreshToken: true,
-            detectSessionInUrl: true,
-            storageKey: 'ms-auth-session-persist',
-            storage: pickStorage(true)
-          }
-        });
-      }
-      return rememberedClient;
-    }
-    if (!client) {
-      client = w.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-        auth: {
-          persistSession: true,
-          autoRefreshToken: true,
-          detectSessionInUrl: true,
-          storageKey: 'ms-auth-session-temp',
-          storage: pickStorage(false)
-        }
-      });
-    }
-    return client;
+    return true;
   }
 
   function normalizeIdentifier(raw) {
     const val = String(raw || '').trim();
     if (!val) return { type: 'empty', value: '' };
     if (val.includes('@')) {
-      return { type: 'email', value: val.toLowerCase(), isCode: val.toLowerCase().endsWith('@shutdown.local') };
+      const lower = val.toLowerCase();
+      return { type: 'email', value: lower, isCode: lower.endsWith('@shutdown.local'), code: lower.endsWith('@shutdown.local') ? lower.split('@')[0] : '' };
     }
     const digits = val.replace(/\D/g, '');
-    // Short numeric User ID (e.g. 0001 .. 0010) maps to internal Supabase Auth email
+    // Short numeric User ID (e.g. 0001 .. 0010) maps to internal Firebase Auth email
     if (/^\d{3,8}$/.test(val)) {
       return { type: 'email', value: `${val}@shutdown.local`, isCode: true, code: val };
     }
@@ -76,151 +67,210 @@
   }
 
   function friendlyError(err) {
+    const code = String(err?.code || '');
     const msg = String(err?.message || err || 'Authentication failed.');
-    if (/invalid login credentials/i.test(msg)) return 'Invalid mobile/email or password.';
-    if (/email not confirmed/i.test(msg)) return 'Please confirm your email address from your Gmail inbox first.';
-    if (/phone.*provider|sms.*not.*enabled|unsupported phone/i.test(msg)) {
-      return 'Mobile Number login/OTP requires SMS Provider (Twilio/MSG91) in Supabase Dashboard. Please sign in with your Gmail ID + Password for now.';
+    if (/invalid-credential|wrong-password|user-not-found|invalid-login-credentials/i.test(code + msg)) {
+      return 'Invalid User ID / email or password.';
     }
-    if (/otp.*disabled|signups not allowed/i.test(msg)) {
-      return 'Email OTP is disabled for existing sign-ins in Supabase. Please use Gmail ID + Password (or click "Forgot?" to get an email link).';
+    if (/email-already-in-use/i.test(code + msg)) {
+      return 'This Gmail ID is already registered! Switch to "Sign In" tab and log in (or click "Forgot?").';
     }
-    if (/user not found/i.test(msg)) {
-      return 'Account not found. Please switch to "Sign Up" to create an account first.';
+    if (/operation-not-allowed/i.test(code + msg)) {
+      return 'Mobile SMS OTP provider is not enabled yet in Firebase Console (Authentication -> Sign-in method -> Phone). Use User ID or Gmail ID + Password for now.';
     }
-    if (/rate limit|too many requests/i.test(msg)) {
+    if (/invalid-verification-code/i.test(code + msg)) {
+      return 'Invalid OTP code. Please check the 6-digit SMS code and try again.';
+    }
+    if (/too-many-requests/i.test(code + msg)) {
       return 'Too many attempts. Please wait a minute and try again.';
     }
-    if (/token has expired|invalid.*otp|invalid.*token/i.test(msg)) {
-      return 'Invalid or expired OTP code. Please request a new OTP.';
+    if (/weak-password/i.test(code + msg)) {
+      return 'Password must be at least 6 characters.';
+    }
+    if (/requires-recent-login/i.test(code + msg)) {
+      return 'For security, please sign out and sign in again before changing your password.';
+    }
+    if (/billing-not-enabled|quota-exceeded/i.test(code + msg)) {
+      return 'Firebase Phone SMS requires billing/quota setup in Firebase Console. Use User ID or Gmail ID + Password for now.';
+    }
+    if (/unauthorized-domain/i.test(code + msg)) {
+      return 'Add this domain under Firebase Console -> Authentication -> Settings -> Authorized domains.';
     }
     return msg;
   }
 
-  async function fetchProfile(sb, user) {
-    if (!sb || !user) return null;
+  function inferFallbackRole(user) {
+    const email = String(user?.email || '').toLowerCase();
+    if (email === 'soumyaroy13336@gmail.com') return 'admin';
+    if (email.endsWith('@shutdown.local')) {
+      const code = email.split('@')[0];
+      if (DEFAULT_CODE_ROLES[code]) return DEFAULT_CODE_ROLES[code];
+    }
+    return 'user';
+  }
+
+  async function fetchProfile(user) {
+    if (!user) return null;
+    const base = {
+      uid: user.uid,
+      id: user.uid,
+      full_name: user.displayName || (user.email ? user.email.split('@')[0] : user.phoneNumber || 'User'),
+      email: user.email || null,
+      phone: user.phoneNumber || null,
+      role: inferFallbackRole(user),
+      designation: ''
+    };
+    if (!db) return base;
     try {
-      const { data, error } = await sb
-        .from('profiles')
-        .select('id, full_name, email, phone, role, designation')
-        .eq('id', user.id)
-        .maybeSingle();
-
-      if (error) {
-        console.warn('Profile fetch error:', error.message);
+      const docRef = db.collection('profiles').doc(user.uid);
+      const snap = await docRef.get();
+      if (snap.exists) {
+        const d = snap.data() || {};
+        return {
+          uid: user.uid,
+          id: user.uid,
+          full_name: d.full_name || base.full_name,
+          email: d.email ?? base.email,
+          phone: d.phone ?? base.phone,
+          role: ['admin', 'hr', 'planning', 'user'].includes(d.role) ? d.role : base.role,
+          designation: d.designation || ''
+        };
       }
-      if (data) return data;
-
-      // Fallback: create profile row if trigger didn't run yet
-      const meta = user.user_metadata || {};
-      const fallbackRole = ['admin', 'hr', 'planning', 'user'].includes(String(meta.requested_role || '').toLowerCase())
-        ? String(meta.requested_role).toLowerCase()
-        : 'user';
-      const payload = {
-        id: user.id,
-        full_name: String(meta.full_name || user.email?.split('@')[0] || user.phone || 'User').trim(),
-        email: user.email || null,
-        phone: user.phone || meta.phone || null,
-        role: fallbackRole
+      // First sign-in: create profile doc in Firestore
+      const now = new Date().toISOString();
+      const created = {
+        uid: user.uid,
+        full_name: base.full_name,
+        email: base.email,
+        phone: base.phone,
+        role: base.role,
+        designation: '',
+        created_at: now,
+        updated_at: now
       };
-      const { data: inserted } = await sb.from('profiles').upsert(payload).select('id, full_name, email, phone, role, designation').maybeSingle();
-      return inserted || payload;
+      await docRef.set(created);
+      return created;
     } catch (e) {
-      return null;
+      return base;
     }
   }
 
-  async function logAuthEvent(sb, userId, event, identifier, method) {
-    if (!sb || !userId) return;
+  async function logAuthEvent(userId, event, identifier, method) {
+    if (!db || !userId) return;
     try {
-      await sb.from('auth_logs').insert({
+      await db.collection('auth_logs').add({
         user_id: userId,
         event,
-        identifier: String(identifier || ''),
-        method: String(method || '')
+        identifier: String(identifier || '').slice(0, 200),
+        method: String(method || '').slice(0, 50),
+        created_at: new Date().toISOString()
       });
     } catch (e) {}
   }
 
-  async function restoreSession() {
-    if (!w.supabase) return null;
-    // Check temp session first, then persisted session
-    for (const rem of [false, true]) {
-      const sb = getClient(rem);
-      if (!sb) continue;
-      const { data } = await sb.auth.getSession();
-      if (data?.session?.user) {
-        useRemember = rem;
-        activeSession = data.session;
-        activeProfile = await fetchProfile(sb, data.session.user);
-        return { session: activeSession, profile: activeProfile, user: data.session.user };
-      }
-    }
-    return null;
+  async function setPersistence(remember) {
+    if (!auth || !w.firebase?.auth?.Auth?.Persistence) return;
+    const mode = remember
+      ? w.firebase.auth.Auth.Persistence.LOCAL
+      : w.firebase.auth.Auth.Persistence.SESSION;
+    try {
+      await auth.setPersistence(mode);
+    } catch (e) {}
+  }
+
+  function restoreSession() {
+    return new Promise((resolve) => {
+      if (!ensureFirebase()) return resolve(null);
+      let settled = false;
+      const unsub = auth.onAuthStateChanged(async (user) => {
+        if (settled) return;
+        settled = true;
+        try { unsub(); } catch (e) {}
+        if (user) {
+          activeUser = user;
+          activeProfile = await fetchProfile(user);
+          resolve({ user, profile: activeProfile });
+        } else {
+          resolve(null);
+        }
+      });
+      setTimeout(() => {
+        if (!settled) { settled = true; resolve(null); }
+      }, 4500);
+    });
   }
 
   async function signInWithPassword(rawId, password, remember = false) {
     const id = normalizeIdentifier(rawId);
-    if (id.type === 'empty') throw new Error('Enter your Mobile Number or Gmail ID.');
-    if (id.type === 'invalid') throw new Error('Enter a valid 10-digit mobile number or Gmail/email address.');
+    if (id.type === 'empty') throw new Error('Enter your User ID (e.g. 0001) or Gmail ID.');
+    if (id.type === 'phone') throw new Error('For Mobile Number login, switch to the "OTP Code" tab — or sign in using your User ID / Gmail ID + Password.');
+    if (id.type === 'invalid') throw new Error('Enter a valid User ID (0001–0010), Mobile Number, or Gmail ID.');
     if (!password) throw new Error('Enter your password.');
+    if (!ensureFirebase()) throw new Error('Firebase SDK is still loading. Please check internet and retry.');
 
-    useRemember = !!remember;
-    const sb = getClient(useRemember);
-    if (!sb) throw new Error('Auth service is still loading. Please check internet connection and retry.');
+    await setPersistence(remember);
+    try {
+      const cred = await auth.signInWithEmailAndPassword(id.value, password);
+      activeUser = cred.user;
+      activeProfile = await fetchProfile(cred.user);
+      logAuthEvent(cred.user.uid, 'LOGIN', id.value, id.isCode ? 'userid_password' : 'email_password');
+      return { user: cred.user, profile: activeProfile };
+    } catch (err) {
+      throw new Error(friendlyError(err));
+    }
+  }
 
-    const creds = id.type === 'email'
-      ? { email: id.value, password }
-      : { phone: id.value, password };
-
-    const { data, error } = await sb.auth.signInWithPassword(creds);
-    if (error) throw new Error(friendlyError(error));
-
-    activeSession = data.session;
-    activeProfile = await fetchProfile(sb, data.user);
-    logAuthEvent(sb, data.user.id, 'LOGIN', id.value, id.type + '_password');
-    return { session: activeSession, profile: activeProfile, user: data.user };
+  function ensureRecaptcha() {
+    if (!ensureFirebase()) return null;
+    if (recaptchaVerifier) return recaptchaVerifier;
+    let holder = document.getElementById('fb-recaptcha-holder');
+    if (!holder) {
+      holder = document.createElement('div');
+      holder.id = 'fb-recaptcha-holder';
+      document.body.appendChild(holder);
+    }
+    recaptchaVerifier = new w.firebase.auth.RecaptchaVerifier(holder, { size: 'invisible' });
+    return recaptchaVerifier;
   }
 
   async function sendOtp(rawId, remember = false) {
     const id = normalizeIdentifier(rawId);
-    if (id.type === 'empty') throw new Error('Enter your Mobile Number or Gmail ID.');
-    if (id.type === 'invalid') throw new Error('Enter a valid 10-digit mobile number or Gmail/email address.');
+    if (id.type === 'empty') throw new Error('Enter your 10-digit Mobile Number for SMS OTP.');
+    if (id.type === 'email') {
+      throw new Error('Firebase OTP uses Mobile SMS. For Gmail ID, please use Password login (or click "Forgot?" to get an email link).');
+    }
+    if (id.type === 'invalid') throw new Error('Enter a valid 10-digit mobile number (e.g. 9876543210).');
+    if (!ensureFirebase()) throw new Error('Firebase SDK is still loading. Please retry.');
 
-    useRemember = !!remember;
-    const sb = getClient(useRemember);
-    if (!sb) throw new Error('Auth service is still loading. Please check internet connection and retry.');
-
-    const redirectTo = w.location.origin + w.location.pathname;
-    const params = id.type === 'email'
-      ? { email: id.value, options: { shouldCreateUser: true, emailRedirectTo: redirectTo } }
-      : { phone: id.value, options: { shouldCreateUser: false } };
-
-    const { error } = await sb.auth.signInWithOtp(params);
-    if (error) throw new Error(friendlyError(error));
-    return id;
+    await setPersistence(remember);
+    try {
+      const verifier = ensureRecaptcha();
+      confirmationResult = await auth.signInWithPhoneNumber(id.value, verifier);
+      return id;
+    } catch (err) {
+      try { recaptchaVerifier?.clear(); } catch (e) {}
+      recaptchaVerifier = null;
+      throw new Error(friendlyError(err));
+    }
   }
 
   async function verifyOtp(rawId, token, remember = false) {
-    const id = normalizeIdentifier(rawId);
     const code = String(token || '').replace(/\D/g, '');
-    if (code.length < 6) throw new Error('Enter the 6-digit OTP code.');
+    if (code.length < 6) throw new Error('Enter the 6-digit SMS OTP code.');
+    if (!confirmationResult) throw new Error('Please click "Send OTP" first.');
+    if (!ensureFirebase()) throw new Error('Firebase SDK is still loading.');
 
-    useRemember = !!remember;
-    const sb = getClient(useRemember);
-    if (!sb) throw new Error('Auth service is still loading.');
-
-    const params = id.type === 'email'
-      ? { email: id.value, token: code, type: 'email' }
-      : { phone: id.value, token: code, type: 'sms' };
-
-    const { data, error } = await sb.auth.verifyOtp(params);
-    if (error) throw new Error(friendlyError(error));
-
-    activeSession = data.session;
-    activeProfile = await fetchProfile(sb, data.user);
-    logAuthEvent(sb, data.user.id, 'LOGIN', id.value, id.type + '_otp');
-    return { session: activeSession, profile: activeProfile, user: data.user };
+    await setPersistence(remember);
+    try {
+      const cred = await confirmationResult.confirm(code);
+      activeUser = cred.user;
+      activeProfile = await fetchProfile(cred.user);
+      logAuthEvent(cred.user.uid, 'LOGIN', cred.user.phoneNumber || rawId, 'phone_otp');
+      confirmationResult = null;
+      return { user: cred.user, profile: activeProfile };
+    } catch (err) {
+      throw new Error(friendlyError(err));
+    }
   }
 
   async function signUp({ name, phone, email, password, role, remember = false }) {
@@ -230,89 +280,82 @@
     const phoneObj = cleanPhoneRaw ? normalizeIdentifier(cleanPhoneRaw) : { type: 'empty', value: '' };
 
     if (!cleanName) throw new Error('Enter your full name.');
-    if (!cleanEmail && phoneObj.type === 'empty') throw new Error('Enter your Gmail ID or Mobile Number.');
-    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) throw new Error('Enter a valid email / Gmail address.');
+    if (!cleanEmail) throw new Error('Enter your Gmail / email address.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) throw new Error('Enter a valid Gmail / email address.');
     if (phoneObj.type === 'invalid') throw new Error('Enter a valid 10-digit mobile number.');
     if (!password || password.length < 6) throw new Error('Password must be at least 6 characters.');
+    if (!ensureFirebase()) throw new Error('Firebase SDK is still loading. Please retry.');
 
-    useRemember = !!remember;
-    const sb = getClient(useRemember);
-    if (!sb) throw new Error('Auth service is still loading. Please check internet connection and retry.');
-
-    const safeRole = ['admin', 'hr', 'planning', 'user'].includes(role) ? role : 'user';
-    const meta = {
-      full_name: cleanName,
-      phone: phoneObj.type === 'phone' ? phoneObj.value : '',
-      requested_role: safeRole
-    };
-
-    const redirectTo = w.location.origin + w.location.pathname;
-    const payload = cleanEmail
-      ? { email: cleanEmail, password, options: { data: meta, emailRedirectTo: redirectTo } }
-      : { phone: phoneObj.value, password, options: { data: meta } };
-
-    const { data, error } = await sb.auth.signUp(payload);
-    if (error) throw new Error(friendlyError(error));
-
-    // Supabase returns empty identities array when email is already registered (silent repeated signup)
-    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-      throw new Error('This Gmail ID is already registered! Switch to "Sign In" tab and log in (or use "Forgot?" to reset password).');
+    await setPersistence(remember);
+    try {
+      const cred = await auth.createUserWithEmailAndPassword(cleanEmail, password);
+      await cred.user.updateProfile({ displayName: cleanName });
+      const safeRole = ['admin', 'hr', 'planning', 'user'].includes(role) ? role : 'user';
+      const now = new Date().toISOString();
+      const profileDoc = {
+        uid: cred.user.uid,
+        full_name: cleanName,
+        email: cleanEmail,
+        phone: phoneObj.type === 'phone' ? phoneObj.value : null,
+        role: safeRole,
+        designation: '',
+        created_at: now,
+        updated_at: now
+      };
+      if (db) {
+        try { await db.collection('profiles').doc(cred.user.uid).set(profileDoc); } catch (e) {}
+      }
+      activeUser = cred.user;
+      activeProfile = { ...profileDoc, id: cred.user.uid };
+      logAuthEvent(cred.user.uid, 'SIGNUP', cleanEmail, 'email_password');
+      return { needsConfirm: false, user: cred.user, profile: activeProfile };
+    } catch (err) {
+      throw new Error(friendlyError(err));
     }
-
-    if (data.session && data.user) {
-      activeSession = data.session;
-      activeProfile = await fetchProfile(sb, data.user);
-      logAuthEvent(sb, data.user.id, 'SIGNUP', cleanEmail || phoneObj.value, 'password');
-      return { needsConfirm: false, session: activeSession, profile: activeProfile, user: data.user };
-    }
-    return { needsConfirm: true, email: cleanEmail || phoneObj.value };
   }
 
   async function resetPassword(rawId) {
     const id = normalizeIdentifier(rawId);
-    if (id.type !== 'email') throw new Error('Enter your registered Gmail / email address to reset password.');
-    const sb = getClient(false);
-    if (!sb) throw new Error('Auth service is still loading.');
-    const { error } = await sb.auth.resetPasswordForEmail(id.value, {
-      redirectTo: w.location.origin + w.location.pathname
-    });
-    if (error) throw new Error(friendlyError(error));
-    return id.value;
+    if (id.type !== 'email' || id.isCode) {
+      throw new Error('Enter your registered Gmail / email address to receive a password reset link.');
+    }
+    if (!ensureFirebase()) throw new Error('Firebase SDK is still loading.');
+    try {
+      await auth.sendPasswordResetEmail(id.value);
+      return id.value;
+    } catch (err) {
+      throw new Error(friendlyError(err));
+    }
   }
 
   async function changePassword(newPassword) {
     const pw = String(newPassword || '');
     if (pw.length < 6) throw new Error('New password must be at least 6 characters.');
-    const sb = getClient(useRemember);
-    if (!sb || !activeSession?.user) throw new Error('Please sign in first to change your password.');
-    const { data, error } = await sb.auth.updateUser({ password: pw });
-    if (error) throw new Error(friendlyError(error));
-    logAuthEvent(sb, activeSession.user.id, 'PASSWORD_CHANGE', activeProfile?.email || activeProfile?.phone || '', 'settings');
-    return data.user;
+    if (!ensureFirebase() || !auth.currentUser) throw new Error('Please sign in first to change your password.');
+    try {
+      await auth.currentUser.updatePassword(pw);
+      logAuthEvent(auth.currentUser.uid, 'PASSWORD_CHANGE', activeProfile?.email || activeProfile?.phone || '', 'settings');
+      return auth.currentUser;
+    } catch (err) {
+      throw new Error(friendlyError(err));
+    }
   }
 
   async function signOut() {
-    const sb = getClient(useRemember);
-    if (sb && activeSession?.user) {
-      await logAuthEvent(sb, activeSession.user.id, 'LOGOUT', activeProfile?.email || activeProfile?.phone || '', 'manual');
+    if (ensureFirebase()) {
+      if (auth.currentUser) {
+        await logAuthEvent(auth.currentUser.uid, 'LOGOUT', activeProfile?.email || activeProfile?.phone || '', 'manual');
+      }
+      try { await auth.signOut(); } catch (e) {}
     }
-    for (const rem of [false, true]) {
-      try {
-        const c = getClient(rem);
-        if (c) await c.auth.signOut();
-      } catch (e) {}
-    }
-    activeSession = null;
+    activeUser = null;
     activeProfile = null;
-    try {
-      w.sessionStorage.removeItem('ms-auth-session-temp');
-      w.localStorage.removeItem('ms-auth-session-persist');
-    } catch (e) {}
+    confirmationResult = null;
   }
 
   HR.auth = {
-    URL: SUPABASE_URL,
-    KEY: SUPABASE_PUBLISHABLE_KEY,
+    PROVIDER: 'firebase',
+    PROJECT_ID: FIREBASE_CONFIG.projectId,
     normalizeIdentifier,
     restoreSession,
     signInWithPassword,
@@ -323,7 +366,7 @@
     changePassword,
     signOut,
     getProfile: () => activeProfile,
-    getSession: () => activeSession,
-    isReady: () => !!(w.supabase && w.supabase.createClient)
+    getSession: () => activeUser,
+    isReady: () => ensureFirebase()
   };
 })(window);
