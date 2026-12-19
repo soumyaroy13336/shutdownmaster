@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=2.2">
+<link rel="stylesheet" href="css/styles.css?v=3.0">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -1272,6 +1272,15 @@
       <button class="ib" id="cfg-close" type="button" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
     </div>
     <div class="modal-bd">
+      <div id="cfg-acct-box" class="cfg-acct-box">
+        <div class="cfg-acct-info">
+          <strong id="cfg-acct-name">Not signed in</strong>
+          <small class="mu" id="cfg-acct-id">-</small>
+        </div>
+        <span class="pl ok" id="cfg-acct-role">User</span>
+        <button class="bt o s" id="cfg-signout" type="button">Sign Out</button>
+      </div>
+      <hr style="border:0;border-top:1px solid var(--ln);margin:12px 0">
       <p class="sub" style="margin-bottom:12px">Customize the optional company name and address shown on PDF reports and joining forms (left blank by default).</p>
       <label class="fl" style="margin-bottom:10px">Company Name<input type="text" id="cfg-co-n" placeholder="Enter company name (optional)"></label>
       <label class="fl" style="margin-bottom:14px">Registered Address<textarea id="cfg-co-a" rows="3" placeholder="Enter registered address (optional)"></textarea></label>
@@ -1534,29 +1543,104 @@
 
     <div class="lw-right">
       <div class="lw-right-inner">
-        <div class="lw-brand-name">Shutdown Planning</div>
-        <h2 id="lw-title">Welcome Back!</h2>
-        <p class="lw-sub">Enter your name and select your workspace role to continue.</p>
+        <div class="lw-brand-name">Shutdown Planning &middot; Secure Access</div>
+        <h2 id="lw-title">Welcome Back</h2>
+        <p class="lw-sub" id="lw-sub">Sign in with your Mobile Number or Gmail ID.</p>
 
+        <div class="lw-tabs" role="tablist">
+          <button type="button" class="lw-tab on" id="lw-tab-in" data-lwmode="signin">Sign In</button>
+          <button type="button" class="lw-tab" id="lw-tab-up" data-lwmode="signup">Sign Up</button>
+        </div>
+
+        <!-- SIGN IN FORM (Password OR OTP) -->
         <form id="lw-form" class="lw-form" novalidate>
-          <label class="lw-field">
-            <span>User Name</span>
-            <input type="text" id="lw-name" autocomplete="name" placeholder="Enter your name" required>
-          </label>
+          <div class="lw-method-row">
+            <button type="button" class="lw-method on" id="lw-m-pw" data-lwmethod="password">Password</button>
+            <button type="button" class="lw-method" id="lw-m-otp" data-lwmethod="otp">OTP Code</button>
+          </div>
 
           <label class="lw-field">
-            <span>Role</span>
-            <select id="lw-role">
-              <option value="admin">Administrator</option>
-              <option value="hr">HR / Payroll</option>
-              <option value="planning">Planning / QC</option>
-              <option value="user">User</option>
-            </select>
+            <span class="lw-lbl-row"><span>Mobile Number or Gmail ID</span><em id="lw-id-badge" hidden></em></span>
+            <input type="text" id="lw-id" autocomplete="username" placeholder="e.g. 9876543210 or name@gmail.com" required>
           </label>
 
-          <button type="submit" class="lw-btn" id="lw-submit">Login Now</button>
-          <p class="ms" id="lw-msg" role="status"></p>
+          <div id="lw-pw-wrap">
+            <label class="lw-field">
+              <span class="lw-lbl-row">
+                <span>Password</span>
+                <button type="button" class="lw-link" id="lw-forgot">Forgot?</button>
+              </span>
+              <div class="lw-pw-box">
+                <input type="password" id="lw-pw" autocomplete="current-password" placeholder="Enter your password">
+                <button type="button" class="lw-eye" id="lw-pw-eye" aria-label="Toggle password visibility">Show</button>
+              </div>
+            </label>
+          </div>
+
+          <div id="lw-otp-wrap" hidden>
+            <div class="lw-otp-actions" id="lw-otp-send-row">
+              <button type="button" class="lw-btn alt" id="lw-otp-send">Send OTP</button>
+            </div>
+            <div id="lw-otp-verify-row" hidden>
+              <label class="lw-field">
+                <span class="lw-lbl-row">
+                  <span>Enter 6-digit OTP</span>
+                  <button type="button" class="lw-link" id="lw-otp-resend">Resend OTP</button>
+                </span>
+                <input type="text" id="lw-otp-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="------">
+              </label>
+            </div>
+          </div>
+
+          <label class="lw-rem">
+            <input type="checkbox" id="lw-rem">
+            <span>Keep me signed in on this device</span>
+          </label>
+
+          <button type="submit" class="lw-btn" id="lw-submit">Sign In</button>
         </form>
+
+        <!-- SIGN UP FORM -->
+        <form id="lw-signup-form" class="lw-form" hidden novalidate>
+          <label class="lw-field">
+            <span>Full Name</span>
+            <input type="text" id="su-name" autocomplete="name" placeholder="Enter your full name" required>
+          </label>
+
+          <div class="lw-two">
+            <label class="lw-field">
+              <span>Mobile Number</span>
+              <input type="tel" id="su-phone" autocomplete="tel" placeholder="+91 9876543210">
+            </label>
+            <label class="lw-field">
+              <span>Role</span>
+              <select id="su-role">
+                <option value="user">User (View Only)</option>
+                <option value="planning">Planning / QC</option>
+                <option value="hr">HR / Payroll</option>
+                <option value="admin">Administrator</option>
+              </select>
+            </label>
+          </div>
+
+          <label class="lw-field">
+            <span>Gmail / Email ID</span>
+            <input type="email" id="su-email" autocomplete="email" placeholder="name@gmail.com" required>
+          </label>
+
+          <label class="lw-field">
+            <span>Create Password</span>
+            <div class="lw-pw-box">
+              <input type="password" id="su-pw" autocomplete="new-password" placeholder="Minimum 6 characters" required>
+              <button type="button" class="lw-eye" id="su-pw-eye" aria-label="Toggle password visibility">Show</button>
+            </div>
+          </label>
+
+          <button type="submit" class="lw-btn" id="su-submit">Create Account</button>
+        </form>
+
+        <p class="ms" id="lw-msg" role="status"></p>
+        <p class="lw-sec-note">Protected by Supabase Auth &amp; Postgres RLS</p>
       </div>
     </div>
   </section>
@@ -1658,7 +1742,9 @@
 <script src="js/lib/jspdf.umd.min.js" defer></script>
 <script src="js/lib/jspdf.plugin.autotable.min.js" defer></script>
 
-<script src="js/core/utils.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" defer></script>
+<script src="js/core/utils.js?v=3.0" defer></script>
+<script src="js/core/auth.js?v=3.0" defer></script>
 <script src="js/core/exports.js?v=2.2" defer></script>
 <script src="js/core/data-engine.js" defer></script>
 
@@ -1681,6 +1767,6 @@
 <script src="js/modules/uan.js" defer></script>
 <script src="js/modules/qr-audit.js" defer></script>
 <script src="js/modules/att-calendar.js?v=2.2" defer></script>
-<script src="js/app.js?v=2.2" defer></script>
+<script src="js/app.js?v=3.0" defer></script>
 </body>
 </html>

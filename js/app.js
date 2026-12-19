@@ -33,16 +33,27 @@
     if (bd) bd.hidden = true;
   }
 
-  function isViewAllowedForRole() {
-    return true;
+  const ROLE_ACCESS = {
+    admin: null, // Full access to every module
+    hr: new Set(['home', 'employee360', 'directory', 'uan', 'joining', 'attendance', 'att-calendar', 'payroll', 'register', 'accounts', 'qr-audit', 'payslip', 'fooding', 'compliance']),
+    planning: new Set(['home', 'analyzer', 'summary', 'export', 'farmate', 'fooding', 'directory', 'employee360', 'attendance', 'att-calendar', 'planning', 'budget', 'compliance', 'cleaner']),
+    user: new Set(['home', 'employee360', 'directory', 'att-calendar'])
+  };
+
+  function isViewAllowedForRole(v) {
+    const role = HR.getRole ? HR.getRole() : 'user';
+    const allow = ROLE_ACCESS[role];
+    if (allow === null) return true;
+    return allow ? allow.has(v) : v === 'home';
   }
 
   function renderSidebarProfile() {
     const prof = HR.getUserProfile?.();
-    const role = HR.getRole ? HR.getRole() : 'admin';
+    const role = HR.getRole ? HR.getRole() : 'user';
     const roleLabel = HR.ROLES?.[role] || 'User';
     const name = prof?.name || 'Guest User';
-    const desig = prof?.designation || roleLabel;
+    const contact = prof?.email || prof?.phone || '';
+    const desig = prof?.designation || contact || roleLabel;
     const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'U';
     const loginTime = prof?.loginAt ? new Date(prof.loginAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Active session';
     const projName = HR.D?.projectName || 'Local Workspace';
@@ -50,21 +61,51 @@
     if ($('#sd-prof-initials')) $('#sd-prof-initials').textContent = initials;
     if ($('#sd-prof-name')) $('#sd-prof-name').textContent = name;
     if ($('#sd-prof-role')) $('#sd-prof-role').textContent = roleLabel;
-    if ($('#sd-prof-desig')) $('#sd-prof-desig').textContent = prof?.designation ? prof.designation : 'Online';
+    if ($('#sd-prof-desig')) $('#sd-prof-desig').textContent = contact ? contact : 'Online';
     if ($('#sd-menu-name')) $('#sd-menu-name').textContent = name;
     if ($('#sd-menu-desig')) $('#sd-menu-desig').textContent = `${roleLabel} \u00B7 ${desig}`;
     if ($('#sd-menu-time')) $('#sd-menu-time').textContent = `Signed in: ${loginTime}`;
     if ($('#sd-menu-proj')) $('#sd-menu-proj').textContent = `Project: ${projName}`;
+
+    // Also mirror into Settings Account box
+    if ($('#cfg-acct-name')) $('#cfg-acct-name').textContent = name;
+    if ($('#cfg-acct-id')) $('#cfg-acct-id').textContent = contact || 'Signed in';
+    if ($('#cfg-acct-role')) $('#cfg-acct-role').textContent = roleLabel;
   }
 
   function applyRoleUI(role) {
     if ($('#role-view')) $('#role-view').value = role;
+    const allow = ROLE_ACCESS[role];
+    const maskPii = role === 'user' || role === 'planning';
+
     HR.$$('.nv[data-go]').forEach((a) => {
-      a.classList.remove('role-hidden');
+      const target = a.dataset.go;
+      const ok = allow === null || (allow && allow.has(target));
+      a.classList.toggle('role-hidden', !ok);
     });
-    if ($('#dir-mask')) $('#dir-mask').disabled = false;
-    if ($('#e360-mask')) $('#e360-mask').disabled = false;
-    if ($('#fm-mask')) $('#fm-mask').disabled = false;
+    // Hide empty sidebar section headers when all links under them are hidden
+    HR.$$('.sd-scroll .ng').forEach((hd) => {
+      let el = hd.nextElementSibling;
+      let anyVisible = false;
+      while (el && !el.classList.contains('ng')) {
+        if (el.classList.contains('nv') && !el.classList.contains('role-hidden')) anyVisible = true;
+        el = el.nextElementSibling;
+      }
+      hd.classList.toggle('role-hidden', !anyVisible);
+    });
+
+    if ($('#dir-mask')) {
+      if (maskPii) $('#dir-mask').checked = true;
+      $('#dir-mask').disabled = maskPii;
+    }
+    if ($('#e360-mask')) {
+      if (maskPii) $('#e360-mask').checked = true;
+      $('#e360-mask').disabled = maskPii;
+    }
+    if ($('#fm-mask')) {
+      if (maskPii) $('#fm-mask').checked = true;
+      $('#fm-mask').disabled = maskPii;
+    }
     renderSidebarProfile();
     HR.directory?.refresh?.();
     HR.employee360?.refresh?.();
@@ -83,8 +124,10 @@
   function route(v) {
     if (!MV[v]) v = 'home';
     if (!isViewAllowedForRole(v)) {
+      const rLabel = HR.ROLES?.[HR.getRole?.()] || 'User';
+      HR.toast(`"${TT[v] || v}" is restricted for role: ${rLabel}`, 'er');
+      HR.say('#m1', `"${TT[v] || v}" is restricted for your account role (${rLabel}).`, 1);
       v = 'home';
-      HR.say('#m1', 'Supervisor Role View restricts financial & payout pages in this browser. Switch Role View in top bar for Admin / Accounts.', 1);
       try { w.location.hash = 'home'; } catch (e) {}
     } else if (!NO_MASTER_REQUIRED.has(v) && !HR.D) {
       v = 'home';
@@ -181,8 +224,8 @@
       ['Work Order', !!wo && wo !== '-']
     ];
 
-    const isSup = HR.getRole && HR.getRole() === 'supervisor';
-    const maskDef = isSup || $('#dir-mask')?.checked;
+    const roleCur = HR.getRole ? HR.getRole() : 'user';
+    const maskDef = roleCur === 'user' || roleCur === 'planning' || $('#dir-mask')?.checked;
     const kv = (lbl, val) => `<tr><td style="width:42%;color:var(--mu)">${HR.E(lbl)}</td><td><b>${HR.E(val || '-')}</b></td></tr>`;
 
     $('#ed-body').innerHTML = `
@@ -647,38 +690,237 @@
     });
   }
 
+  let lwMode = 'signin';
+  let lwMethod = 'password';
+  let lwOtpSent = false;
+  let lwResendTimer = null;
+
+  function setAuthMsg(msg, isErr = 0) {
+    HR.say('#lw-msg', msg, isErr);
+  }
+
+  function applyAuthUser(res, toastLabel) {
+    const p = res?.profile || {};
+    const u = res?.user || {};
+    const role = HR.ROLES?.[p.role] ? p.role : 'user';
+    const name = p.full_name || u.user_metadata?.full_name || u.email?.split('@')[0] || u.phone || 'User';
+    HR.setUserProfile({
+      name,
+      email: p.email || u.email || '',
+      phone: p.phone || u.phone || '',
+      designation: p.designation || '',
+      role,
+      loginAt: new Date().toISOString()
+    });
+    if ($('#login-wizard')) $('#login-wizard').hidden = true;
+    applyRoleUI(role);
+    const curView = w.location.hash.slice(1) || 'home';
+    route(isViewAllowedForRole(curView) ? curView : 'home');
+    if (toastLabel) HR.toast(`${toastLabel}: ${name} (${HR.ROLES[role]})`, 'ok');
+  }
+
   function openLoginWizard(prefillOnly = false) {
     const wiz = $('#login-wizard');
     if (!wiz) return;
-    const prof = HR.getUserProfile?.();
-    const activeRole = prof?.role || HR.getRole?.() || 'admin';
-    if ($('#lw-name')) $('#lw-name').value = prof?.name || '';
-    if ($('#lw-role')) $('#lw-role').value = HR.ROLES?.[activeRole] ? activeRole : 'admin';
-    if ($('#lw-msg')) $('#lw-msg').textContent = '';
+    setAuthMsg('');
+    lwOtpSent = false;
+    if ($('#lw-otp-verify-row')) $('#lw-otp-verify-row').hidden = true;
+    if ($('#lw-otp-send-row')) $('#lw-otp-send-row').hidden = false;
+    if ($('#lw-otp-code')) $('#lw-otp-code').value = '';
+    if ($('#lw-submit')) $('#lw-submit').textContent = lwMethod === 'otp' ? 'Verify & Sign In' : 'Sign In';
     wiz.hidden = false;
     if (!prefillOnly) closeSide();
-    setTimeout(() => $('#lw-name')?.focus(), 40);
+    setTimeout(() => $('#lw-id')?.focus(), 40);
   }
 
   function initLoginAndProfile() {
+    const syncAuthMode = () => {
+      const isUp = lwMode === 'signup';
+      $('#lw-tab-in')?.classList.toggle('on', !isUp);
+      $('#lw-tab-up')?.classList.toggle('on', isUp);
+      if ($('#lw-form')) $('#lw-form').hidden = isUp;
+      if ($('#lw-signup-form')) $('#lw-signup-form').hidden = !isUp;
+      if ($('#lw-title')) $('#lw-title').textContent = isUp ? 'Create Account' : 'Welcome Back';
+      if ($('#lw-sub')) $('#lw-sub').textContent = isUp
+        ? 'Register securely with your Mobile Number, Gmail ID & Role.'
+        : 'Sign in with your Mobile Number or Gmail ID.';
+      setAuthMsg('');
+    };
+
+    const syncMethod = () => {
+      const isOtp = lwMethod === 'otp';
+      $('#lw-m-pw')?.classList.toggle('on', !isOtp);
+      $('#lw-m-otp')?.classList.toggle('on', isOtp);
+      if ($('#lw-pw-wrap')) $('#lw-pw-wrap').hidden = isOtp;
+      if ($('#lw-otp-wrap')) $('#lw-otp-wrap').hidden = !isOtp;
+      if ($('#lw-submit')) {
+        $('#lw-submit').hidden = isOtp && !lwOtpSent;
+        $('#lw-submit').textContent = isOtp ? 'Verify & Sign In' : 'Sign In';
+      }
+      setAuthMsg('');
+    };
+
+    const startResendCountdown = () => {
+      const btn = $('#lw-otp-resend');
+      if (!btn) return;
+      clearInterval(lwResendTimer);
+      let secs = 30;
+      btn.disabled = true;
+      btn.textContent = `Resend (${secs}s)`;
+      lwResendTimer = setInterval(() => {
+        secs--;
+        if (secs <= 0) {
+          clearInterval(lwResendTimer);
+          btn.disabled = false;
+          btn.textContent = 'Resend OTP';
+        } else {
+          btn.textContent = `Resend (${secs}s)`;
+        }
+      }, 1000);
+    };
+
+    $('#lw-tab-in')?.addEventListener('click', () => { lwMode = 'signin'; syncAuthMode(); syncMethod(); });
+    $('#lw-tab-up')?.addEventListener('click', () => { lwMode = 'signup'; syncAuthMode(); });
+    $('#lw-m-pw')?.addEventListener('click', () => { lwMethod = 'password'; syncMethod(); });
+    $('#lw-m-otp')?.addEventListener('click', () => { lwMethod = 'otp'; syncMethod(); });
+
+    // Live identifier type badge (Phone vs Gmail/Email)
+    $('#lw-id')?.addEventListener('input', () => {
+      const b = $('#lw-id-badge');
+      if (!b || !HR.auth) return;
+      const info = HR.auth.normalizeIdentifier($('#lw-id').value);
+      if (info.type === 'email') { b.textContent = 'Email'; b.hidden = false; }
+      else if (info.type === 'phone') { b.textContent = info.value; b.hidden = false; }
+      else { b.hidden = true; }
+    });
+
+    // Show/hide password toggles
+    [['#lw-pw-eye', '#lw-pw'], ['#su-pw-eye', '#su-pw']].forEach(([btnSel, inpSel]) => {
+      $(btnSel)?.addEventListener('click', () => {
+        const inp = $(inpSel);
+        if (!inp) return;
+        const show = inp.type === 'password';
+        inp.type = show ? 'text' : 'password';
+        $(btnSel).textContent = show ? 'Hide' : 'Show';
+      });
+    });
+
+    // Send OTP (Email or Phone)
+    const doSendOtp = async () => {
+      const rawId = $('#lw-id')?.value || '';
+      const rem = !!$('#lw-rem')?.checked;
+      const btn = $('#lw-otp-send');
+      if (btn) { btn.disabled = true; btn.textContent = 'Sending...'; }
+      setAuthMsg('Sending OTP code...', 0);
+      try {
+        const sentTo = await HR.auth.sendOtp(rawId, rem);
+        lwOtpSent = true;
+        if ($('#lw-otp-send-row')) $('#lw-otp-send-row').hidden = true;
+        if ($('#lw-otp-verify-row')) $('#lw-otp-verify-row').hidden = false;
+        if ($('#lw-submit')) { $('#lw-submit').hidden = false; $('#lw-submit').textContent = 'Verify & Sign In'; }
+        startResendCountdown();
+        setAuthMsg(
+          sentTo.type === 'email'
+            ? `OTP code sent to ${sentTo.value}. Check your Gmail inbox (and Spam).`
+            : `SMS OTP sent to ${sentTo.value}.`,
+          0
+        );
+        $('#lw-otp-code')?.focus();
+      } catch (err) {
+        setAuthMsg(err.message || 'Could not send OTP.', 1);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Send OTP'; }
+      }
+    };
+    $('#lw-otp-send')?.addEventListener('click', doSendOtp);
+    $('#lw-otp-resend')?.addEventListener('click', doSendOtp);
+
+    // Forgot Password (Email)
+    $('#lw-forgot')?.addEventListener('click', async () => {
+      const rawId = $('#lw-id')?.value || '';
+      setAuthMsg('Sending password reset link...', 0);
+      try {
+        const email = await HR.auth.resetPassword(rawId);
+        setAuthMsg(`Password reset email sent to ${email}. Check your inbox.`, 0);
+      } catch (err) {
+        setAuthMsg(err.message || 'Could not send reset email.', 1);
+      }
+    });
+
+    // Sign In Form submit (Password or Verify OTP)
     const form = $('#lw-form');
     if (form) {
-      form.onsubmit = (e) => {
+      form.onsubmit = async (e) => {
         e.preventDefault();
-        const name = ($('#lw-name')?.value || '').trim();
-        if (!name) {
-          HR.say('#lw-msg', 'Please enter your name.', 1);
-          $('#lw-name')?.focus();
-          return;
+        const rawId = $('#lw-id')?.value || '';
+        const rem = !!$('#lw-rem')?.checked;
+        const subBtn = $('#lw-submit');
+        if (subBtn) { subBtn.disabled = true; subBtn.textContent = 'Please wait...'; }
+        setAuthMsg('');
+        try {
+          let res;
+          if (lwMethod === 'otp') {
+            res = await HR.auth.verifyOtp(rawId, $('#lw-otp-code')?.value || '', rem);
+          } else {
+            res = await HR.auth.signInWithPassword(rawId, $('#lw-pw')?.value || '', rem);
+          }
+          if ($('#lw-pw')) $('#lw-pw').value = '';
+          applyAuthUser(res, 'Signed in');
+        } catch (err) {
+          setAuthMsg(err.message || 'Sign in failed.', 1);
+        } finally {
+          if (subBtn) {
+            subBtn.disabled = false;
+            subBtn.textContent = lwMethod === 'otp' ? 'Verify & Sign In' : 'Sign In';
+          }
         }
-        const roleVal = $('#lw-role')?.value || 'admin';
-        const role = HR.ROLES?.[roleVal] ? roleVal : 'admin';
-        HR.setUserProfile({ name, role, loginAt: new Date().toISOString() });
-        $('#login-wizard').hidden = true;
-        renderSidebarProfile();
-        HR.toast(`Signed in as ${name} (${HR.ROLES[role]})`, 'ok');
       };
     }
+
+    // Sign Up Form submit
+    const suForm = $('#lw-signup-form');
+    if (suForm) {
+      suForm.onsubmit = async (e) => {
+        e.preventDefault();
+        const btn = $('#su-submit');
+        if (btn) { btn.disabled = true; btn.textContent = 'Creating...'; }
+        setAuthMsg('');
+        try {
+          const res = await HR.auth.signUp({
+            name: $('#su-name')?.value || '',
+            phone: $('#su-phone')?.value || '',
+            email: $('#su-email')?.value || '',
+            password: $('#su-pw')?.value || '',
+            role: $('#su-role')?.value || 'user',
+            remember: !!$('#lw-rem')?.checked
+          });
+          if (res.needsConfirm) {
+            setAuthMsg(`Account created! Please verify ${res.email} from your Gmail inbox, then sign in.`, 0);
+            lwMode = 'signin';
+            syncAuthMode();
+            syncMethod();
+            if ($('#lw-id')) $('#lw-id').value = res.email;
+          } else {
+            applyAuthUser(res, 'Account created');
+          }
+        } catch (err) {
+          setAuthMsg(err.message || 'Could not create account.', 1);
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = 'Create Account'; }
+        }
+      };
+    }
+
+    const doSignOut = async () => {
+      if (profMenu) profMenu.hidden = true;
+      if (profBtn) profBtn.setAttribute('aria-expanded', 'false');
+      if ($('#cfg-modal')) $('#cfg-modal').hidden = true;
+      await HR.auth?.signOut?.();
+      HR.logoutUser?.();
+      renderSidebarProfile();
+      openLoginWizard(false);
+      HR.toast('Signed out securely', 'ok');
+    };
 
     const profBtn = $('#sd-prof-btn');
     const profMenu = $('#sd-prof-menu');
@@ -701,20 +943,18 @@
     $('#sd-prof-edit')?.addEventListener('click', () => {
       if (profMenu) profMenu.hidden = true;
       if (profBtn) profBtn.setAttribute('aria-expanded', 'false');
-      openLoginWizard(true);
+      $('#cfg-open')?.click();
     });
     $('#sd-prof-audit')?.addEventListener('click', () => {
       if (profMenu) profMenu.hidden = true;
       if (profBtn) profBtn.setAttribute('aria-expanded', 'false');
       $('#audit-open')?.click();
     });
-    $('#sd-prof-logout')?.addEventListener('click', () => {
-      if (profMenu) profMenu.hidden = true;
-      if (profBtn) profBtn.setAttribute('aria-expanded', 'false');
-      HR.logoutUser?.();
-      renderSidebarProfile();
-      openLoginWizard(false);
-    });
+    $('#sd-prof-logout')?.addEventListener('click', doSignOut);
+    $('#cfg-signout')?.addEventListener('click', doSignOut);
+
+    syncAuthMode();
+    syncMethod();
   }
 
   async function boot() {
@@ -775,8 +1015,19 @@
 
     // Auto-restore cached Master Sheet from IndexedDB if present
     await HR.restoreCachedMaster();
-    route(w.location.hash.slice(1) || 'home');
-    if (!HR.isLoggedIn?.()) {
+
+    // Restore Supabase Auth session (verified database role)
+    let authed = null;
+    try {
+      if (HR.auth?.restoreSession) {
+        authed = await HR.auth.restoreSession();
+      }
+    } catch (e) {}
+
+    if (authed) {
+      applyAuthUser(authed, '');
+    } else {
+      route('home');
       openLoginWizard(false);
     }
   }
