@@ -22,6 +22,17 @@
     { id: 'space', name: 'Space', sub: 'Nebula & starfield', mode: 'dark', accent: '#a78bfa', grad: 'linear-gradient(135deg,#090915,#1e1b4b 55%,#3b0764)' }
   ];
 
+  const PHOTO_WALLPAPERS = [
+    { id: 'img-gta6', name: 'GTA-6 Vice', src: 'assets/wallpapers/wp-gta6.jpg', accent: '#f472b6' },
+    { id: 'img-anime', name: 'Anime Sky', src: 'assets/wallpapers/wp-anime.jpg', accent: '#f9a8d4' },
+    { id: 'img-nfs', name: 'Night Highway', src: 'assets/wallpapers/wp-nfs.jpg', accent: '#38bdf8' },
+    { id: 'img-nature', name: 'Misty Peaks', src: 'assets/wallpapers/wp-nature.jpg', accent: '#6ee7b7' },
+    { id: 'img-sea', name: 'Moonlit Sea', src: 'assets/wallpapers/wp-sea.jpg', accent: '#67e8f9' },
+    { id: 'img-volcano', name: 'Volcano Night', src: 'assets/wallpapers/wp-volcano.jpg', accent: '#fb923c' },
+    { id: 'img-desert', name: 'Desert Dunes', src: 'assets/wallpapers/wp-desert.jpg', accent: '#fbbf24' },
+    { id: 'img-space', name: 'Deep Space', src: 'assets/wallpapers/wp-space.jpg', accent: '#a78bfa' }
+  ];
+
   let STATE = loadState();
   let customUrl = null;
   let customKind = ''; // 'image' | 'video'
@@ -358,10 +369,20 @@
       if (layer) layer.hidden = false;
 
       const isCustom = STATE.theme === 'custom' && customUrl;
-      if (cEl) cEl.hidden = isCustom;
+      const photoMeta = PHOTO_WALLPAPERS.find((p) => p.id === STATE.theme) || null;
+      const showCanvas = !isCustom && !photoMeta;
+
+      if (cEl) cEl.hidden = !showCanvas;
       if (imgEl) {
-        imgEl.hidden = !(isCustom && customKind === 'image');
-        if (!imgEl.hidden) imgEl.src = customUrl;
+        if (isCustom && customKind === 'image') {
+          imgEl.hidden = false;
+          imgEl.src = customUrl;
+        } else if (photoMeta) {
+          imgEl.hidden = false;
+          imgEl.src = photoMeta.src;
+        } else {
+          imgEl.hidden = true;
+        }
       }
       if (vidEl) {
         vidEl.hidden = !(isCustom && customKind === 'video');
@@ -380,8 +401,8 @@
       if (imgEl) imgEl.style.filter = `blur(${STATE.blur}px)`;
       if (vidEl) vidEl.style.filter = `blur(${STATE.blur}px)`;
 
-      // Accent color tint per theme
-      const meta = THEMES.find((t) => t.id === STATE.theme);
+      // Accent color tint per theme or photo wallpaper
+      const meta = THEMES.find((t) => t.id === STATE.theme) || photoMeta;
       if (meta?.accent) {
         root.style.setProperty('--pr', meta.accent);
         root.style.setProperty('--ac', meta.accent);
@@ -390,7 +411,7 @@
         root.style.removeProperty('--ac');
       }
 
-      if (!isCustom) startLoop();
+      if (showCanvas) startLoop();
       else if (rafId) { w.cancelAnimationFrame(rafId); rafId = 0; }
     }
 
@@ -401,6 +422,7 @@
 
     // Update gallery selection UI
     HR.$$('#ts-grid .ts-card').forEach((btn) => btn.classList.toggle('on', btn.dataset.th === STATE.theme));
+    HR.$$('#ts-wp-grid .ts-wp-card').forEach((btn) => btn.classList.toggle('on', btn.dataset.wp === STATE.theme));
     if ($('#ts-dim')) $('#ts-dim').value = STATE.dim;
     if ($('#ts-blur')) $('#ts-blur').value = STATE.blur;
     if ($('#ts-dim-val')) $('#ts-dim-val').textContent = STATE.dim + '%';
@@ -411,13 +433,23 @@
 
   function renderGallery() {
     const grid = $('#ts-grid');
-    if (!grid) return;
-    grid.innerHTML = THEMES.map((t) => `
-      <button type="button" class="ts-card${STATE.theme === t.id ? ' on' : ''}" data-th="${t.id}">
-        <span class="ts-swatch" style="background:${t.grad}"></span>
-        <span class="ts-meta"><b>${HR.E(t.name)}</b><small>${HR.E(t.sub)}</small></span>
-      </button>
-    `).join('');
+    if (grid) {
+      grid.innerHTML = THEMES.map((t) => `
+        <button type="button" class="ts-card${STATE.theme === t.id ? ' on' : ''}" data-th="${t.id}">
+          <span class="ts-swatch" style="background:${t.grad}"></span>
+          <span class="ts-meta"><b>${HR.E(t.name)}</b><small>${HR.E(t.sub)}</small></span>
+        </button>
+      `).join('');
+    }
+    const wpGrid = $('#ts-wp-grid');
+    if (wpGrid) {
+      wpGrid.innerHTML = PHOTO_WALLPAPERS.map((p) => `
+        <button type="button" class="ts-wp-card${STATE.theme === p.id ? ' on' : ''}" data-wp="${p.id}" title="${HR.E(p.name)}">
+          <img src="${p.src}" alt="${HR.E(p.name)}" loading="lazy">
+          <span>${HR.E(p.name)}</span>
+        </button>
+      `).join('');
+    }
   }
 
   async function init() {
@@ -448,7 +480,16 @@
       STATE.theme = card.dataset.th;
       saveState();
       applyWallpaper();
-      HR.toast(`Theme: ${THEMES.find((t) => t.id === STATE.theme)?.name || STATE.theme}`, 'ok');
+      HR.toast(`Live Theme: ${THEMES.find((t) => t.id === STATE.theme)?.name || STATE.theme}`, 'ok');
+    });
+
+    $('#ts-wp-grid')?.addEventListener('click', (e) => {
+      const card = e.target.closest('[data-wp]');
+      if (!card) return;
+      STATE.theme = card.dataset.wp;
+      saveState();
+      applyWallpaper();
+      HR.toast(`Wallpaper: ${PHOTO_WALLPAPERS.find((p) => p.id === STATE.theme)?.name || STATE.theme}`, 'ok');
     });
 
     $('#ts-dim')?.addEventListener('input', (e) => {
