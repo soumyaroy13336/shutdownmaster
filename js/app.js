@@ -52,7 +52,8 @@
     const role = HR.getRole ? HR.getRole() : 'user';
     const roleLabel = HR.ROLES?.[role] || 'User';
     const name = prof?.name || 'Guest User';
-    const contact = prof?.email || prof?.phone || '';
+    const rawContact = prof?.email || prof?.phone || '';
+    const contact = rawContact.endsWith('@shutdown.local') ? `User ID: ${rawContact.split('@')[0]}` : rawContact;
     const desig = prof?.designation || contact || roleLabel;
     const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'U';
     const loginTime = prof?.loginAt ? new Date(prof.loginAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Active session';
@@ -784,12 +785,13 @@
     $('#lw-m-pw')?.addEventListener('click', () => { lwMethod = 'password'; syncMethod(); });
     $('#lw-m-otp')?.addEventListener('click', () => { lwMethod = 'otp'; syncMethod(); });
 
-    // Live identifier type badge (Phone vs Gmail/Email)
+    // Live identifier type badge (User ID vs Phone vs Gmail/Email)
     $('#lw-id')?.addEventListener('input', () => {
       const b = $('#lw-id-badge');
       if (!b || !HR.auth) return;
       const info = HR.auth.normalizeIdentifier($('#lw-id').value);
-      if (info.type === 'email') { b.textContent = 'Email'; b.hidden = false; }
+      if (info.isCode) { b.textContent = `ID ${info.code || info.value.split('@')[0]}`; b.hidden = false; }
+      else if (info.type === 'email') { b.textContent = 'Email'; b.hidden = false; }
       else if (info.type === 'phone') { b.textContent = info.value; b.hidden = false; }
       else { b.hidden = true; }
     });

@@ -53,9 +53,13 @@
     const val = String(raw || '').trim();
     if (!val) return { type: 'empty', value: '' };
     if (val.includes('@')) {
-      return { type: 'email', value: val.toLowerCase() };
+      return { type: 'email', value: val.toLowerCase(), isCode: val.toLowerCase().endsWith('@shutdown.local') };
     }
     const digits = val.replace(/\D/g, '');
+    // Short numeric User ID (e.g. 0001 .. 0010) maps to internal Supabase Auth email
+    if (/^\d{3,8}$/.test(val)) {
+      return { type: 'email', value: `${val}@shutdown.local`, isCode: true, code: val };
+    }
     if (val.startsWith('+') && digits.length >= 10) {
       return { type: 'phone', value: '+' + digits };
     }
