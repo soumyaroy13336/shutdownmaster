@@ -3805,21 +3805,69 @@ td { padding: 5px 8px; }
   box-shadow: inset 3px 0 0 var(--pr);
 }
 
-/* Softened muted calendar status cells (easy on eyes) */
-.ac-day.st-p { background: rgba(46, 112, 76, 0.11); border-color: rgba(46, 112, 76, 0.28); }
-.ac-day.st-p .ac-code { color: var(--ok); }
-.ac-day.st-hd { background: rgba(143, 92, 35, 0.12); border-color: rgba(143, 92, 35, 0.30); }
-.ac-day.st-hd .ac-code { color: var(--wn); }
-.ac-day.st-ab { background: rgba(156, 64, 64, 0.11); border-color: rgba(156, 64, 64, 0.28); }
-.ac-day.st-ab .ac-code { color: var(--er); }
-.ac-day.st-wo { background: rgba(110, 120, 138, 0.11); border-color: rgba(110, 120, 138, 0.26); }
-.ac-day.st-wo .ac-code { color: var(--mu); }
-.ac-day.st-lv { background: rgba(59, 105, 152, 0.12); border-color: rgba(59, 105, 152, 0.30); }
-.ac-day.st-lv .ac-code { color: var(--pr); }
-.ac-day.st-ph { background: rgba(115, 92, 152, 0.12); border-color: rgba(115, 92, 152, 0.28); }
-.ac-day.st-ph .ac-code { color: #8c73b8; }
-.ac-day.st-fd { background: rgba(176, 118, 48, 0.13); border-color: rgba(176, 118, 48, 0.32); }
-.ac-day.st-fd .ac-code { color: var(--wn); }
+/* Distinct filled vs blank calendar status cells */
+.ac-day.st-empty {
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  border-color: color-mix(in srgb, var(--ln) 85%, transparent);
+  opacity: 0.72;
+}
+.ac-day:not(.blank):not(.st-empty) {
+  border-width: 1.5px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.ac-day:not(.blank):not(.st-empty) .ac-dnum {
+  color: var(--tx);
+  opacity: 0.9;
+}
+.ac-day.sun:not(.blank):not(.st-empty) .ac-dnum {
+  color: var(--er);
+  opacity: 1;
+}
+.ac-day.st-p { background: rgba(22, 163, 74, 0.22); border-color: rgba(21, 128, 61, 0.52); }
+.ac-day.st-p .ac-code { color: #14532d; }
+.ac-day.st-hd { background: rgba(217, 119, 6, 0.24); border-color: rgba(180, 83, 9, 0.52); }
+.ac-day.st-hd .ac-code { color: #78350f; }
+.ac-day.st-ab { background: rgba(220, 38, 38, 0.22); border-color: rgba(185, 28, 28, 0.52); }
+.ac-day.st-ab .ac-code { color: #7f1d1d; }
+.ac-day.st-wo { background: rgba(100, 116, 139, 0.24); border-color: rgba(71, 85, 105, 0.50); }
+.ac-day.st-wo .ac-code { color: #334155; }
+.ac-day.st-lv { background: rgba(37, 99, 235, 0.22); border-color: rgba(29, 78, 216, 0.52); }
+.ac-day.st-lv .ac-code { color: #1e3a8a; }
+.ac-day.st-ph { background: rgba(147, 51, 234, 0.22); border-color: rgba(126, 34, 206, 0.50); }
+.ac-day.st-ph .ac-code { color: #581c87; }
+.ac-day.st-fd { background: rgba(217, 119, 6, 0.26); border-color: rgba(180, 83, 9, 0.56); }
+.ac-day.st-fd .ac-code { color: #78350f; }
+/* Dark theme readable codes inside richer status tints */
+html[data-theme="dark"] .ac-day.st-p .ac-code,
+html[data-wallpaper] .ac-day.st-p .ac-code { color: #86efac; }
+html[data-theme="dark"] .ac-day.st-hd .ac-code,
+html[data-wallpaper] .ac-day.st-hd .ac-code { color: #fcd34d; }
+html[data-theme="dark"] .ac-day.st-ab .ac-code,
+html[data-wallpaper] .ac-day.st-ab .ac-code { color: #fca5a5; }
+html[data-theme="dark"] .ac-day.st-wo .ac-code,
+html[data-wallpaper] .ac-day.st-wo .ac-code { color: #cbd5e1; }
+html[data-theme="dark"] .ac-day.st-lv .ac-code,
+html[data-wallpaper] .ac-day.st-lv .ac-code { color: #93c5fd; }
+html[data-theme="dark"] .ac-day.st-ph .ac-code,
+html[data-wallpaper] .ac-day.st-ph .ac-code { color: #d8b4fe; }
+html[data-theme="dark"] .ac-day.st-fd .ac-code,
+html[data-wallpaper] .ac-day.st-fd .ac-code { color: #fdba74; }
+html[data-theme="dark"] .ac-day:not(.blank):not(.st-empty),
+html[data-wallpaper] .ac-day:not(.blank):not(.st-empty) {
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ac-day.st-p .ac-code { color: #86efac; }
+  :root:not([data-theme="light"]) .ac-day.st-hd .ac-code { color: #fcd34d; }
+  :root:not([data-theme="light"]) .ac-day.st-ab .ac-code { color: #fca5a5; }
+  :root:not([data-theme="light"]) .ac-day.st-wo .ac-code { color: #cbd5e1; }
+  :root:not([data-theme="light"]) .ac-day.st-lv .ac-code { color: #93c5fd; }
+  :root:not([data-theme="light"]) .ac-day.st-ph .ac-code { color: #d8b4fe; }
+  :root:not([data-theme="light"]) .ac-day.st-fd .ac-code { color: #fdba74; }
+  :root:not([data-theme="light"]) .ac-day:not(.blank):not(.st-empty) {
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+}
 .ac-ot-tag { background: var(--pr) !important; }
 .ac-pl-ot { background: color-mix(in srgb, var(--pr) 14%, var(--cd)) !important; color: var(--pr) !important; }
 .ac-pl-f, .ac-fooding-strip { background: var(--wn-bg) !important; border-color: color-mix(in srgb, var(--wn) 34%, var(--ln)) !important; }
@@ -3903,9 +3951,13 @@ html[data-wallpaper] .e360-ac {
   background: rgba(20, 25, 34, 0.94) !important;
   backdrop-filter: blur(14px);
 }
-html[data-wallpaper] .ac-day.st-p { background: rgba(52, 211, 153, 0.16) !important; }
-html[data-wallpaper] .ac-day.st-ab { background: rgba(248, 113, 113, 0.16) !important; }
-html[data-wallpaper] .ac-day.st-hd { background: rgba(251, 191, 36, 0.18) !important; }
+html[data-wallpaper] .ac-day.st-p { background: rgba(34, 197, 94, 0.30) !important; border-color: rgba(74, 222, 128, 0.58) !important; }
+html[data-wallpaper] .ac-day.st-ab { background: rgba(239, 68, 68, 0.30) !important; border-color: rgba(248, 113, 113, 0.58) !important; }
+html[data-wallpaper] .ac-day.st-hd { background: rgba(245, 158, 11, 0.32) !important; border-color: rgba(251, 191, 36, 0.60) !important; }
+html[data-wallpaper] .ac-day.st-wo { background: rgba(100, 116, 139, 0.34) !important; border-color: rgba(148, 163, 184, 0.56) !important; }
+html[data-wallpaper] .ac-day.st-lv { background: rgba(59, 130, 246, 0.32) !important; border-color: rgba(96, 165, 250, 0.58) !important; }
+html[data-wallpaper] .ac-day.st-ph { background: rgba(168, 85, 247, 0.32) !important; border-color: rgba(192, 132, 252, 0.58) !important; }
+html[data-wallpaper] .ac-day.st-fd { background: rgba(217, 119, 6, 0.34) !important; border-color: rgba(251, 146, 60, 0.60) !important; }
 html[data-wallpaper] .lw-backdrop {
   background: rgba(8, 11, 17, 0.58) !important;
 }
