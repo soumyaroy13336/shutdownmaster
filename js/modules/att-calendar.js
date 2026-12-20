@@ -68,7 +68,7 @@
     return normStr(v);
   }
 
-  function detectMonthYear(rows) {
+  function detectMonthYear(rows, dayStart = 8) {
     let monthIdx = -1;
     let year = new Date().getFullYear();
 
@@ -95,14 +95,17 @@
       }
     }
 
-    // Fallback: check header row (row 13) col 8
+    // Fallback: check header row month label at dayStart (col 14 in new format, col 8 in old)
     if (monthIdx < 0) {
-      for (let r = 10; r < Math.min(18, rows.length); r++) {
-        const s = normStr((rows[r] || [])[8]).toLowerCase();
-        const m = MONTH_NAMES.findIndex((mn) => mn.toLowerCase() === s);
-        if (m >= 0) {
-          monthIdx = m;
-          break;
+      const checkCols = dayStart !== 8 ? [dayStart, 8] : [8];
+      for (let r = 10; r < Math.min(18, rows.length) && monthIdx < 0; r++) {
+        for (const c of checkCols) {
+          const s = normStr((rows[r] || [])[c]).toLowerCase();
+          const m = MONTH_NAMES.findIndex((mn) => mn.toLowerCase() === s);
+          if (m >= 0) {
+            monthIdx = m;
+            break;
+          }
         }
       }
     }
@@ -119,12 +122,58 @@
     };
   }
 
+  function buildWagesLookup(wb) {
+    const map = new Map();
+    const wagesSheetName = wb.SheetNames.find((n) => /wages\s*sheet/i.test(n.trim()));
+    if (!wagesSheetName) return map;
+
+    const ws = wb.Sheets[wagesSheetName];
+    if (!ws) return map;
+    const rows = w.XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+    let hdrIdx = -1;
+    for (let r = 0; r < Math.min(20, rows.length); r++) {
+      const row = rows[r] || [];
+      if (row.some((c) => /ep\s*number/i.test(normStr(c)))) {
+        hdrIdx = r;
+        break;
+      }
+    }
+    if (hdrIdx < 0) return map;
+
+    const hdr = rows[hdrIdx] || [];
+    const colOf = (rx, def = -1) => {
+      const idx = hdr.findIndex((c) => rx.test(normStr(c)));
+      return idx >= 0 ? idx : def;
+    };
+
+    const epCol = colOf(/ep\s*number/i, -1);
+    if (epCol < 0) return map;
+    const supCol = colOf(/sd\s*sup+lier|sup+lier/i, -1);
+    const dojCol = colOf(/date\s*of\s*joining/i, -1);
+    const uanCol = colOf(/uan\s*no/i, -1);
+    const desigCol = colOf(/designation/i, -1);
+
+    for (let r = hdrIdx + 1; r < rows.length; r++) {
+      const row = rows[r] || [];
+      const ep = normEp(row[epCol]);
+      if (!ep) continue;
+      map.set(ep, {
+        sup: supCol >= 0 ? normStr(row[supCol]) : '',
+        doj: dojCol >= 0 ? fmtExcelDate(row[dojCol]) : '',
+        uan: uanCol >= 0 ? normStr(row[uanCol]) : '',
+        desig: desigCol >= 0 ? normStr(row[desigCol]) : ''
+      });
+    }
+    return map;
+  }
+
   function findHeaderInfo(rows) {
     let hdrIdx = -1;
     for (let r = 8; r < Math.min(25, rows.length); r++) {
       const row = rows[r] || [];
       const hasEp = row.some((c) => /ep\s*number/i.test(normStr(c)));
-      const hasName = row.some((c) => /employee.*name/i.test(normStr(c)));
+      const hasName = row.some((c) => /employee.*name|name\s*of\s*workman/i.test(normStr(c)));
       if (hasEp && hasName) {
         hdrIdx = r;
         break;
@@ -140,37 +189,44 @@
 
     const epCol = colOf(/ep\s*number/i, 1);
     const uanCol = colOf(/uan\s*no/i, 2);
-    const nameCol = colOf(/employee.*name/i, 3);
+    const workmanNameCol = colOf(/name\s*of\s*workman/i, -1);
+    const fullNameCol = colOf(/employee.*full\s*name|employee.*name/i, 3);
+    const nameCol = workmanNameCol >= 0 ? workmanNameCol : fullNameCol;
+    const rowTypeCol = colOf(/attendance\s*\/\s*overtime|overtime\s*hours/i, 4);
     const desigCol = colOf(/designation/i, 5);
-    const supCol = colOf(/sup+lier/i, 6);
-    const dojCol = colOf(/date\s*of\s*joining/i, 7);
+    // Do NOT default supCol to 6 — in the new format col 6 is Date of Birth
+    const supCol = colOf(/sup+lier/i, -1);
+    const dojCol = colOf(/date\s*of\s*joining/i, -1);
 
-    // Day columns start at 8 (or first numeric '01' in hdrIdx + 1)
+    // Day columns start at first numeric '01' in hdrIdx + 1 (col 14 in new format, col 8 in old)
     let dayStart = 8;
     const dayRow = rows[hdrIdx + 1] || [];
     const d1 = dayRow.findIndex((c) => normStr(c) === '01' || normStr(c) === '1');
     if (d1 >= 0) dayStart = d1;
 
-    const remarkCol = colOf(/remark/i, 49);
+    const remarkCol = colOf(/remark/i, dayStart + 41);
     return {
       hdrIdx,
       epCol,
       uanCol,
       nameCol,
+      workmanNameCol,
+      fullNameCol,
+      rowTypeCol,
       desigCol,
       supCol,
       dojCol,
       dayStart,
-      presentCol: colOf(/present\s*&?\s*half/i, 39),
-      woffCol: colOf(/w\/?off\s*&?\s*c\/?off/i, 40),
-      phCol: colOf(/paid\s*holiday/i, 41),
-      leaveCol: colOf(/leave\s*days/i, 42),
-      absentCol: colOf(/^absent$/i, 43),
-      paidCol: colOf(/total\s*paid\s*days/i, 44),
-      nhCol: colOf(/national\s*holiday/i, 45),
-      otCol: colOf(/over\s*time/i, 46),
-      mobileCol: colOf(/mobile/i, 47),
-      emailCol: colOf(/email/i, 48),
+      presentCol: colOf(/present\s*&?\s*half/i, dayStart + 31),
+      woffCol: colOf(/w\/?off\s*&?\s*c\/?off/i, dayStart + 32),
+      phCol: colOf(/paid\s*holiday/i, dayStart + 33),
+      leaveCol: colOf(/leave\s*days/i, dayStart + 34),
+      absentCol: colOf(/^absent$/i, dayStart + 35),
+      paidCol: colOf(/total\s*paid\s*days?/i, dayStart + 36),
+      nhCol: colOf(/national\s*holiday/i, dayStart + 37),
+      otCol: colOf(/^(total\s*)?over\s*time$/i, dayStart + 38),
+      mobileCol: colOf(/mobile/i, dayStart + 39),
+      emailCol: colOf(/email/i, dayStart + 40),
       remarkCol
     };
   }
@@ -184,22 +240,32 @@
     const rows = w.XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
     const info = findHeaderInfo(rows);
     if (!info) {
-      throw new Error(`Could not find Form XVI Attendance headers (EP Number / Employee's full name) in "${fileName}" (${sheetName}).`);
+      throw new Error(`Could not find Form XVI Attendance headers (EP Number / Employee's full name / Name of Workman) in "${fileName}" (${sheetName}).`);
     }
 
-    const meta = detectMonthYear(rows);
+    const meta = detectMonthYear(rows, info.dayStart);
+    const wagesLookup = buildWagesLookup(wb);
     const tailStart = Math.max(info.remarkCol + 1, info.dayStart + meta.daysInMonth + 10);
     const employees = [];
+    let emptyStreak = 0;
 
     for (let r = info.hdrIdx + 2; r < rows.length; r++) {
       const row = rows[r] || [];
-      const rowType = normStr(row[4]);
+      const rowType = info.rowTypeCol >= 0 ? normStr(row[info.rowTypeCol]) : '';
       const ep = normEp(row[info.epCol]);
-      const name = normStr(row[info.nameCol]);
+      const name = normStr(row[info.nameCol]) || (info.fullNameCol >= 0 ? normStr(row[info.fullNameCol]) : '');
 
-      if (!ep && !name) continue;
+      if (!ep && !name) {
+        if (!rowType) {
+          emptyStreak++;
+          if (emptyStreak > 200) break;
+        } else {
+          emptyStreak = 0;
+        }
+        continue;
+      }
+      emptyStreak = 0;
       if (rowType && !/^attendance$/i.test(rowType)) continue;
-      if (!rowType && /overtime/i.test(normStr(row[4]))) continue;
 
       const days = {};
       let activeDays = 0;
@@ -217,7 +283,7 @@
       const otDays = {};
       let otTotalFromDays = 0;
       const nextRow = rows[r + 1] || [];
-      if (/overtime/i.test(normStr(nextRow[4]))) {
+      if (info.rowTypeCol >= 0 && /overtime/i.test(normStr(nextRow[info.rowTypeCol]))) {
         for (let d = 1; d <= meta.daysInMonth; d++) {
           const rawOt = nextRow[info.dayStart + d - 1];
           const num = Number(rawOt);
@@ -237,44 +303,55 @@
 
       const foodingOnly = tailF + inlineF;
       const numVal = (col) => {
+        if (col < 0) return 0;
         const n = Number(row[col]);
         return isNaN(n) ? 0 : n;
       };
 
+      // Enrich missing fields (like SD Supplier in the new format) from WAGES SHEET tab
+      const wExtra = ep ? wagesLookup.get(ep) : null;
+      const sup = (info.supCol >= 0 ? normStr(row[info.supCol]) : '') || wExtra?.sup || '';
+      const uan = normStr(row[info.uanCol]) || wExtra?.uan || '';
+      const desig = normStr(row[info.desigCol]) || wExtra?.desig || '';
+      const doj = (info.dojCol >= 0 ? fmtExcelDate(row[info.dojCol]) : '') || wExtra?.doj || '';
+
+      // Compute summary directly from daily marks as fallback when Excel formula cache is 0/broken
+      const calc = { p: 0, wo: 0, ph: 0, lv: 0, ab: 0, nh: 0 };
+      if (activeDays > 0) {
+        Object.values(days).forEach((code) => {
+          if (code === 'P') calc.p += 1;
+          else if (code === 'H/D' || code === 'HD') calc.p += 0.5;
+          else if (code === 'PP') { calc.p += 1; calc.nh += 1; }
+          else if (code === 'W/OFF' || code === 'WO' || code === 'C/OFF') calc.wo += 1;
+          else if (code === 'P/H') calc.ph += 1;
+          else if (code === 'L') calc.lv += 1;
+          else if (code === 'AB' || code === 'A') calc.ab += 1;
+        });
+      }
+
+      const p = numVal(info.presentCol) || calc.p;
+      const wo = numVal(info.woffCol) || calc.wo;
+      const ph = numVal(info.phCol) || calc.ph;
+      const lv = numVal(info.leaveCol) || calc.lv;
+      const ab = numVal(info.absentCol) || calc.ab;
+      const nh = numVal(info.nhCol) || calc.nh;
+      const paid = numVal(info.paidCol) || (p + wo + ph + lv);
+      const ot = numVal(info.otCol) || otTotalFromDays;
+
       const rec = {
         ep,
-        uan: normStr(row[info.uanCol]),
+        uan,
         name,
-        desig: normStr(row[info.desigCol]),
-        sup: normStr(row[info.supCol]),
-        doj: fmtExcelDate(row[info.dojCol]),
-        mob: normStr(row[info.mobileCol]),
-        rem: normStr(row[info.remarkCol]),
+        desig,
+        sup,
+        doj,
+        mob: info.mobileCol >= 0 ? normStr(row[info.mobileCol]) : '',
+        rem: info.remarkCol >= 0 ? normStr(row[info.remarkCol]) : '',
         days,
         ot: otDays,
         f: foodingOnly,
-        sum: {
-          p: numVal(info.presentCol),
-          wo: numVal(info.woffCol),
-          ph: numVal(info.phCol),
-          lv: numVal(info.leaveCol),
-          ab: numVal(info.absentCol),
-          paid: numVal(info.paidCol),
-          nh: numVal(info.nhCol),
-          ot: numVal(info.otCol) || otTotalFromDays
-        }
+        sum: { p, wo, ph, lv, ab, paid, nh, ot }
       };
-
-      // Compute summary fallback if Excel formula wasn't cached
-      if (!rec.sum.p && activeDays > 0) {
-        let pCount = 0;
-        Object.values(days).forEach((code) => {
-          if (code === 'P') pCount += 1;
-          else if (code === 'H/D' || code === 'HD') pCount += 0.5;
-        });
-        rec.sum.p = pCount;
-        if (!rec.sum.paid) rec.sum.paid = pCount + rec.sum.wo + rec.sum.ph + rec.sum.lv;
-      }
 
       employees.push(rec);
     }
