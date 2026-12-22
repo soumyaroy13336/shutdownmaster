@@ -1764,6 +1764,7 @@
 
   HR.attCalendar = {
     refresh,
-    parseWorkbook
+    parseWorkbook,
+    getStore: () => STORE
   };
 })(window);

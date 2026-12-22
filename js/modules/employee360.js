@@ -426,12 +426,37 @@
     const byProj = store?.byProject?.[pid()] || {};
     const uid = r._uid;
     const epNorm = norm(empInfo.ep);
+    const uanNorm = digits(empInfo.uan);
     const nmNorm = norm(empInfo.name);
 
     const daily = [];
+    const seenDates = new Set();
     const byMonth = new Map();
-    let totalP = 0, totalA = 0, totalHD = 0, totalL = 0, totalWO = 0, totalOT = 0;
+    const sources = new Set();
+    let totalP = 0, totalA = 0, totalHD = 0, totalL = 0, totalWO = 0, totalPH = 0, totalF = 0, totalOT = 0;
 
+    const getMo = (ym) => {
+      let mo = byMonth.get(ym);
+      if (!mo) {
+        mo = { ym, P: 0, A: 0, HD: 0, L: 0, WO: 0, PH: 0, F: 0, OT: 0, paid: 0, src: new Set() };
+        byMonth.set(ym, mo);
+      }
+      return mo;
+    };
+
+    const addStatus = (mo, code, ot) => {
+      if (code === 'P' || code === 'PP') { totalP++; mo.P++; }
+      else if (code === 'A' || code === 'AB') { totalA++; mo.A++; }
+      else if (code === 'HD' || code === 'H/D') { totalHD++; mo.HD++; }
+      else if (code === 'L') { totalL++; mo.L++; }
+      else if (code === 'WO' || code === 'W/OFF' || code === 'C/OFF') { totalWO++; mo.WO++; }
+      else if (code === 'PH' || code === 'P/H') { totalPH++; mo.PH++; }
+      else if (code === 'F') { totalF++; mo.F++; }
+      totalOT += ot;
+      mo.OT = HR.r2(mo.OT + ot);
+    };
+
+    // 1. Manual Attendance Register (HR.attendance)
     Object.entries(byProj).forEach(([ds, dayMap]) => {
       if (!dayMap || typeof dayMap !== 'object') return;
       let rec = uid ? dayMap[uid] : null;
@@ -447,29 +472,100 @@
       const st = String(isArr ? (rec[0] ?? '') : (rec.s || rec.status || '')).toUpperCase();
       const ot = Number(isArr ? (rec[1] ?? 0) : (rec.ot || 0));
       const rem = isArr ? (rec[2] ? `Shift: ${rec[2]}` : '') : (rec.r || rec.rem || '');
-      if (st === 'P') totalP++;
-      else if (st === 'A') totalA++;
-      else if (st === 'HD') totalHD++;
-      else if (st === 'L') totalL++;
-      else if (st === 'WO') totalWO++;
-      totalOT += ot;
-
       const ym = ds.slice(0, 7);
-      const mo = byMonth.get(ym) || { ym, P: 0, A: 0, HD: 0, L: 0, WO: 0, OT: 0 };
-      if (st === 'P') mo.P++;
-      else if (st === 'A') mo.A++;
-      else if (st === 'HD') mo.HD++;
-      else if (st === 'L') mo.L++;
-      else if (st === 'WO') mo.WO++;
-      mo.OT = HR.r2(mo.OT + ot);
-      byMonth.set(ym, mo);
+      const mo = getMo(ym);
+      mo.src.add('Register');
+      sources.add('Attendance Register');
+      addStatus(mo, st, ot);
+      seenDates.add(ds);
 
-      daily.push({ date: ds, status: st || '-', ot, rem });
+      daily.push({ date: ds, status: st || '-', ot, rem, source: 'Register' });
+    });
+
+    // 2. Uploaded Attendance Calendar sheets (HR.attCalendar / att-cal-sheets-v1)
+    const calStore = HR.attCalendar?.getStore
+      ? HR.attCalendar.getStore()
+      : (HR.loadLS ? HR.loadLS('att-cal-sheets-v1', null) : null);
+    const calMonths = calStore?.months || {};
+
+    Object.entries(calMonths).forEach(([mk, mData]) => {
+      const emps = mData?.employees || [];
+      if (!emps.length) return;
+      let emp = null;
+      if (epNorm) emp = emps.find((e) => e && norm(e.ep) === epNorm);
+      if (!emp && uanNorm && uanNorm.length === 12) {
+        emp = emps.find((e) => e && digits(e.uan) === uanNorm);
+      }
+      if (!emp && nmNorm) {
+        emp = emps.find((e) => e && norm(e.name) === nmNorm);
+      }
+      if (!emp) return;
+
+      const daysObj = emp.days || {};
+      const otObj = emp.ot || {};
+      const daysInMonth = mData.daysInMonth || 31;
+      let mo = null;
+      let inlineF = 0;
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const rawCode = String(daysObj[d] ?? '').trim().toUpperCase();
+        const ot = Number(otObj[d] ?? 0) || 0;
+        if (!rawCode && ot <= 0) continue;
+
+        const ds = `${mk}-${String(d).padStart(2, '0')}`;
+        if (seenDates.has(ds)) continue; // Avoid double-counting dates already in Register
+
+        if (!mo) mo = getMo(mk);
+        mo.src.add('Calendar');
+        sources.add('Attendance Calendar');
+        if (rawCode === 'F') inlineF++;
+        addStatus(mo, rawCode, ot);
+        seenDates.add(ds);
+
+        daily.push({
+          date: ds,
+          status: rawCode || '-',
+          ot,
+          rem: emp.rem || 'From Attendance Calendar',
+          source: 'Calendar'
+        });
+      }
+
+      // Include trailing "F" (Fooding-only) count beyond inline day cells
+      const extraF = Math.max(0, (Number(emp.f) || 0) - inlineF);
+      if (extraF > 0) {
+        if (!mo) mo = getMo(mk);
+        mo.src.add('Calendar');
+        sources.add('Attendance Calendar');
+        mo.F += extraF;
+        totalF += extraF;
+      }
+
+      // If sheet has summary OT without daily OT rows, keep month OT accurate
+      if (mo && mo.OT === 0 && (Number(emp.sum?.ot) || 0) > 0) {
+        const sumOt = Number(emp.sum.ot) || 0;
+        mo.OT = HR.r2(sumOt);
+        totalOT = HR.r2(totalOT + sumOt);
+      }
     });
 
     daily.sort((a, b) => b.date.localeCompare(a.date));
-    const months = [...byMonth.values()].sort((a, b) => b.ym.localeCompare(a.ym));
-    return { totalP, totalA, totalHD, totalL, totalWO, totalOT: HR.r2(totalOT), months, daily };
+    const months = [...byMonth.values()]
+      .map((m) => ({
+        ...m,
+        paid: HR.r2(m.P + m.HD * 0.5 + m.WO + m.L + m.PH),
+        sourceLabel: [...m.src].join(' + ')
+      }))
+      .sort((a, b) => b.ym.localeCompare(a.ym));
+    const totalPaid = HR.r2(totalP + totalHD * 0.5 + totalWO + totalL + totalPH);
+    return {
+      totalP, totalA, totalHD, totalL, totalWO, totalPH, totalF,
+      totalPaid,
+      totalOT: HR.r2(totalOT),
+      sources: [...sources],
+      months,
+      daily
+    };
   }
 
   function collectPayroll(r, attMonths) {
@@ -744,27 +840,27 @@
       <section class="cd" style="margin-bottom:0">
         <div class="sh" style="margin-bottom:14px">
           <span class="no"><svg class="i"><use href="#i-cal"/></svg></span>
-          <div style="flex:1"><h3 style="margin:0">Attendance &amp; Shift Log</h3><p class="sub">Month-wise summary and recent daily attendance entries.</p></div>
+          <div style="flex:1"><h3 style="margin:0">Attendance &amp; Shift Log</h3><p class="sub">Month-wise summary and daily marks${att.sources.length ? ` (Source: ${HR.E(att.sources.join(' + '))})` : ' from Attendance Register &amp; Attendance Calendar'}.</p></div>
           ${attRate !== null ? `<span class="pl ok">${attRate}% Attendance</span>` : ''}
         </div>
         ${att.months.length ? `
           <div class="tw" style="margin-bottom:12px">
             <table>
-              <thead><tr><th>Month</th><th>P</th><th>A</th><th>HD</th><th>L</th><th>WO</th><th>OT Hrs</th></tr></thead>
+              <thead><tr><th>Month</th><th>P</th><th>A</th><th>HD</th><th>L</th><th>WO</th><th>P/H</th><th>Paid</th><th>OT Hrs</th><th>F</th><th>Source</th></tr></thead>
               <tbody>
-                ${att.months.map((m) => `<tr><td><b>${HR.E(m.ym)}</b></td><td>${m.P}</td><td>${m.A}</td><td>${m.HD}</td><td>${m.L}</td><td>${m.WO}</td><td>${m.OT}</td></tr>`).join('')}
+                ${att.months.map((m) => `<tr><td><b>${HR.E(m.ym)}</b></td><td>${m.P}</td><td>${m.A}</td><td>${m.HD}</td><td>${m.L}</td><td>${m.WO}</td><td>${m.PH}</td><td><b>${m.paid}</b></td><td>${m.OT}</td><td>${m.F}</td><td><span class="pl">${HR.E(m.sourceLabel || '-')}</span></td></tr>`).join('')}
               </tbody>
             </table>
           </div>
           <details ${ACTIVE_TAB === 'attendance' ? 'open' : ''}>
-            <summary style="cursor:pointer;font-weight:600;font-size:13px">Recent Daily Marks (${Math.min(30, att.daily.length)} of ${att.daily.length})</summary>
+            <summary style="cursor:pointer;font-weight:600;font-size:13px">Recent Daily Marks (${Math.min(62, att.daily.length)} of ${att.daily.length})</summary>
             <div class="tw" style="margin-top:8px">
               <table>
-                <thead><tr><th>Date</th><th>Status</th><th>OT Hrs</th><th>Remarks</th></tr></thead>
-                <tbody>${att.daily.slice(0, 30).map((d) => `<tr><td>${HR.E(d.date)}</td><td><b>${HR.E(d.status)}</b></td><td>${d.ot}</td><td>${HR.E(d.rem || '-')}</td></tr>`).join('')}</tbody>
+                <thead><tr><th>Date</th><th>Status</th><th>OT Hrs</th><th>Source</th><th>Remarks</th></tr></thead>
+                <tbody>${att.daily.slice(0, 62).map((d) => `<tr><td>${HR.E(d.date)}</td><td><b>${HR.E(d.status)}</b></td><td>${d.ot}</td><td>${HR.E(d.source || '-')}</td><td>${HR.E(d.rem || '-')}</td></tr>`).join('')}</tbody>
               </table>
             </div>
-          </details>` : '<p class="mu" style="margin:0">No attendance records marked yet for this employee.</p>'}
+          </details>` : '<p class="mu" style="margin:0">No attendance records marked yet for this employee (check Attendance Register or upload sheets in Attendance Calendar).</p>'}
       </section>`;
 
     const payrollCard = `
@@ -916,7 +1012,7 @@
             <div class="e360-kpi ok">
               <small>Attendance Summary</small>
               <strong>${HR.N(att.totalP)} P / ${HR.N(att.totalA)} A</strong>
-              <span>${attRate !== null ? `${attRate}% rate \u00B7 ` : ''}${HR.N(att.totalHD)} HD \u00B7 ${att.totalOT} OT hrs</span>
+              <span>${att.totalPH ? `${HR.N(att.totalPH)} P/H \u00B7 ` : ''}${att.totalPaid ? `${att.totalPaid} paid \u00B7 ` : ''}${HR.N(att.totalHD)} HD \u00B7 ${att.totalOT} OT hrs${att.totalF ? ` \u00B7 ${HR.N(att.totalF)} F` : ''}</span>
             </div>
             <div class="e360-kpi">
               <small>${latestPay ? `Latest Net Pay (${latestPay.ym})` : 'Daily Wage Rate'}</small>
@@ -1010,6 +1106,16 @@
         styles: { fontSize: 8.5, cellPadding: 2 },
         columnStyles: { 0: { cellWidth: 62, fontStyle: 'bold' } }
       });
+
+      if (att.months.length) {
+        d.autoTable({
+          startY: d.lastAutoTable.finalY + 8,
+          theme: 'grid',
+          head: [['Month', 'P', 'A', 'HD', 'L', 'WO', 'P/H', 'Paid', 'OT Hrs', 'F', 'Source']],
+          body: att.months.map((m) => [m.ym, m.P, m.A, m.HD, m.L, m.WO, m.PH, m.paid, m.OT, m.F, m.sourceLabel || '-']),
+          styles: { fontSize: 8, cellPadding: 1.8 }
+        });
+      }
 
       if (advances.length) {
         d.autoTable({
