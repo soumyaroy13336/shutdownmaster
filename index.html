@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=5.7">
+<link rel="stylesheet" href="css/styles.css?v=5.8">
 </head>
 <body>
 <div class="wp-layer" id="wp-layer" hidden aria-hidden="true">
@@ -584,6 +584,22 @@
             </div>
           </div>
           <p class="ms ac-tb-msg" id="ac-msg" role="status"></p>
+          <div class="ac-export-bar no-print" id="ac-export-bar" hidden>
+            <div class="ac-exp-left">
+              <span class="ac-exp-lbl">Supplier Export:</span>
+              <select class="ac-filter-sel ac-sup-sel" id="ac-sup-sel" aria-label="Filter by supplier">
+                <option value="__ALL__">All Suppliers</option>
+              </select>
+              <label class="ck ac-sup-chk" title="Include only employees with Attendance, OT or Fooding">
+                <input type="checkbox" id="ac-sup-active" checked> Active only
+              </label>
+              <span class="ac-sup-meta" id="ac-sup-count"></span>
+            </div>
+            <div class="ac-exp-right">
+              <button class="bt o s" id="ac-sup-xl" type="button" title="Download single Excel with separate sheet for each month">Excel (All Months)</button>
+              <button class="bt s" id="ac-sup-pdf" type="button" title="Download Landscape PDF with separate pages for each month">PDF (All Months)</button>
+            </div>
+          </div>
         </section>
 
         <section class="cd ac-empty-state" id="ac-empty">
@@ -1797,7 +1813,7 @@
 <script src="js/modules/project.js" defer></script>
 <script src="js/modules/uan.js" defer></script>
 <script src="js/modules/qr-audit.js" defer></script>
-<script src="js/modules/att-calendar.js?v=4.4" defer></script>
+<script src="js/modules/att-calendar.js?v=4.5" defer></script>
 <script src="js/modules/theme-studio.js?v=5.7" defer></script>
 <script src="js/app.js?v=5.0" defer></script>
 </body>

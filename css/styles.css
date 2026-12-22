@@ -2376,6 +2376,51 @@ tr.qa-e td { background: var(--er-bg); }
 }
 .ac-tb-msg:empty { display: none; }
 
+.ac-export-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--ln);
+}
+.ac-export-bar[hidden] { display: none !important; }
+.ac-exp-left,
+.ac-exp-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.ac-exp-lbl {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--mu);
+  white-space: nowrap;
+}
+.ac-sup-sel {
+  min-width: 190px;
+  max-width: 280px;
+}
+.ac-sup-chk {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  gap: 5px;
+}
+.ac-sup-meta {
+  font-size: 11.5px;
+  color: var(--mu);
+  background: var(--bg);
+  border: 1px solid var(--ln);
+  padding: 3px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
 /* Floating Search Dropdown (safe clamp, never overlaps sidebar or viewport edge) */
 .ac-suggest {
   position: absolute;

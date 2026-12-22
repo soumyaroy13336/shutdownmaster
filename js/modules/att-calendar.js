@@ -29,9 +29,58 @@
 
   let STORE = loadStore();
   let ACTIVE_FILTER = 'all';
+  let SELECTED_SUP = '__ALL__';
+  let EXPORT_ACTIVE_ONLY = true;
   let SELECTED_KEY = '';
   let KB_IDX = -1;
   let BOUND = false;
+
+  const SUP_NONE = '(No Supplier)';
+  function supKeyOf(sup) {
+    return normStr(sup) || SUP_NONE;
+  }
+
+  function hasActivity(rec) {
+    if (!rec) return false;
+    return Object.keys(rec.days || {}).length > 0 || (rec.f || 0) > 0 || (rec.sum?.ot || 0) > 0 || (rec.sum?.p || 0) > 0 || (rec.sum?.paid || 0) > 0;
+  }
+
+  function matchesActiveFilter(rec) {
+    if (ACTIVE_FILTER === 'att') return hasActivity(rec);
+    if (ACTIVE_FILTER === 'fooding') return (rec?.f || 0) > 0;
+    if (ACTIVE_FILTER === 'ot') return (rec?.sum?.ot || 0) > 0 || Object.keys(rec?.ot || {}).length > 0;
+    return true;
+  }
+
+  const XL_CODE_STYLE = {
+    P: { bg: 'FFD1FAE5', fg: 'FF14532D' },
+    'H/D': { bg: 'FFFEF3C7', fg: 'FF78350F' },
+    HD: { bg: 'FFFEF3C7', fg: 'FF78350F' },
+    AB: { bg: 'FFFEE2E2', fg: 'FF7F1D1D' },
+    A: { bg: 'FFFEE2E2', fg: 'FF7F1D1D' },
+    'W/OFF': { bg: 'FFE2E8F0', fg: 'FF334155' },
+    WO: { bg: 'FFE2E8F0', fg: 'FF334155' },
+    'C/OFF': { bg: 'FFE2E8F0', fg: 'FF334155' },
+    L: { bg: 'FFDBEAFE', fg: 'FF1E3A8A' },
+    'P/H': { bg: 'FFEDE9FE', fg: 'FF581C87' },
+    PP: { bg: 'FFEDE9FE', fg: 'FF581C87' },
+    F: { bg: 'FFFFEDD5', fg: 'FF78350F' }
+  };
+
+  const PDF_CODE_STYLE = {
+    P: { bg: [209, 250, 229], fg: [20, 83, 45] },
+    'H/D': { bg: [254, 243, 199], fg: [120, 53, 15] },
+    HD: { bg: [254, 243, 199], fg: [120, 53, 15] },
+    AB: { bg: [254, 226, 226], fg: [127, 29, 29] },
+    A: { bg: [254, 226, 226], fg: [127, 29, 29] },
+    'W/OFF': { bg: [226, 232, 240], fg: [51, 65, 85] },
+    WO: { bg: [226, 232, 240], fg: [51, 65, 85] },
+    'C/OFF': { bg: [226, 232, 240], fg: [51, 65, 85] },
+    L: { bg: [219, 234, 254], fg: [30, 58, 138] },
+    'P/H': { bg: [237, 233, 254], fg: [88, 28, 135] },
+    PP: { bg: [237, 233, 254], fg: [88, 28, 135] },
+    F: { bg: [255, 237, 213], fg: [120, 53, 15] }
+  };
 
   function loadStore() {
     const raw = HR.loadLS(LS_KEY, { months: {} });
@@ -427,11 +476,13 @@
     if (!bar) return;
 
     const keys = Object.keys(STORE.months).sort();
+    const expBar = $('#ac-export-bar');
     if (!keys.length) {
       bar.hidden = true;
       if (searchCard) searchCard.hidden = true;
       if (filterSel) filterSel.hidden = true;
       if (clearBtn) clearBtn.hidden = true;
+      if (expBar) expBar.hidden = true;
       if (emptyBox) emptyBox.hidden = false;
       $('#ac-report').hidden = true;
       return;
@@ -441,6 +492,7 @@
     if (searchCard) searchCard.hidden = false;
     if (filterSel) filterSel.hidden = false;
     if (clearBtn) clearBtn.hidden = false;
+    if (expBar) expBar.hidden = false;
     if (emptyBox) emptyBox.hidden = true;
 
     bar.innerHTML = keys.map((k) => {
@@ -456,10 +508,89 @@
         </span>
       `;
     }).join('');
+
+    populateSupplierDropdown();
+  }
+
+  function populateSupplierDropdown() {
+    const sel = $('#ac-sup-sel');
+    if (!sel) return;
+    const { list } = buildUnifiedIndex();
+    const stats = new Map();
+    let totalActive = 0;
+    for (const emp of list) {
+      const k = supKeyOf(emp.sup);
+      if (!stats.has(k)) stats.set(k, { total: 0, active: 0 });
+      const st = stats.get(k);
+      st.total++;
+      const act = emp.hasAtt || emp.hasFooding || emp.hasOt;
+      if (act) {
+        st.active++;
+        totalActive++;
+      }
+    }
+
+    const sortedKeys = Array.from(stats.keys()).sort((a, b) => {
+      if (a === SUP_NONE) return 1;
+      if (b === SUP_NONE) return -1;
+      return a.localeCompare(b);
+    });
+
+    if (SELECTED_SUP !== '__ALL__' && !stats.has(SELECTED_SUP)) {
+      SELECTED_SUP = '__ALL__';
+    }
+
+    const opts = [`<option value="__ALL__">All Suppliers (${totalActive} active / ${list.length})</option>`];
+    for (const k of sortedKeys) {
+      const st = stats.get(k);
+      opts.push(`<option value="${HR.E(k)}">${HR.E(k)} (${st.active} / ${st.total})</option>`);
+    }
+    sel.innerHTML = opts.join('');
+    sel.value = SELECTED_SUP;
+    updateExportMeta();
+  }
+
+  function getMonthExportRows(monthData) {
+    const list = (monthData?.employees || []).filter((emp) => {
+      if (SELECTED_SUP !== '__ALL__' && supKeyOf(emp.sup) !== SELECTED_SUP) return false;
+      if (EXPORT_ACTIVE_ONLY && !hasActivity(emp)) return false;
+      if (!matchesActiveFilter(emp)) return false;
+      return true;
+    });
+    return list.slice().sort((a, b) => {
+      const sa = supKeyOf(a.sup);
+      const sb = supKeyOf(b.sup);
+      return sa.localeCompare(sb) || (a.name || '').localeCompare(b.name || '') || (a.ep || '').localeCompare(b.ep || '');
+    });
+  }
+
+  function updateExportMeta() {
+    const el = $('#ac-sup-count');
+    if (!el) return;
+    const keys = Object.keys(STORE.months).sort();
+    if (!keys.length) {
+      el.textContent = '';
+      return;
+    }
+    const perMonth = keys.map((mk) => {
+      const m = STORE.months[mk];
+      return `${SHORT_MONTHS[m.monthIdx]}: ${getMonthExportRows(m).length}`;
+    });
+    el.textContent = `${perMonth.join(' · ')} (${keys.length} ${keys.length === 1 ? 'sheet' : 'sheets'})`;
+  }
+
+  function buildExportBaseName(monthKeys) {
+    const supLabel = SELECTED_SUP === '__ALL__' ? 'All_Suppliers' : HR.slug(SELECTED_SUP, 'Supplier');
+    const rangeLabel = monthKeys.map((mk) => {
+      const m = STORE.months[mk];
+      return `${SHORT_MONTHS[m.monthIdx]}${String(m.year).slice(-2)}`;
+    }).join('_');
+    return `Attendance_${supLabel}_${rangeLabel || 'Report'}`;
   }
 
   function filterList(list, q) {
     let out = list;
+    if (SELECTED_SUP !== '__ALL__') out = out.filter((e) => supKeyOf(e.sup) === SELECTED_SUP);
     if (ACTIVE_FILTER === 'att') out = out.filter((e) => e.hasAtt);
     else if (ACTIVE_FILTER === 'fooding') out = out.filter((e) => e.hasFooding);
     else if (ACTIVE_FILTER === 'ot') out = out.filter((e) => e.hasOt);
@@ -762,6 +893,578 @@
     HR.toast(`Exported ${fname}`, 'ok');
   }
 
+  function uniqueSheetName(raw, used) {
+    let nm = String(raw || 'Sheet').replace(/[\\/?*[\]:]/g, '_').slice(0, 31) || 'Sheet';
+    let out = nm;
+    let i = 2;
+    while (used.has(out.toUpperCase())) {
+      const suffix = '_' + (i++);
+      out = nm.slice(0, 31 - suffix.length) + suffix;
+    }
+    used.add(out.toUpperCase());
+    return out;
+  }
+
+  async function exportSupplierExcel() {
+    const monthKeys = Object.keys(STORE.months).sort();
+    if (!monthKeys.length) {
+      HR.say('#ac-msg', 'Upload at least one attendance Excel file first.', 1);
+      return;
+    }
+    const datasets = monthKeys.map((mk) => ({
+      mk,
+      m: STORE.months[mk],
+      rows: getMonthExportRows(STORE.months[mk])
+    }));
+    const totalMatches = datasets.reduce((s, d) => s + d.rows.length, 0);
+    if (!totalMatches) {
+      HR.say('#ac-msg', 'No matching employees found for this Supplier / filter. Try unchecking "Active only".', 1);
+      HR.toast('No matching rows to export', 'er');
+      return;
+    }
+
+    const supTitle = SELECTED_SUP === '__ALL__' ? 'All Suppliers' : SELECTED_SUP;
+    const fname = `${buildExportBaseName(monthKeys)}.xlsx`;
+
+    await HR.xo('#ac-msg', fname, async () => {
+      if (!w.ExcelJS) {
+        if (!w.XLSX) throw new Error('Excel library still loading.');
+        const wb = w.XLSX.utils.book_new();
+        const used = new Set();
+        datasets.forEach(({ m, rows }) => {
+          const hd = ['Sr', 'EP Number', 'UAN No', 'Name', 'Designation', 'Supplier', 'DOJ', 'Mobile'];
+          for (let d = 1; d <= m.daysInMonth; d++) hd.push(String(d).padStart(2, '0'));
+          hd.push('Present', 'W/Off', 'P/H', 'Leave', 'Absent', 'NH', 'Total Paid', 'OT Hrs', 'Fooding (F)', 'Remark');
+          const aoa = [
+            [`Attendance Register — ${m.monthName} ${m.year} | Supplier: ${supTitle}`],
+            [`Generated: ${new Date().toLocaleDateString('en-GB')} | Employees: ${rows.length}${EXPORT_ACTIVE_ONLY ? ' (Active only)' : ''}`],
+            hd
+          ];
+          rows.forEach((emp, idx) => {
+            const line = [idx + 1, emp.ep, emp.uan, emp.name, emp.desig, supKeyOf(emp.sup), emp.doj, emp.mob];
+            for (let d = 1; d <= m.daysInMonth; d++) line.push(emp.days?.[d] || '');
+            const s = emp.sum || {};
+            line.push(s.p || 0, s.wo || 0, s.ph || 0, s.lv || 0, s.ab || 0, s.nh || 0, s.paid || 0, s.ot || 0, emp.f || 0, emp.rem || '');
+            aoa.push(line);
+          });
+          const ws = w.XLSX.utils.aoa_to_sheet(aoa);
+          w.XLSX.utils.book_append_sheet(wb, ws, uniqueSheetName(`${m.monthName} ${m.year}`, used));
+        });
+        const outBuf = w.XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+        return new Blob([outBuf], { type: HR.XT });
+      }
+
+      const wb = new w.ExcelJS.Workbook();
+      wb.creator = HR.CO?.n || 'Shutdown HR Dashboard';
+      const used = new Set();
+      const thinBorder = { style: 'thin', color: { argb: 'FFCBD5E1' } };
+      const allBorder = { top: thinBorder, left: thinBorder, bottom: thinBorder, right: thinBorder };
+
+      datasets.forEach(({ m, rows }) => {
+        const sName = uniqueSheetName(`${m.monthName} ${m.year}`, used);
+        const ws = wb.addWorksheet(sName, {
+          views: [{ state: 'frozen', xSplit: 4, ySplit: 4 }]
+        });
+
+        const fixedLeft = ['Sr', 'EP Number', 'UAN No', 'Name', 'Designation', 'Supplier', 'DOJ', 'Mobile'];
+        const fixedRight = ['Present', 'W/Off', 'P/H', 'Leave', 'Absent', 'NH', 'Total Paid', 'OT Hrs', 'Fooding (F)', 'Remark'];
+        const totalCols = fixedLeft.length + m.daysInMonth + fixedRight.length;
+
+        // Title banner rows
+        ws.addRow([`Attendance Register — ${m.monthName} ${m.year}   |   Supplier: ${supTitle}`]);
+        ws.mergeCells(1, 1, 1, totalCols);
+        const tCell = ws.getCell(1, 1);
+        tCell.font = { bold: true, size: 13, color: { argb: 'FFFFFFFF' } };
+        tCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F3A5F' } };
+        tCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+        ws.getRow(1).height = 28;
+
+        const filterTag = ACTIVE_FILTER !== 'all' ? ` · Filter: ${ACTIVE_FILTER.toUpperCase()}` : '';
+        ws.addRow([`Employees: ${rows.length}${EXPORT_ACTIVE_ONLY ? ' (Active only)' : ' (All)'}${filterTag}   |   Generated: ${new Date().toLocaleDateString('en-GB')}   |   Hover day cells for daily OT hrs`]);
+        ws.mergeCells(2, 1, 2, totalCols);
+        const subCell = ws.getCell(2, 1);
+        subCell.font = { italic: true, size: 9.5, color: { argb: 'FF334155' } };
+        subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+        subCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+        ws.getRow(2).height = 19;
+
+        // Weekday row (row 3) + Header row (row 4)
+        const dowRowArr = new Array(fixedLeft.length).fill('');
+        const hdrRowArr = fixedLeft.slice();
+        for (let d = 1; d <= m.daysInMonth; d++) {
+          const dow = new Date(m.year, m.monthIdx, d).getDay();
+          dowRowArr.push(WEEKDAYS[dow].slice(0, 2));
+          hdrRowArr.push(String(d).padStart(2, '0'));
+        }
+        fixedRight.forEach((h) => {
+          dowRowArr.push('');
+          hdrRowArr.push(h);
+        });
+        const dowRow = ws.addRow(dowRowArr);
+        const hdrRow = ws.addRow(hdrRowArr);
+        dowRow.height = 16;
+        hdrRow.height = 26;
+
+        for (let c = 1; c <= totalCols; c++) {
+          const dc = dowRow.getCell(c);
+          const isDayCol = c > fixedLeft.length && c <= fixedLeft.length + m.daysInMonth;
+          const isSun = isDayCol && new Date(m.year, m.monthIdx, c - fixedLeft.length).getDay() === 0;
+          dc.font = { bold: true, size: 8.5, color: { argb: isSun ? 'FFB91C1C' : 'FF475569' } };
+          dc.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isSun ? 'FFFEE2E2' : 'FFF1F5F9' } };
+          dc.alignment = { vertical: 'middle', horizontal: 'center' };
+          dc.border = allBorder;
+
+          const hc = hdrRow.getCell(c);
+          hc.font = { bold: true, size: 9.5, color: { argb: 'FFFFFFFF' } };
+          hc.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isSun ? 'FF991B1B' : 'FF2A4A77' } };
+          hc.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+          hc.border = allBorder;
+        }
+
+        // Data rows
+        const totals = { p: 0, wo: 0, ph: 0, lv: 0, ab: 0, nh: 0, paid: 0, ot: 0, f: 0 };
+        rows.forEach((emp, idx) => {
+          const s = emp.sum || {};
+          totals.p += Number(s.p) || 0;
+          totals.wo += Number(s.wo) || 0;
+          totals.ph += Number(s.ph) || 0;
+          totals.lv += Number(s.lv) || 0;
+          totals.ab += Number(s.ab) || 0;
+          totals.nh += Number(s.nh) || 0;
+          totals.paid += Number(s.paid) || 0;
+          totals.ot += Number(s.ot) || 0;
+          totals.f += Number(emp.f) || 0;
+
+          const vals = [idx + 1, emp.ep || '', emp.uan || '', emp.name || '', emp.desig || '', supKeyOf(emp.sup), emp.doj || '', emp.mob || ''];
+          for (let d = 1; d <= m.daysInMonth; d++) vals.push(emp.days?.[d] || '');
+          vals.push(s.p || 0, s.wo || 0, s.ph || 0, s.lv || 0, s.ab || 0, s.nh || 0, s.paid || 0, s.ot || 0, emp.f || 0, emp.rem || '');
+          const r = ws.addRow(vals);
+          r.height = 19;
+
+          for (let c = 1; c <= totalCols; c++) {
+            const cell = r.getCell(c);
+            cell.border = allBorder;
+            cell.font = { size: 9.5, color: { argb: 'FF0F172A' } };
+            if (c === 1) {
+              cell.alignment = { vertical: 'middle', horizontal: 'center' };
+            } else if (c <= fixedLeft.length) {
+              cell.alignment = { vertical: 'middle', horizontal: c === 2 || c === 3 || c === 7 || c === 8 ? 'center' : 'left' };
+              if (c === 4) cell.font = { bold: true, size: 9.5, color: { argb: 'FF0F172A' } };
+            } else if (c <= fixedLeft.length + m.daysInMonth) {
+              const d = c - fixedLeft.length;
+              const code = emp.days?.[d] || '';
+              const otVal = emp.ot?.[d] || 0;
+              cell.alignment = { vertical: 'middle', horizontal: 'center' };
+              if (code && XL_CODE_STYLE[code]) {
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: XL_CODE_STYLE[code].bg } };
+                cell.font = { bold: true, size: 8.5, color: { argb: XL_CODE_STYLE[code].fg } };
+              }
+              if (otVal > 0) {
+                cell.note = `OT: ${otVal} hrs`;
+              }
+            } else if (c < totalCols) {
+              cell.alignment = { vertical: 'middle', horizontal: 'center' };
+              if (c === fixedLeft.length + m.daysInMonth + 7) {
+                cell.font = { bold: true, size: 9.5, color: { argb: 'FF14532D' } };
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFECFDF5' } };
+              } else if (c === fixedLeft.length + m.daysInMonth + 8 && (s.ot || 0) > 0) {
+                cell.font = { bold: true, size: 9.5, color: { argb: 'FF1D4ED8' } };
+              } else if (c === fixedLeft.length + m.daysInMonth + 9 && (emp.f || 0) > 0) {
+                cell.font = { bold: true, size: 9.5, color: { argb: 'FFB45309' } };
+              }
+            } else {
+              cell.alignment = { vertical: 'middle', horizontal: 'left' };
+            }
+          }
+        });
+
+        // Totals row
+        const totArr = ['', '', '', `TOTAL (${rows.length} Employees)`, '', '', '', ''];
+        for (let d = 1; d <= m.daysInMonth; d++) totArr.push('');
+        totArr.push(totals.p, totals.wo, totals.ph, totals.lv, totals.ab, totals.nh, totals.paid, totals.ot, totals.f, '');
+        const tRow = ws.addRow(totArr);
+        tRow.height = 22;
+        for (let c = 1; c <= totalCols; c++) {
+          const cell = tRow.getCell(c);
+          cell.font = { bold: true, size: 9.5, color: { argb: 'FF0F172A' } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+          cell.border = allBorder;
+          cell.alignment = { vertical: 'middle', horizontal: c === 4 ? 'left' : 'center' };
+        }
+
+        // Column widths
+        const widths = [5, 15, 14, 26, 20, 18, 12, 13];
+        widths.forEach((wd, i) => { ws.getColumn(i + 1).width = wd; });
+        for (let d = 1; d <= m.daysInMonth; d++) ws.getColumn(fixedLeft.length + d).width = 5.4;
+        [8, 7, 6.5, 7, 7, 6, 9.5, 8, 9.5, 18].forEach((wd, i) => {
+          ws.getColumn(fixedLeft.length + m.daysInMonth + i + 1).width = wd;
+        });
+
+        ws.autoFilter = {
+          from: { row: 4, column: 1 },
+          to: { row: 4 + rows.length, column: totalCols }
+        };
+        ws.pageSetup = {
+          orientation: 'landscape',
+          paperSize: 8, // A3
+          fitToPage: true,
+          fitToWidth: 1,
+          fitToHeight: 0,
+          printTitlesRow: '1:4'
+        };
+      });
+
+      // Add combined Summary sheet when 2+ months are loaded
+      if (datasets.length >= 2) {
+        const sumMap = new Map();
+        datasets.forEach(({ mk, rows }) => {
+          rows.forEach((emp) => {
+            const key = emp.ep || `NAME:${(emp.name || '').toUpperCase()}`;
+            if (!sumMap.has(key)) {
+              sumMap.set(key, {
+                ep: emp.ep || '',
+                uan: emp.uan || '',
+                name: emp.name || '',
+                desig: emp.desig || '',
+                sup: supKeyOf(emp.sup),
+                mob: emp.mob || '',
+                byM: {},
+                totP: 0, totPaid: 0, totOt: 0, totF: 0
+              });
+            }
+            const en = sumMap.get(key);
+            if (!en.uan && emp.uan) en.uan = emp.uan;
+            if (!en.mob && emp.mob) en.mob = emp.mob;
+            en.byM[mk] = emp;
+            en.totP += Number(emp.sum?.p) || 0;
+            en.totPaid += Number(emp.sum?.paid) || 0;
+            en.totOt += Number(emp.sum?.ot) || 0;
+            en.totF += Number(emp.f) || 0;
+          });
+        });
+        const sumList = Array.from(sumMap.values()).sort((a, b) => a.sup.localeCompare(b.sup) || a.name.localeCompare(b.name));
+        const ws = wb.addWorksheet(uniqueSheetName('Total Summary', used), {
+          views: [{ state: 'frozen', xSplit: 4, ySplit: 3 }]
+        });
+        const hd = ['Sr', 'EP Number', 'UAN No', 'Name', 'Designation', 'Supplier', 'Mobile'];
+        datasets.forEach(({ m }) => {
+          const sm = SHORT_MONTHS[m.monthIdx];
+          hd.push(`${sm} Paid`, `${sm} OT`, `${sm} F`);
+        });
+        hd.push('Total Present', 'Total Paid', 'Total OT Hrs', 'Total Fooding (F)');
+        ws.addRow([`Combined Attendance Summary   |   Supplier: ${supTitle}`]);
+        ws.mergeCells(1, 1, 1, hd.length);
+        const tc = ws.getCell(1, 1);
+        tc.font = { bold: true, size: 13, color: { argb: 'FFFFFFFF' } };
+        tc.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F3A5F' } };
+        tc.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+        ws.getRow(1).height = 28;
+        ws.addRow([`Months: ${datasets.map((d) => `${d.m.monthName} ${d.m.year}`).join(', ')}   |   Employees: ${sumList.length}   |   Generated: ${new Date().toLocaleDateString('en-GB')}`]);
+        ws.mergeCells(2, 1, 2, hd.length);
+        ws.getCell(2, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+        ws.getCell(2, 1).font = { italic: true, size: 9.5, color: { argb: 'FF334155' } };
+        ws.getRow(2).height = 19;
+
+        const hr = ws.addRow(hd);
+        hr.height = 26;
+        hr.eachCell((c) => {
+          c.font = { bold: true, size: 9.5, color: { argb: 'FFFFFFFF' } };
+          c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2A4A77' } };
+          c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+          c.border = allBorder;
+        });
+
+        sumList.forEach((en, idx) => {
+          const vals = [idx + 1, en.ep, en.uan, en.name, en.desig, en.sup, en.mob];
+          datasets.forEach(({ mk }) => {
+            const rec = en.byM[mk];
+            vals.push(rec?.sum?.paid || 0, rec?.sum?.ot || 0, rec?.f || 0);
+          });
+          vals.push(en.totP, en.totPaid, en.totOt, en.totF);
+          const r = ws.addRow(vals);
+          r.height = 19;
+          for (let c = 1; c <= hd.length; c++) {
+            const cell = r.getCell(c);
+            cell.border = allBorder;
+            cell.font = { size: 9.5, bold: c === 4 || c === hd.length - 2 };
+            cell.alignment = { vertical: 'middle', horizontal: c === 4 || c === 5 || c === 6 ? 'left' : 'center' };
+          }
+        });
+
+        const totVals = ['', '', '', `TOTAL (${sumList.length} Employees)`, '', '', ''];
+        datasets.forEach(({ mk }) => {
+          let mp = 0, mo = 0, mf = 0;
+          sumList.forEach((en) => {
+            const rec = en.byM[mk];
+            mp += Number(rec?.sum?.paid) || 0;
+            mo += Number(rec?.sum?.ot) || 0;
+            mf += Number(rec?.f) || 0;
+          });
+          totVals.push(mp, mo, mf);
+        });
+        totVals.push(
+          sumList.reduce((s, e) => s + e.totP, 0),
+          sumList.reduce((s, e) => s + e.totPaid, 0),
+          sumList.reduce((s, e) => s + e.totOt, 0),
+          sumList.reduce((s, e) => s + e.totF, 0)
+        );
+        const tr = ws.addRow(totVals);
+        tr.height = 22;
+        for (let c = 1; c <= hd.length; c++) {
+          const cell = tr.getCell(c);
+          cell.font = { bold: true, size: 9.5 };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+          cell.border = allBorder;
+          cell.alignment = { vertical: 'middle', horizontal: c === 4 ? 'left' : 'center' };
+        }
+
+        [5, 15, 14, 26, 20, 18, 13].forEach((wd, i) => { ws.getColumn(i + 1).width = wd; });
+        for (let c = 8; c <= hd.length; c++) ws.getColumn(c).width = 11.5;
+        ws.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3 + sumList.length, column: hd.length } };
+        ws.pageSetup = { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '1:3' };
+      }
+
+      return new Blob([await wb.xlsx.writeBuffer()], { type: HR.XT });
+    });
+  }
+
+  async function exportSupplierPdf() {
+    const monthKeys = Object.keys(STORE.months).sort();
+    if (!monthKeys.length) {
+      HR.say('#ac-msg', 'Upload at least one attendance Excel file first.', 1);
+      return;
+    }
+    const datasets = monthKeys.map((mk) => ({
+      mk,
+      m: STORE.months[mk],
+      rows: getMonthExportRows(STORE.months[mk])
+    }));
+    const totalMatches = datasets.reduce((s, d) => s + d.rows.length, 0);
+    if (!totalMatches) {
+      HR.say('#ac-msg', 'No matching employees found for this Supplier / filter. Try unchecking "Active only".', 1);
+      HR.toast('No matching rows to export', 'er');
+      return;
+    }
+
+    const supTitle = SELECTED_SUP === '__ALL__' ? 'All Suppliers' : SELECTED_SUP;
+    const includeSupCol = SELECTED_SUP === '__ALL__';
+    const fname = `${buildExportBaseName(monthKeys)}.pdf`;
+
+    await HR.xo('#ac-msg', fname, async () => {
+      if (!w.jspdf || !w.jspdf.jsPDF) throw new Error('PDF library still loading.');
+      const { jsPDF } = w.jspdf;
+      const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a3' });
+      const PW = doc.internal.pageSize.getWidth(); // 420
+      const PH = doc.internal.pageSize.getHeight(); // 297
+      const leftMargin = 8;
+      const rightMargin = 8;
+      const usableW = PW - leftMargin - rightMargin; // 404mm
+
+      datasets.forEach(({ m, rows }, sIdx) => {
+        if (sIdx > 0) doc.addPage('a3', 'landscape');
+        if (!rows.length) {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(13);
+          doc.setTextColor(31, 58, 95);
+          doc.text(`Attendance Register — ${m.monthName} ${m.year}`, leftMargin, 14);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(10);
+          doc.setTextColor(90, 103, 133);
+          doc.text(`Supplier: ${supTitle} — No matching records for this month.`, leftMargin, 24);
+          return;
+        }
+
+        const fixedLeft = ['Sr', 'EP No', 'Name', 'Designation'];
+        if (includeSupCol) fixedLeft.push('Supplier');
+        const fixedRight = ['P', 'WO', 'PH', 'L', 'AB', 'Paid', 'OT', 'F'];
+        const dayStartIdx = fixedLeft.length;
+        const dayEndIdx = dayStartIdx + m.daysInMonth - 1;
+
+        const hd = [...fixedLeft];
+        for (let d = 1; d <= m.daysInMonth; d++) {
+          const dow = WEEKDAYS[new Date(m.year, m.monthIdx, d).getDay()].slice(0, 2);
+          hd.push(`${String(d).padStart(2, '0')}\n${dow}`);
+        }
+        hd.push(...fixedRight);
+
+        const body = [];
+        const totals = { p: 0, wo: 0, ph: 0, lv: 0, ab: 0, paid: 0, ot: 0, f: 0 };
+        rows.forEach((emp, idx) => {
+          const s = emp.sum || {};
+          totals.p += Number(s.p) || 0;
+          totals.wo += Number(s.wo) || 0;
+          totals.ph += Number(s.ph) || 0;
+          totals.lv += Number(s.lv) || 0;
+          totals.ab += Number(s.ab) || 0;
+          totals.paid += Number(s.paid) || 0;
+          totals.ot += Number(s.ot) || 0;
+          totals.f += Number(emp.f) || 0;
+
+          const row = [String(idx + 1), emp.ep || '', emp.name || '', emp.desig || ''];
+          if (includeSupCol) row.push(supKeyOf(emp.sup));
+          for (let d = 1; d <= m.daysInMonth; d++) {
+            const code = emp.days?.[d] || '';
+            const otv = emp.ot?.[d] || 0;
+            row.push(otv > 0 ? `${code || '-'}\n+${otv}h` : code);
+          }
+          row.push(
+            String(s.p || 0),
+            String(s.wo || 0),
+            String(s.ph || 0),
+            String(s.lv || 0),
+            String(s.ab || 0),
+            String(s.paid || 0),
+            s.ot ? `${s.ot}h` : '0',
+            String(emp.f || 0)
+          );
+          body.push(row);
+        });
+
+        const totRow = ['', '', `TOTAL (${rows.length})`, ''];
+        if (includeSupCol) totRow.push('');
+        for (let d = 1; d <= m.daysInMonth; d++) totRow.push('');
+        totRow.push(
+          String(totals.p),
+          String(totals.wo),
+          String(totals.ph),
+          String(totals.lv),
+          String(totals.ab),
+          String(totals.paid),
+          `${totals.ot}h`,
+          String(totals.f)
+        );
+        body.push(totRow);
+
+        // Column widths summing to 404mm
+        const leftWidths = includeSupCol ? [7, 23, 35, 22, 22] : [7, 23, 40, 26];
+        const rightWidths = [7.5, 7.5, 7.5, 6.5, 7, 9, 10, 6.5];
+        const fixedSum = leftWidths.reduce((a, b) => a + b, 0) + rightWidths.reduce((a, b) => a + b, 0);
+        const dayW = (usableW - fixedSum) / m.daysInMonth;
+        const colWidths = [...leftWidths, ...Array(m.daysInMonth).fill(dayW), ...rightWidths];
+        const colStyles = {};
+        colWidths.forEach((cw, ci) => {
+          colStyles[ci] = {
+            cellWidth: cw,
+            halign: (ci === 2 || ci === 3 || (includeSupCol && ci === 4)) ? 'left' : 'center'
+          };
+        });
+
+        doc.autoTable({
+          head: [hd],
+          body,
+          margin: { top: 24, left: leftMargin, right: rightMargin, bottom: 18 },
+          tableWidth: usableW,
+          theme: 'grid',
+          showHead: 'everyPage',
+          styles: {
+            fontSize: 5.8,
+            cellPadding: { top: 0.9, bottom: 0.9, left: 0.5, right: 0.5 },
+            overflow: 'linebreak',
+            lineColor: [185, 196, 212],
+            lineWidth: 0.12,
+            textColor: [15, 23, 42],
+            valign: 'middle'
+          },
+          headStyles: {
+            fillColor: [31, 58, 95],
+            textColor: 255,
+            fontSize: 5.8,
+            fontStyle: 'bold',
+            halign: 'center'
+          },
+          columnStyles: colStyles,
+          didParseCell: (data) => {
+            if (data.section === 'head') {
+              const ci = data.column.index;
+              if (ci >= dayStartIdx && ci <= dayEndIdx) {
+                const d = ci - dayStartIdx + 1;
+                if (new Date(m.year, m.monthIdx, d).getDay() === 0) {
+                  data.cell.styles.fillColor = [153, 27, 27];
+                }
+              }
+              return;
+            }
+            if (data.section !== 'body') return;
+            const isTotal = data.row.index === body.length - 1;
+            if (isTotal) {
+              data.cell.styles.fillColor = [226, 232, 240];
+              data.cell.styles.fontStyle = 'bold';
+              data.cell.styles.fontSize = 6.2;
+              return;
+            }
+            const ci = data.column.index;
+            if (ci >= dayStartIdx && ci <= dayEndIdx) {
+              const raw = String(data.cell.raw || '');
+              const code = raw.split('\n')[0].trim().toUpperCase();
+              const st = PDF_CODE_STYLE[code];
+              if (st) {
+                data.cell.styles.fillColor = st.bg;
+                data.cell.styles.textColor = st.fg;
+                data.cell.styles.fontStyle = 'bold';
+                data.cell.styles.fontSize = raw.includes('\n') ? 4.9 : 5.5;
+              }
+            } else if (ci === dayEndIdx + 6) {
+              data.cell.styles.fontStyle = 'bold';
+              data.cell.styles.fillColor = [236, 253, 245];
+              data.cell.styles.textColor = [20, 83, 45];
+            } else if (ci === dayEndIdx + 7 && String(data.cell.raw || '') !== '0') {
+              data.cell.styles.fontStyle = 'bold';
+              data.cell.styles.textColor = [29, 78, 216];
+            } else if (ci === dayEndIdx + 8 && String(data.cell.raw || '') !== '0') {
+              data.cell.styles.fontStyle = 'bold';
+              data.cell.styles.textColor = [180, 83, 9];
+            }
+          },
+          didDrawPage: () => {
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(13);
+            doc.setTextColor(31, 58, 95);
+            doc.text(`Attendance Register — ${m.monthName} ${m.year}`, leftMargin, 10);
+            if (HR.CO?.n) {
+              doc.setFontSize(10);
+              doc.text(HR.CO.n, PW - rightMargin, 10, { align: 'right' });
+            }
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8.5);
+            doc.setTextColor(60, 72, 92);
+            const scope = `${EXPORT_ACTIVE_ONLY ? 'Active Only' : 'All Employees'}${ACTIVE_FILTER !== 'all' ? ` · ${ACTIVE_FILTER.toUpperCase()}` : ''}`;
+            doc.text(`Supplier: ${supTitle}   |   Employees: ${rows.length} (${scope})   |   Generated: ${new Date().toLocaleDateString('en-GB')}`, leftMargin, 15.5);
+            doc.setFontSize(7);
+            doc.setTextColor(90, 103, 133);
+            doc.text('Legend: P = Present  |  H/D = Half Day  |  P/H = Paid Holiday  |  W/OFF = Weekoff  |  L = Leave  |  AB = Absent  |  PP = Nat. Holiday  |  F = Fooding Only  |  +Xh = OT Hours', leftMargin, 20.5);
+          }
+        });
+      });
+
+      const pages = doc.getNumberOfPages();
+      for (let i = 1; i <= pages; i++) {
+        doc.setPage(i);
+        doc.setFontSize(7.5);
+        doc.setTextColor(90, 103, 133);
+        doc.text(`Page ${i} of ${pages}`, PW - rightMargin, PH - 5, { align: 'right' });
+        doc.text(`${HR.CO?.n ? HR.CO.n + ' | ' : ''}Shutdown HR & Payroll System — Supplier: ${supTitle}`, leftMargin, PH - 5);
+      }
+
+      // Signature lines on final page if room permits
+      doc.setPage(pages);
+      const lastY = doc.lastAutoTable ? doc.lastAutoTable.finalY : PH - 30;
+      const ySig = Math.min(lastY + 12, PH - 13);
+      if (ySig > lastY + 4) {
+        doc.setDrawColor(140);
+        doc.setFontSize(8);
+        doc.setTextColor(40);
+        const labels = ['Prepared By (HR / Time Office)', 'Checked By (Contractor / Admin)', 'Approved By (Site / Plant Head)'];
+        const xs = [24, PW / 2 - 28, PW - 80];
+        labels.forEach((lbl, idx) => {
+          doc.line(xs[idx], ySig, xs[idx] + 56, ySig);
+          doc.text(lbl, xs[idx], ySig + 4);
+        });
+      }
+
+      return doc.output('blob');
+    });
+  }
+
   async function handleFiles(fileList) {
     const files = Array.from(fileList || []).filter((f) => /\.xlsx?$/i.test(f.name));
     if (!files.length) {
@@ -944,12 +1647,27 @@
     $('#ac-clear')?.addEventListener('click', () => {
       STORE = { months: {} };
       SELECTED_KEY = '';
+      SELECTED_SUP = '__ALL__';
       saveStore();
       renderMonthsBar();
       renderSuggestions();
       renderReport();
       HR.say('#ac-msg', 'Cleared saved attendance sheets.', 0);
     });
+
+    $('#ac-sup-sel')?.addEventListener('change', (e) => {
+      SELECTED_SUP = e.target.value || '__ALL__';
+      updateExportMeta();
+      renderSuggestions(false);
+    });
+
+    $('#ac-sup-active')?.addEventListener('change', (e) => {
+      EXPORT_ACTIVE_ONLY = !!e.target.checked;
+      updateExportMeta();
+    });
+
+    $('#ac-sup-xl')?.addEventListener('click', exportSupplierExcel);
+    $('#ac-sup-pdf')?.addEventListener('click', exportSupplierPdf);
 
     $('#ac-months-bar')?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-delm]');
@@ -1013,6 +1731,7 @@
 
     $('#ac-filter-sel')?.addEventListener('change', (e) => {
       ACTIVE_FILTER = e.target.value || 'all';
+      updateExportMeta();
       renderSuggestions(true);
     });
 
