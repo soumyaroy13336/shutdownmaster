@@ -25,7 +25,7 @@
     rooms: 'Room Rent', cashbook: 'Cash Book', uan: 'UAN & Aadhar Directory', 'qr-audit': 'Account QR & Bank Audit'
   };
 
-  const NO_MASTER_REQUIRED = new Set(['home', 'employee360', 'att-calendar', 'payslip', 'joining', 'accounts', 'rooms', 'cashbook', 'uan', 'qr-audit']);
+  const NO_MASTER_REQUIRED = new Set(['home', 'employee360', 'attendance', 'att-calendar', 'payslip', 'joining', 'accounts', 'rooms', 'cashbook', 'uan', 'qr-audit']);
 
   function closeSide() {
     $('#side')?.classList.remove('open');
@@ -684,7 +684,7 @@
         closeSide();
         if ($('#sd-prof-menu')) $('#sd-prof-menu').hidden = true;
         if ($('#sd-prof-btn')) $('#sd-prof-btn').setAttribute('aria-expanded', 'false');
-        ['#emp-drawer', '#cmd-modal', '#cfg-modal', '#pin-modal', '#imp-modal', '#res-modal', '#audit-modal', '#lock-modal', '#at-imp-modal', '#draft-modal', '#sup-followup-modal', '#qa-modal'].forEach((s) => {
+        ['#emp-drawer', '#cmd-modal', '#cfg-modal', '#pin-modal', '#imp-modal', '#res-modal', '#audit-modal', '#lock-modal', '#at-imp-modal', '#draft-modal', '#sup-followup-modal', '#qa-modal', '#ar-diff-modal'].forEach((s) => {
           if ($(s)) $(s).hidden = true;
         });
       }

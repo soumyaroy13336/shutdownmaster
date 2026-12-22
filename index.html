@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=5.8">
+<link rel="stylesheet" href="css/styles.css?v=5.9">
 </head>
 <body>
 <div class="wp-layer" id="wp-layer" hidden aria-hidden="true">
@@ -216,7 +216,7 @@
           <a class="tl" href="#directory"><span class="ic"><svg class="i"><use href="#i-us"/></svg></span><span class="tag">Live</span><h3>Employee Directory 360&deg;</h3><p>Multi-filter paginated directory with slide-over 360&deg; profile drawer and instant exports.</p></a>
           <a class="tl" href="#uan"><span class="ic p"><svg class="i"><use href="#i-sh"/></svg></span><span class="tag new">Locked</span><h3>UAN &amp; Aadhar Directory</h3><p>Password-protected UAN &harr; Aadhaar lookup, local Excel/CSV/PDF upload, upload history &amp; 5-sheet Excel export.</p></a>
           <a class="tl" href="#joining"><span class="ic t"><svg class="i"><use href="#i-us"/></svg></span><span class="tag">Live</span><h3>Joining and Gate Pass</h3><p>Joining forms, duplicate Aadhaar cross-check, gate pass expiry radar and printable PDF.</p></a>
-          <a class="tl" href="#attendance"><span class="ic r"><svg class="i"><use href="#i-cal"/></svg></span><span class="tag">Live</span><h3>Attendance Register</h3><p>Daily register + interactive 1–31 monthly grid editor, Excel import, and PDF/Excel summaries.</p></a>
+          <a class="tl" href="#attendance"><span class="ic r"><svg class="i"><use href="#i-cal"/></svg></span><span class="tag new">Live</span><h3>Attendance Register</h3><p>Direct calendar click &amp; drag entry saved straight into your exact uploaded Excel (.xlsx) with zero layout changes.</p></a>
           <a class="tl" href="#payroll"><span class="ic x"><svg class="i"><use href="#i-rs"/></svg></span><span class="tag">Live</span><h3>Monthly Payroll</h3><p>Paid days &amp; OT from attendance, salary register, bank advice &amp; bulk supplier payslip ZIP.</p></a>
           <a class="tl" href="#register"><span class="ic z"><svg class="i"><use href="#i-tb"/></svg></span><span class="tag new">Live</span><h3>Statutory Payroll Register</h3><p>Full wage register with Employee &amp; Employer PF/ESIC splits, PT, Net Pay and CTC exports.</p></a>
           <a class="tl" href="#accounts"><span class="ic z"><svg class="i"><use href="#i-bk"/></svg></span><span class="tag">Live</span><h3>Supplier Accounts</h3><p>Import wages tracking, calculate payable with commission &amp; advance, running statements.</p></a>
@@ -476,23 +476,74 @@
 
       <!-- ATTENDANCE REGISTER -->
       <div class="view" id="v-at" hidden>
-        <section class="cd">
-          <div class="sh"><span class="no"><svg class="i"><use href="#i-cal"/></svg></span><div><h2>Attendance Register</h2><p class="sub"><code>P</code> present, <code>HD</code> half day, <code>A</code> absent, <code>WO</code> weekly off, <code>H</code> holiday, <code>L</code> leave. Switch between Daily Entry and Monthly Grid (1–31).</p></div></div>
-          <div class="tb" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+        <section class="cd ar-tabs-card">
+          <div class="tb" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin:0">
             <div class="tabs">
-              <button class="tab-btn on" id="at-tab-daily" type="button">Daily Entry</button>
+              <button class="tab-btn on" id="at-tab-cal" type="button">Calendar Entry (Live Excel)</button>
+              <button class="tab-btn" id="at-tab-daily" type="button">Daily Entry</button>
               <button class="tab-btn" id="at-tab-grid" type="button">Monthly Grid (1&ndash;N)</button>
               <button class="tab-btn" id="at-tab-field" type="button">Mobile Field Mode</button>
             </div>
-            <span class="row">
+            <span class="row" id="at-master-top-ctrls" hidden>
               <span class="pl wn" id="at-draft-badge" hidden>0 Drafts Pending</span>
               <button class="bt o s" id="at-review-drafts" type="button" hidden>Review Drafts</button>
               <label class="ck"><input type="checkbox" id="at-act" checked> Active only</label>
             </span>
           </div>
+        </section>
+
+        <!-- PRIMARY: LIVE CALENDAR ENTRY DIRECT TO ORIGINAL EXCEL -->
+        <div id="at-cal-pane">
+          <section class="cd ac-toolbar" id="ar-drop">
+            <input type="file" id="ar-file" accept=".xlsx,.xlsm,.xls" multiple hidden>
+            <div class="ac-tb-row">
+              <div class="ac-tb-left">
+                <strong class="ac-tb-title">Attendance Register</strong>
+                <div class="ac-months-bar" id="ar-months-bar" hidden></div>
+              </div>
+
+              <div class="ac-tb-right">
+                <div class="ac-search-wrap" id="ar-search-card" hidden>
+                  <div class="ac-search-box">
+                    <svg class="i ac-search-ico"><use href="#i-sr"/></svg>
+                    <input type="text" id="ar-q" placeholder="EP No or Name..." autocomplete="off">
+                    <button class="ib" id="ar-q-clear" type="button" title="Clear search" hidden><svg class="i"><use href="#i-x"/></svg></button>
+                  </div>
+                  <div class="ac-suggest" id="ar-suggest" hidden></div>
+                </div>
+
+                <select class="ac-filter-sel" id="ar-filter-sel" aria-label="Filter employees" hidden>
+                  <option value="all">All</option>
+                  <option value="att">Active Only</option>
+                  <option value="edited">Edited Only</option>
+                  <option value="ot">Overtime</option>
+                  <option value="fooding">Fooding (F)</option>
+                </select>
+
+                <span class="ar-save-pill ready" id="ar-save-pill" hidden><span class="ar-save-dot"></span><span>Excel Ready</span></span>
+                <button class="bt s" id="ar-pick" type="button" title="Upload or drop .xlsx/.xlsm Attendance Register">+ Upload Excel</button>
+                <button class="bt gold s" id="ar-dl-xl" type="button" hidden title="Download exact uploaded Excel with updated attendance">Download Excel</button>
+                <button class="bt o s" id="ar-link-fs" type="button" hidden title="Link local .xlsx file for direct PC auto-save after every entry">Auto-Save PC</button>
+                <button class="bt o s" id="ar-demo" type="button">Demo</button>
+                <button class="bt g s" id="ar-clear" type="button" hidden title="Clear saved sheets">Clear</button>
+              </div>
+            </div>
+            <p class="ms ac-tb-msg" id="ar-msg" role="status"></p>
+          </section>
+
+          <section class="cd ac-empty-state" id="ar-empty">
+            <p class="mu">Upload your Form XVI / Attendance Register <code>.xlsx</code> file using <strong>+ Upload Excel</strong> (or drag &amp; drop on the top bar).<br><small class="mu">Every click or drag on the calendar saves directly into the exact same Excel &mdash; formatting, borders, formulas, logos &amp; other sheets stay 100% unchanged.</small></p>
+          </section>
+
+          <div id="ar-report" hidden></div>
+        </div>
+
+        <!-- MASTER-SHEET LINKED TABS (DAILY / GRID / FIELD) -->
+        <section class="cd" id="at-master-wrap" hidden>
+          <p class="ms e" id="at-master-empty" hidden>Upload your Master Sheet on the Dashboard first to use Daily Entry, Monthly Grid, or Mobile Field Mode (or switch back to <b>Calendar Entry (Live Excel)</b> to upload an Attendance Excel directly).</p>
           <div class="g2"><label class="fl">Supplier<select id="ats"></select></label><label class="fl" id="at-date-wrap">Date<input type="date" id="atd"></label><label class="fl" id="at-grid-m-wrap" hidden>Grid Month<input type="month" id="at-grid-m"></label></div>
 
-          <div id="at-daily-pane">
+          <div id="at-daily-pane" hidden>
             <div class="bar">
               <span class="ms" id="atc" style="margin:0" role="status"></span>
               <span class="row">
@@ -1779,6 +1830,21 @@
   </section>
 </div>
 
+<!-- Attendance Register Live Excel Changes Modal -->
+<div class="backdrop" id="ar-diff-modal" hidden>
+  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="ar-diff-title" style="max-width:760px">
+    <div class="modal-hd">
+      <strong id="ar-diff-title" style="flex:1">Edited Excel Cells (Only these cells change on download)</strong>
+      <button class="ib" id="ar-diff-close" type="button" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="modal-bd" id="ar-diff-body"></div>
+    <div class="modal-ft" style="display:flex;justify-content:space-between;gap:8px;padding:12px 18px;border-top:1px solid var(--ln)">
+      <button class="bt g s" id="ar-diff-reset-all" type="button" style="color:var(--er)">Revert All to Original</button>
+      <button class="bt s" id="ar-diff-done" type="button">Done</button>
+    </div>
+  </section>
+</div>
+
 <script src="js/lib/exceljs.min.js" defer></script>
 <script src="js/lib/xlsx.full.min.js" defer></script>
 <script src="js/lib/pdf.min.js" defer></script>
@@ -1794,6 +1860,7 @@
 <script src="js/core/auth.js?v=4.0" defer></script>
 <script src="js/core/exports.js?v=2.2" defer></script>
 <script src="js/core/data-engine.js" defer></script>
+<script src="js/core/xlsx-patcher.js?v=1.0" defer></script>
 
 <script src="js/modules/home.js" defer></script>
 <script src="js/modules/analyzer.js" defer></script>
@@ -1802,7 +1869,8 @@
 <script src="js/modules/directory.js" defer></script>
 <script src="js/modules/employee360.js?v=2.3" defer></script>
 <script src="js/modules/joining.js" defer></script>
-<script src="js/modules/attendance.js" defer></script>
+<script src="js/modules/attendance.js?v=2.0" defer></script>
+<script src="js/modules/att-register-cal.js?v=1.0" defer></script>
 <script src="js/modules/payroll.js" defer></script>
 <script src="js/modules/payslip.js?v=2.2" defer></script>
 <script src="js/modules/accounts.js" defer></script>
@@ -1815,6 +1883,6 @@
 <script src="js/modules/qr-audit.js" defer></script>
 <script src="js/modules/att-calendar.js?v=4.6" defer></script>
 <script src="js/modules/theme-studio.js?v=5.7" defer></script>
-<script src="js/app.js?v=5.0" defer></script>
+<script src="js/app.js?v=5.1" defer></script>
 </body>
 </html>

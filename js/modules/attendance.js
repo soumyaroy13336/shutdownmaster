@@ -633,6 +633,9 @@
   }
 
   function refresh() {
+    if ($('#at-cal-pane') && !$('#at-cal-pane').hidden) {
+      HR.attRegisterCal?.refresh?.();
+    }
     if (!HR.D) return;
     const old = $('#ats').value;
     $('#ats').innerHTML = '<option value="*">All suppliers</option>' +
@@ -643,8 +646,8 @@
     if (!$('#at-grid-m').value) $('#at-grid-m').value = $('#atm').value;
     updateDraftBadge();
     updateUndoButton();
-    renderDaily();
-    if (!$('#at-grid-pane').hidden) renderGrid();
+    if ($('#at-daily-pane') && !$('#at-daily-pane').hidden) renderDaily();
+    if ($('#at-grid-pane') && !$('#at-grid-pane').hidden) renderGrid();
     if ($('#at-field-pane') && !$('#at-field-pane').hidden) renderFieldMode();
   }
 
@@ -654,19 +657,37 @@
     if (!$('#at-grid-m').value) $('#at-grid-m').value = $('#atm').value;
 
     const setTab = (mode) => {
+      const isCal = mode === 'cal';
+      if ($('#at-tab-cal')) $('#at-tab-cal').classList.toggle('on', isCal);
       $('#at-tab-daily').classList.toggle('on', mode === 'daily');
       $('#at-tab-grid').classList.toggle('on', mode === 'grid');
       if ($('#at-tab-field')) $('#at-tab-field').classList.toggle('on', mode === 'field');
+
+      if ($('#at-cal-pane')) $('#at-cal-pane').hidden = !isCal;
+      if ($('#at-master-wrap')) $('#at-master-wrap').hidden = isCal;
+      if ($('#at-master-top-ctrls')) $('#at-master-top-ctrls').hidden = isCal;
+      if ($('#at-master-empty')) $('#at-master-empty').hidden = isCal || !!HR.D;
+
       $('#at-daily-pane').hidden = mode !== 'daily';
       $('#at-grid-pane').hidden = mode !== 'grid';
       if ($('#at-field-pane')) $('#at-field-pane').hidden = mode !== 'field';
       $('#at-date-wrap').hidden = mode === 'grid';
       $('#at-grid-m-wrap').hidden = mode !== 'grid';
-      if (mode === 'grid') renderGrid();
-      else if (mode === 'field') renderFieldMode();
-      else renderDaily();
+
+      if (isCal) {
+        HR.attRegisterCal?.refresh?.();
+      } else if (!HR.D) {
+        if ($('#at-master-empty')) $('#at-master-empty').hidden = false;
+      } else if (mode === 'grid') {
+        renderGrid();
+      } else if (mode === 'field') {
+        renderFieldMode();
+      } else {
+        renderDaily();
+      }
     };
 
+    if ($('#at-tab-cal')) $('#at-tab-cal').onclick = () => setTab('cal');
     $('#at-tab-daily').onclick = () => setTab('daily');
     $('#at-tab-grid').onclick = () => setTab('grid');
     if ($('#at-tab-field')) $('#at-tab-field').onclick = () => setTab('field');
