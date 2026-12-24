@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=5.9">
+<link rel="stylesheet" href="css/styles.css?v=6.0">
 </head>
 <body>
 <div class="wp-layer" id="wp-layer" hidden aria-hidden="true">
@@ -496,10 +496,12 @@
         <div id="at-cal-pane">
           <section class="cd ac-toolbar" id="ar-drop">
             <input type="file" id="ar-file" accept=".xlsx,.xlsm,.xls" multiple hidden>
+            <input type="file" id="ar-ra-file" accept=".xlsx,.xlsm,.xls,.csv" hidden>
             <div class="ac-tb-row">
               <div class="ac-tb-left">
                 <strong class="ac-tb-title">Attendance Register</strong>
                 <div class="ac-months-bar" id="ar-months-bar" hidden></div>
+                <span class="ra-chip" id="ar-ra-chip" hidden></span>
               </div>
 
               <div class="ac-tb-right">
@@ -518,10 +520,13 @@
                   <option value="edited">Edited Only</option>
                   <option value="ot">Overtime</option>
                   <option value="fooding">Fooding (F)</option>
+                  <option value="adv">Has Advance</option>
+                  <option value="dup">Duplicate EP</option>
                 </select>
 
                 <span class="ar-save-pill ready" id="ar-save-pill" hidden><span class="ar-save-dot"></span><span>Excel Ready</span></span>
                 <button class="bt s" id="ar-pick" type="button" title="Upload or drop .xlsx/.xlsm Attendance Register">+ Upload Excel</button>
+                <button class="bt o s" id="ar-ra-pick" type="button" title="Upload Rate &amp; Supplier Advance Excel sheet">+ Rate / Adv</button>
                 <button class="bt gold s" id="ar-dl-xl" type="button" hidden title="Download exact uploaded Excel with updated attendance">Download Excel</button>
                 <button class="bt o s" id="ar-link-fs" type="button" hidden title="Link local .xlsx file for direct PC auto-save after every entry">Auto-Save PC</button>
                 <button class="bt o s" id="ar-demo" type="button">Demo</button>
@@ -536,6 +541,7 @@
           </section>
 
           <div id="ar-report" hidden></div>
+          <section class="ar-dash-wrap no-print" id="ar-dashboard" hidden></section>
         </div>
 
         <!-- MASTER-SHEET LINKED TABS (DAILY / GRID / FIELD) -->
@@ -606,10 +612,12 @@
       <div class="view" id="v-ac" hidden>
         <section class="cd ac-toolbar" id="ac-drop">
           <input type="file" id="ac-file" accept=".xlsx,.xls" multiple hidden>
+          <input type="file" id="ac-ra-file" accept=".xlsx,.xlsm,.xls,.csv" hidden>
           <div class="ac-tb-row">
             <div class="ac-tb-left">
               <strong class="ac-tb-title">Attendance Calendar</strong>
               <div class="ac-months-bar" id="ac-months-bar" hidden></div>
+              <span class="ra-chip" id="ac-ra-chip" hidden></span>
             </div>
 
             <div class="ac-tb-right">
@@ -627,9 +635,12 @@
                 <option value="att">Active Only</option>
                 <option value="fooding">Fooding (F)</option>
                 <option value="ot">Overtime</option>
+                <option value="adv">Has Advance</option>
+                <option value="dup">Duplicate EP</option>
               </select>
 
               <button class="bt s" id="ac-pick" type="button" title="Upload or drop .xlsx attendance sheets">+ Upload Excel</button>
+              <button class="bt o s" id="ac-ra-pick" type="button" title="Upload Rate &amp; Supplier Advance Excel sheet">+ Rate / Adv</button>
               <button class="bt o s" id="ac-demo" type="button">Demo</button>
               <button class="bt g s" id="ac-clear" type="button" hidden title="Clear saved sheets">Clear</button>
             </div>
@@ -658,6 +669,7 @@
         </section>
 
         <div id="ac-report" hidden></div>
+        <section class="ar-dash-wrap no-print" id="ac-dashboard" hidden></section>
       </div>
 
       <!-- MONTHLY PAYROLL -->
@@ -1845,6 +1857,23 @@
   </section>
 </div>
 
+<!-- Rate & Supplier Advance Details / Duplicate EP Modal -->
+<div class="backdrop" id="ra-dup-modal" hidden>
+  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="ra-dup-title" style="max-width:780px">
+    <div class="modal-hd">
+      <div style="flex:1;min-width:0">
+        <strong id="ra-dup-title" style="display:block">Rate &amp; Supplier Advance Details</strong>
+        <small class="mu" id="ra-dup-sub"></small>
+      </div>
+      <button class="ib" id="ra-dup-close" type="button" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="modal-bd" id="ra-dup-body"></div>
+    <div class="modal-ft" style="display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid var(--ln)">
+      <button class="bt s" id="ra-dup-done" type="button">Close</button>
+    </div>
+  </section>
+</div>
+
 <script src="js/lib/exceljs.min.js" defer></script>
 <script src="js/lib/xlsx.full.min.js" defer></script>
 <script src="js/lib/pdf.min.js" defer></script>
@@ -1861,6 +1890,7 @@
 <script src="js/core/exports.js?v=2.2" defer></script>
 <script src="js/core/data-engine.js" defer></script>
 <script src="js/core/xlsx-patcher.js?v=1.0" defer></script>
+<script src="js/core/rate-advance.js?v=1.0" defer></script>
 
 <script src="js/modules/home.js" defer></script>
 <script src="js/modules/analyzer.js" defer></script>
@@ -1869,8 +1899,8 @@
 <script src="js/modules/directory.js" defer></script>
 <script src="js/modules/employee360.js?v=2.3" defer></script>
 <script src="js/modules/joining.js" defer></script>
-<script src="js/modules/attendance.js?v=2.0" defer></script>
-<script src="js/modules/att-register-cal.js?v=1.0" defer></script>
+<script src="js/modules/attendance.js?v=2.1" defer></script>
+<script src="js/modules/att-register-cal.js?v=1.1" defer></script>
 <script src="js/modules/payroll.js" defer></script>
 <script src="js/modules/payslip.js?v=2.2" defer></script>
 <script src="js/modules/accounts.js" defer></script>
@@ -1881,7 +1911,7 @@
 <script src="js/modules/project.js" defer></script>
 <script src="js/modules/uan.js" defer></script>
 <script src="js/modules/qr-audit.js" defer></script>
-<script src="js/modules/att-calendar.js?v=4.6" defer></script>
+<script src="js/modules/att-calendar.js?v=4.7" defer></script>
 <script src="js/modules/theme-studio.js?v=5.7" defer></script>
 <script src="js/app.js?v=5.1" defer></script>
 </body>

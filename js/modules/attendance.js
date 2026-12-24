@@ -144,13 +144,22 @@
       return;
     }
 
+    const showRA = !!HR.rateAdvance?.hasData?.();
+    const fmtInr = HR.rateAdvance?.fmtInr || ((n) => '₹' + Number(n || 0).toLocaleString('en-IN'));
     const slice = L.slice(0, 200);
-    $('#att').innerHTML = '<table><thead><tr><th>EP No</th><th>Emp Name</th><th>Trade</th><th>Shift</th><th>Status</th><th>OT Hrs</th></tr></thead><tbody>' +
+    $('#att').innerHTML = `<table><thead><tr><th>EP No</th><th>Emp Name</th><th>Trade</th>${showRA ? '<th class="num">Rate</th><th class="num">Sup. Adv</th>' : ''}<th>Shift</th><th>Status</th><th>OT Hrs</th></tr></thead><tbody>` +
       slice.map((r) => {
         const rIdx = D.rows.indexOf(r);
         const v = getRowMark(r, rIdx, ds) || ['', '', 'General'];
         const sh = v[2] || 'General';
-        return `<tr data-ridx="${rIdx}"><td>${HR.E(D.fe >= 0 ? (r[D.fe] || '-') : '-')}</td><td>${HR.E(D.fn >= 0 ? r[D.fn] : '-')}</td><td>${HR.E(D.tc >= 0 ? r[D.tc] : '')}</td>` +
+        const epVal = D.fe >= 0 ? (r[D.fe] || '-') : '-';
+        const nmVal = D.fn >= 0 ? r[D.fn] : '-';
+        const supVal = D.sc >= 0 ? (r[D.sc] || '') : '';
+        const ra = showRA ? HR.rateAdvance.lookup(epVal, supVal, nmVal) : null;
+        const raCells = showRA
+          ? `<td class="num">${ra?.rate !== null && ra?.rate !== undefined ? fmtInr(ra.rate) : '&mdash;'}</td><td class="num">${ra?.adv !== null && ra?.adv !== undefined ? `<span class="ra-adv-txt">${fmtInr(ra.adv)}</span>` : '&mdash;'}</td>`
+          : '';
+        return `<tr data-ridx="${rIdx}"><td>${HR.E(epVal)}</td><td>${HR.E(nmVal)}</td><td>${HR.E(D.tc >= 0 ? r[D.tc] : '')}</td>${raCells}` +
           `<td><select class="as" data-f="sh"${locked ? ' disabled' : ''}>${SHIFTS.map((x) => `<option${x === sh ? ' selected' : ''}>${x}</option>`).join('')}</select></td>` +
           `<td><select class="as" data-f="st"${locked ? ' disabled' : ''}><option value="">-</option>${AC.map((x) => `<option${x === v[0] ? ' selected' : ''}>${x}</option>`).join('')}</select></td>` +
           `<td><input class="ao" data-f="ot" type="number" min="0" max="16" step="0.5" value="${HR.E(v[1])}" placeholder="0"${locked ? ' disabled' : ''}></td></tr>`;
@@ -885,6 +894,16 @@
 
     updateDraftBadge();
     updateUndoButton();
+    if (HR.rateAdvance?.load) {
+      HR.rateAdvance.load().then(() => {
+        if ($('#at-daily-pane') && !$('#at-daily-pane').hidden && HR.D) renderDaily();
+      });
+    }
+    if (HR.rateAdvance?.onChange) {
+      HR.rateAdvance.onChange(() => {
+        if ($('#at-daily-pane') && !$('#at-daily-pane').hidden && HR.D) renderDaily();
+      });
+    }
   }
 
   HR.attendance = {
