@@ -512,9 +512,18 @@
     m.foodingCount = (m.employees || []).filter((e) => (e.f > 0 || (e.sum?.ph || 0) > 0)).length;
   }
 
+  let INDEX_CACHE = { sig: '', data: null };
+  let SEARCH_TIMER = null;
+
   function buildUnifiedIndex() {
-    const map = new Map();
     const monthKeys = Object.keys(STORE.months).sort();
+    const sig = monthKeys.map((mk) => {
+      const m = STORE.months[mk];
+      return `${mk}:${m.uploadedAt || ''}:${m.employees?.length || 0}:${getMonthEditCount(m)}`;
+    }).join('|') + `|totEd:${getTotalEditCount()}`;
+    if (INDEX_CACHE.data && INDEX_CACHE.sig === sig) return INDEX_CACHE.data;
+
+    const map = new Map();
     for (const mk of monthKeys) {
       const m = STORE.months[mk];
       for (const emp of m.employees || []) {
@@ -564,7 +573,9 @@
         entry.totalFoodF = (entry.totalFoodF || 0) + (emp.f || 0);
       }
     }
-    return { monthKeys, list: Array.from(map.values()) };
+    const result = { monthKeys, list: Array.from(map.values()) };
+    INDEX_CACHE = { sig, data: result };
+    return result;
   }
 
   function getEmpRateAdv(emp) {
@@ -572,9 +583,9 @@
     return HR.rateAdvance.resolve(emp.ep, emp.sup, emp.name, { rate: emp.rate, adv: emp.adv });
   }
 
-  function getEmpHoAdv(emp) {
-    if (!emp || !HR.employee360?.getHoAdvance) return { total: 0, count: 0, entries: [] };
-    return HR.employee360.getHoAdvance(emp.ep, emp.name, emp.uan, emp.mob);
+  function getEmpHoAdv(emp, seenIds) {
+    if (!emp || !HR.employee360?.getHoAdvance) return { total: 0, count: 0 };
+    return HR.employee360.getHoAdvance(emp.ep, emp.name, emp.uan, emp.mob, seenIds);
   }
 
   function calcEmpEst(present, otHrs, ra, ho, byMonth) {
@@ -2000,8 +2011,16 @@
 
     $('#ar-q')?.addEventListener('focus', () => renderSuggestions(true));
     $('#ar-q')?.addEventListener('input', () => {
-      renderSuggestions(true);
-      renderDashboard();
+      const qVal = $('#ar-q')?.value || '';
+      const dash = $('#ar-dashboard');
+      if (qVal.trim()) {
+        if (dash && !dash.hidden) dash.hidden = true; // hide immediately on first char
+      }
+      if (SEARCH_TIMER) clearTimeout(SEARCH_TIMER);
+      SEARCH_TIMER = setTimeout(() => {
+        renderSuggestions(true);
+        if (!qVal.trim()) renderDashboard();
+      }, 110);
     });
     $('#ar-q')?.addEventListener('search', () => renderDashboard());
     $('#ar-q')?.addEventListener('keydown', (e) => {

@@ -426,9 +426,18 @@
     };
   }
 
+  let INDEX_CACHE = { sig: '', data: null };
+  let SEARCH_TIMER = null;
+
   function buildUnifiedIndex() {
-    const map = new Map();
     const monthKeys = Object.keys(STORE.months).sort();
+    const sig = monthKeys.map((mk) => {
+      const m = STORE.months[mk];
+      return `${mk}:${m.uploadedAt || ''}:${m.employees?.length || 0}`;
+    }).join('|');
+    if (INDEX_CACHE.data && INDEX_CACHE.sig === sig) return INDEX_CACHE.data;
+
+    const map = new Map();
     for (const mk of monthKeys) {
       const m = STORE.months[mk];
       for (const emp of m.employees || []) {
@@ -476,7 +485,9 @@
         entry.totalFoodF = (entry.totalFoodF || 0) + (emp.f || 0);
       }
     }
-    return { monthKeys, list: Array.from(map.values()) };
+    const result = { monthKeys, list: Array.from(map.values()) };
+    INDEX_CACHE = { sig, data: result };
+    return result;
   }
 
   function renderMonthsBar() {
@@ -605,9 +616,9 @@
     return HR.rateAdvance.resolve(emp.ep, emp.sup, emp.name, { rate: emp.rate, adv: emp.adv });
   }
 
-  function getEmpHoAdv(emp) {
-    if (!emp || !HR.employee360?.getHoAdvance) return { total: 0, count: 0, entries: [] };
-    return HR.employee360.getHoAdvance(emp.ep, emp.name, emp.uan, emp.mob);
+  function getEmpHoAdv(emp, seenIds) {
+    if (!emp || !HR.employee360?.getHoAdvance) return { total: 0, count: 0 };
+    return HR.employee360.getHoAdvance(emp.ep, emp.name, emp.uan, emp.mob, seenIds);
   }
 
   function calcEmpEst(present, otHrs, ra, ho, byMonth) {
@@ -1071,6 +1082,7 @@
             [`Generated: ${new Date().toLocaleDateString('en-GB')} | Employees: ${rows.length}${EXPORT_ACTIVE_ONLY ? ' (Active only)' : ''}`],
             hd
           ];
+          const seenHoFb = new Set();
           rows.forEach((emp, idx) => {
             const line = [idx + 1, emp.ep, emp.uan, emp.name, emp.desig, supKeyOf(emp.sup), emp.doj, emp.mob];
             for (let d = 1; d <= m.daysInMonth; d++) line.push(emp.days?.[d] || '');
@@ -1078,7 +1090,7 @@
             const empFood = (Number(s.ph) || 0) + (Number(emp.f) || 0);
             line.push(s.p || 0, s.wo || 0, s.ph || 0, s.lv || 0, s.ab || 0, s.nh || 0, s.paid || 0, s.ot || 0, empFood);
             if (hasMoneyFb) {
-              const est = calcEmpEst(s.p || 0, s.ot || 0, getEmpRateAdv(emp), getEmpHoAdv(emp), { [m.monthKey || 'm']: emp });
+              const est = calcEmpEst(s.p || 0, s.ot || 0, getEmpRateAdv(emp), getEmpHoAdv(emp, seenHoFb), { [m.monthKey || 'm']: emp });
               line.push(est.otDays || '', est.hasRate ? est.rate : '', est.hasRate ? est.otRateHr : '', est.hasRate ? est.basicAmt : '', est.hasRate ? est.otAmt : '', est.hasRate ? est.grossAmt : '', est.hasRate ? est.pfAmt : '', est.hasRate ? est.ptAmt : '', est.supAdv || '', est.hoAdv || '', (est.hasRate || est.totalDed > 0) ? est.netAmt : '');
             }
             line.push(emp.rem || '');
@@ -1163,10 +1175,11 @@
 
         // Data rows
         const totals = { p: 0, wo: 0, ph: 0, lv: 0, ab: 0, nh: 0, paid: 0, ot: 0, f: 0, otDays: 0, basic: 0, otAmt: 0, gross: 0, pf: 0, pt: 0, adv: 0, hoAdv: 0, net: 0 };
+        const seenHoXl = new Set();
         rows.forEach((emp, idx) => {
           const s = emp.sum || {};
           const ra = hasMoneyCols ? getEmpRateAdv(emp) : null;
-          const ho = hasMoneyCols ? getEmpHoAdv(emp) : { total: 0, count: 0 };
+          const ho = hasMoneyCols ? getEmpHoAdv(emp, seenHoXl) : { total: 0, count: 0 };
           const est = hasMoneyCols ? calcEmpEst(s.p || 0, s.ot || 0, ra, ho, { [m.monthKey || 'm']: emp }) : null;
           const empFood = (Number(s.ph) || 0) + (Number(emp.f) || 0);
           totals.p += Number(s.p) || 0;
@@ -1355,6 +1368,7 @@
         });
 
         let sumOtDays = 0, sumBasic = 0, sumOtAmt = 0, sumGross = 0, sumPf = 0, sumPt = 0, sumAdv = 0, sumHoAdv = 0, sumNet = 0;
+        const seenHoSum = new Set();
         sumList.forEach((en, idx) => {
           const vals = [idx + 1, en.ep, en.uan, en.name, en.desig, en.sup, en.mob];
           datasets.forEach(({ mk }) => {
@@ -1364,7 +1378,7 @@
           });
           vals.push(en.totP, en.totPaid, en.totOt, en.totF);
           if (hasMoneySum) {
-            const est = calcEmpEst(en.totP, en.totOt, getEmpRateAdv(en), getEmpHoAdv(en), en.byM);
+            const est = calcEmpEst(en.totP, en.totOt, getEmpRateAdv(en), getEmpHoAdv(en, seenHoSum), en.byM);
             sumOtDays += est.otDays;
             sumBasic += est.basicAmt;
             sumOtAmt += est.otAmt;
@@ -1958,8 +1972,16 @@
 
     $('#ac-q')?.addEventListener('focus', () => renderSuggestions(true));
     $('#ac-q')?.addEventListener('input', () => {
-      renderSuggestions(true);
-      renderDashboard();
+      const qVal = $('#ac-q')?.value || '';
+      const dash = $('#ac-dashboard');
+      if (qVal.trim()) {
+        if (dash && !dash.hidden) dash.hidden = true; // hide immediately on first char
+      }
+      if (SEARCH_TIMER) clearTimeout(SEARCH_TIMER);
+      SEARCH_TIMER = setTimeout(() => {
+        renderSuggestions(true);
+        if (!qVal.trim()) renderDashboard();
+      }, 110);
     });
     $('#ac-q')?.addEventListener('search', () => renderDashboard());
     $('#ac-q')?.addEventListener('keydown', (e) => {

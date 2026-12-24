@@ -214,12 +214,20 @@
     for (let d = 1; d <= dim; d++) {
       let p = 0, ph = 0, ot = 0;
       for (const e of emps) {
-        const c = String(e.days?.[d] || '').trim().toUpperCase();
-        if (c === 'P' || c === 'PP') p += 1;
-        else if (c === 'H/D' || c === 'HD') p += 0.5;
-        else if (c === 'P/H' || c === 'H') ph += 1;
-        const ov = Number(e.ot?.[d]) || 0;
-        if (ov > 0) ot += ov;
+        const rawC = e.days?.[d];
+        if (rawC) {
+          if (rawC === 'P' || rawC === 'PP') p += 1;
+          else if (rawC === 'H/D' || rawC === 'HD') p += 0.5;
+          else if (rawC === 'P/H' || rawC === 'H') ph += 1;
+          else {
+            const c = String(rawC).trim().toUpperCase();
+            if (c === 'P' || c === 'PP') p += 1;
+            else if (c === 'H/D' || c === 'HD') p += 0.5;
+            else if (c === 'P/H' || c === 'H') ph += 1;
+          }
+        }
+        const ov = e.ot?.[d];
+        if (ov > 0) ot += +ov;
       }
       const isSun = new Date(monthData.year, monthData.monthIdx, d).getDay() === 0;
       daily.push({ d, p: r2(p), ph, ot: r2(ot), isSun });
@@ -338,9 +346,10 @@
       query = ''
     } = opts || {};
 
-    // Hide cleanly when no sheets loaded OR user is searching!
-    if (!monthKeys.length || String(query || '').trim().length > 0) {
-      container.hidden = true;
+    const isSearching = String(query || '').trim().length > 0;
+    // Hide cleanly when no sheets loaded OR user is searching! (0ms early exit while typing)
+    if (!monthKeys.length || isSearching) {
+      if (!container.hidden) container.hidden = true;
       return;
     }
 
@@ -351,6 +360,8 @@
       TREND_STATE[cid] = monthKeys[monthKeys.length - 1];
     }
     const trendMk = TREND_STATE[cid];
+    const seenHoIds = new Set(); // Guarantees zero double-counting of any HO Advance row!
+    const hoMeta = HR.employee360?.getHoAdvanceMeta?.() || { totalAmount: 0, rowCount: 0, sheetCount: 0 };
 
     let totalMandays = 0, totalPaid = 0, totalOt = 0;
     let totalFoodPh = 0, totalFoodF = 0, totalWo = 0, totalAb = 0, totalLv = 0;
@@ -415,7 +426,7 @@
       sp.ab += empAb;
 
       const ra = getRateAdv(emp);
-      const ho = getHoAdv(emp) || { total: 0, count: 0 };
+      const ho = getHoAdv(emp, seenHoIds) || { total: 0, count: 0 };
       const empRate = (ra && ra.rate !== null && ra.rate > 0) ? ra.rate : 0;
       const empSupAdv = (ra && ra.adv !== null && ra.adv > 0) ? ra.adv : 0;
       const empHoAdv = Number(ho.total) > 0 ? Number(ho.total) : 0;
@@ -573,10 +584,10 @@
               <small>${HR.N(advManCount)} workers &middot; Rate/Adv Sheet</small>
             </div>
             ${(hasHoAdv || totalHoAdv > 0) ? `
-            <div class="adx-kpi c-rose">
+            <div class="adx-kpi c-rose" title="Matched from Attendance: ${fmtInr(totalHoAdv)} | Total in uploaded HO Advance Sheet: ${fmtInr(hoMeta.totalAmount)} (${hoMeta.rowCount} rows)">
               <div class="adx-kpi-top"><span>HO Advance</span><i class="adx-ico">${IC.coins}</i></div>
               <b>${fmtInr(totalHoAdv)}</b>
-              <small>${HR.N(hoAdvManCount)} workers &middot; Profile 360</small>
+              <small>${HR.N(hoAdvManCount)} workers${hoMeta.totalAmount > 0 && Math.abs(hoMeta.totalAmount - totalHoAdv) >= 1 ? ` &middot; Sheet ${fmtInr(hoMeta.totalAmount)}` : ' &middot; Profile 360'}</small>
             </div>
             ` : ''}
           ` : ''}

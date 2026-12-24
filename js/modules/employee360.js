@@ -6,6 +6,7 @@
   const IDB_KEY = 'e360-sheets-v1';
 
   let EXTRA_SHEETS = [];
+  let HO_INDEX = null;
   let SHEETS_LISTENERS = [];
   let SHEETS_LOADED = false;
   let PENDING_WB = null;
@@ -55,7 +56,82 @@
     return { text: raw, ts: 0 };
   }
 
+  function isSummaryRow(r, m) {
+    const check = (idx) => {
+      if (idx == null || idx < 0) return false;
+      const s = String(r[idx] ?? '').trim();
+      return /^(grand\s*)?(sub\s*)?total\b|^net\s*total\b/i.test(s);
+    };
+    return check(m.ep) || check(m.name);
+  }
+
+  /**
+   * Build an O(1) exclusive HO Advance index.
+   * Each advance row is placed into EXACTLY ONE priority bucket (EP > UAN > Mobile > Name)
+   * so one worker's advance can NEVER collide with or double-count another worker's advance.
+   */
+  function rebuildHoIndex() {
+    const idx = {
+      sheetCount: 0,
+      rowCount: 0,
+      skippedTotalRows: 0,
+      totalAmount: 0,
+      byEp: new Map(),     // compact EP -> [{ id, amt }]
+      byEpNum: new Map(),  // numeric EP (no leading zeros) -> [{ id, amt }]
+      byUan: new Map(),    // 12-digit UAN -> [{ id, amt }] (ONLY rows without EP)
+      byMob: new Map(),    // 10-digit mobile -> [{ id, amt }] (ONLY rows without EP/UAN)
+      byName: new Map()    // normalized name -> [{ id, amt }] (ONLY rows without EP/UAN/Mobile)
+    };
+    const pushBucket = (map, key, item) => {
+      let arr = map.get(key);
+      if (!arr) { arr = []; map.set(key, arr); }
+      arr.push(item);
+    };
+
+    for (let si = 0; si < EXTRA_SHEETS.length; si++) {
+      const sh = EXTRA_SHEETS[si];
+      if (!sh || sh.type !== 'advance') continue;
+      idx.sheetCount++;
+      const m = sh.map || {};
+      const rows = sh.rows || [];
+      for (let ri = 0; ri < rows.length; ri++) {
+        const r = rows[ri];
+        if (!r) continue;
+        if (isSummaryRow(r, m)) { idx.skippedTotalRows++; continue; }
+        const amt = m.amount >= 0 ? parseAmount(r[m.amount]) : 0;
+        const epRaw = m.ep >= 0 ? normEpCompact(r[m.ep]) : '';
+        const epNum = epRaw && /^\d+$/.test(epRaw) ? String(Number(epRaw)) : '';
+        const uanDig = m.uan >= 0 ? digits(r[m.uan]) : '';
+        const mobDig = m.mobile >= 0 ? digits(r[m.mobile]).slice(-10) : '';
+        const nmNorm = m.name >= 0 ? norm(r[m.name]) : '';
+        const item = { id: `${si}:${ri}`, amt, ep: epRaw };
+
+        idx.rowCount++;
+        idx.totalAmount += amt;
+
+        if (epRaw) {
+          pushBucket(idx.byEp, epRaw, item);
+          if (epNum && epNum !== epRaw) pushBucket(idx.byEpNum, epNum, item);
+        } else if (uanDig.length === 12) {
+          pushBucket(idx.byUan, uanDig, item);
+        } else if (mobDig.length === 10) {
+          pushBucket(idx.byMob, mobDig, item);
+        } else if (nmNorm) {
+          pushBucket(idx.byName, nmNorm, item);
+        }
+      }
+    }
+    idx.totalAmount = Math.round(idx.totalAmount * 100) / 100;
+    HO_INDEX = idx;
+    return idx;
+  }
+
+  function ensureHoIndex() {
+    return HO_INDEX || rebuildHoIndex();
+  }
+
   function notifySheetsChange() {
+    rebuildHoIndex();
     SHEETS_LISTENERS.forEach((fn) => {
       try { fn(getHoAdvanceMeta()); } catch (e) {}
     });
@@ -86,25 +162,17 @@
   }
 
   function hasHoAdvanceData() {
-    return EXTRA_SHEETS.some((sh) => sh.type === 'advance' && Array.isArray(sh.rows) && sh.rows.length > 0);
+    return ensureHoIndex().rowCount > 0;
   }
 
   function getHoAdvanceMeta() {
-    const advSheets = EXTRA_SHEETS.filter((sh) => sh.type === 'advance');
-    let totalAmount = 0;
-    let rowCount = 0;
-    advSheets.forEach((sh) => {
-      const m = sh.map || {};
-      rowCount += (sh.rows || []).length;
-      if (m.amount >= 0) {
-        (sh.rows || []).forEach((r) => { totalAmount += parseAmount(r[m.amount]); });
-      }
-    });
+    const idx = ensureHoIndex();
     return {
       loaded: SHEETS_LOADED,
-      sheetCount: advSheets.length,
-      rowCount,
-      totalAmount: Math.round(totalAmount * 100) / 100
+      sheetCount: idx.sheetCount,
+      rowCount: idx.rowCount,
+      totalAmount: idx.totalAmount,
+      skippedTotalRows: idx.skippedTotalRows
     };
   }
 
@@ -112,52 +180,48 @@
     return norm(v).replace(/[^A-Z0-9]/g, '');
   }
 
-  function getHoAdvance(ep, name, uan, mobile) {
-    const empty = { total: 0, count: 0, entries: [] };
-    if (!EXTRA_SHEETS.length) return empty;
-    const epNorm = norm(ep);
-    const epCompact = normEpCompact(ep);
-    const epNum = epCompact && /^\d+$/.test(epCompact) ? String(Number(epCompact)) : '';
-    const nmNorm = norm(name);
-    const uanDig = digits(uan);
-    const mobDig = digits(mobile).slice(-10);
+  /**
+   * Fast O(1) HO Advance lookup.
+   * Pass `seenIds` (Set) during bulk dashboard/export aggregation to mathematically
+   * guarantee no HO Advance row is ever double-counted across employees.
+   */
+  function getHoAdvance(ep, name, uan, mobile, seenIds) {
+    const idx = ensureHoIndex();
+    if (!idx.rowCount) return { total: 0, count: 0 };
 
-    if (!epCompact && !nmNorm && uanDig.length !== 12 && mobDig.length !== 10) return empty;
+    const epCompact = ep ? normEpCompact(ep) : '';
+    const epNum = epCompact && /^\d+$/.test(epCompact) ? String(Number(epCompact)) : '';
+    const uanDig = uan ? digits(uan) : '';
+    const mobDig = mobile ? digits(mobile).slice(-10) : '';
+    const nmNorm = name ? norm(name) : '';
 
     let total = 0;
-    const entries = [];
-    for (const sh of EXTRA_SHEETS) {
-      if (sh.type !== 'advance') continue;
-      const m = sh.map || {};
-      for (const r of (sh.rows || [])) {
-        let hit = false;
-        if (!hit && m.ep >= 0 && epCompact) {
-          const v = norm(r[m.ep]);
-          const vc = normEpCompact(r[m.ep]);
-          if (v && (v === epNorm || vc === epCompact || (epNum && /^\d+$/.test(vc) && String(Number(vc)) === epNum))) hit = true;
+    let count = 0;
+    const collect = (arr) => {
+      if (!arr) return;
+      for (let i = 0; i < arr.length; i++) {
+        const it = arr[i];
+        if (seenIds) {
+          if (seenIds.has(it.id)) continue;
+          seenIds.add(it.id);
         }
-        if (!hit && m.uan >= 0 && uanDig.length === 12) {
-          if (digits(r[m.uan]) === uanDig) hit = true;
-        }
-        if (!hit && m.mobile >= 0 && mobDig.length === 10) {
-          if (digits(r[m.mobile]).slice(-10) === mobDig) hit = true;
-        }
-        if (!hit && m.name >= 0 && nmNorm) {
-          if (norm(r[m.name]) === nmNorm) hit = true;
-        }
-        if (hit) {
-          const amt = m.amount >= 0 ? parseAmount(r[m.amount]) : 0;
-          const dt = m.date >= 0 ? formatDateCell(r[m.date]) : { text: '-', ts: 0 };
-          const rem = m.remarks >= 0 ? String(r[m.remarks] ?? '').trim() : '';
-          total += amt;
-          entries.push({ sheetTitle: sh.title, date: dt.text, ts: dt.ts, amount: amt, remarks: rem });
-        }
+        total += it.amt;
+        count++;
       }
+    };
+
+    if (epCompact) {
+      collect(idx.byEp.get(epCompact));
+      if (epNum && epNum !== epCompact) collect(idx.byEpNum.get(epNum));
     }
+    if (uanDig.length === 12) collect(idx.byUan.get(uanDig));
+    if (mobDig.length === 10) collect(idx.byMob.get(mobDig));
+    // Name fallback ONLY picks up rows that had NO EP/UAN/Mobile (never steals another worker's EP row!)
+    if (nmNorm) collect(idx.byName.get(nmNorm));
+
     return {
       total: Math.round(total * 100) / 100,
-      count: entries.length,
-      entries
+      count
     };
   }
 
@@ -468,22 +532,29 @@
       const matched = [];
 
       for (const r of sh.rows) {
+        if (isSummaryRow(r, m)) continue;
+        const rowEpRaw = m.ep >= 0 ? normEpCompact(r[m.ep]) : '';
+        const rowEpNum = rowEpRaw && /^\d+$/.test(rowEpRaw) ? String(Number(rowEpRaw)) : '';
+        const empEpCompact = epNorm ? normEpCompact(epNorm) : '';
+        const empEpNum = empEpCompact && /^\d+$/.test(empEpCompact) ? String(Number(empEpCompact)) : '';
+
         let hit = false;
-        if (!hit && m.ep >= 0 && epNorm) {
-          const v = norm(r[m.ep]);
-          if (v && (v === epNorm || (epNum && /^\d+$/.test(v) && String(Number(v)) === epNum))) hit = true;
-        }
-        if (!hit && m.aadhaar >= 0 && aadDig.length === 12) {
-          if (digits(r[m.aadhaar]) === aadDig) hit = true;
-        }
-        if (!hit && m.uan >= 0 && uanDig.length === 12) {
-          if (digits(r[m.uan]) === uanDig) hit = true;
-        }
-        if (!hit && m.mobile >= 0 && mobDig.length === 10) {
-          if (digits(r[m.mobile]).slice(-10) === mobDig) hit = true;
-        }
-        if (!hit && m.name >= 0 && nmNorm) {
-          if (norm(r[m.name]) === nmNorm) hit = true;
+        if (rowEpRaw && empEpCompact) {
+          // Strict EP check: never let a row belonging to a different EP match by same Name/Mobile!
+          hit = (rowEpRaw === empEpCompact || (empEpNum && rowEpNum && empEpNum === rowEpNum));
+        } else if (!rowEpRaw) {
+          if (!hit && m.aadhaar >= 0 && aadDig.length === 12) {
+            if (digits(r[m.aadhaar]) === aadDig) hit = true;
+          }
+          if (!hit && m.uan >= 0 && uanDig.length === 12) {
+            if (digits(r[m.uan]) === uanDig) hit = true;
+          }
+          if (!hit && m.mobile >= 0 && mobDig.length === 10) {
+            if (digits(r[m.mobile]).slice(-10) === mobDig) hit = true;
+          }
+          if (!hit && m.name >= 0 && nmNorm) {
+            if (norm(r[m.name]) === nmNorm) hit = true;
+          }
         }
         if (hit) matched.push(r);
       }
