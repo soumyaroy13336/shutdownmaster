@@ -199,7 +199,14 @@
     return null;
   }
 
+  function hasAttendanceSheet(wb) {
+    if (!wb || !wb.SheetNames || !wb.SheetNames.length) return false;
+    return wb.SheetNames.some((n) => /^(attendance|att\b|form\s*xvi|form\s*16)/i.test(String(n).trim()));
+  }
+
   function isRateAdvWorkbook(wb) {
+    // Never hijack an Attendance / Form XVI workbook that happens to also contain a WAGES SHEET tab!
+    if (hasAttendanceSheet(wb)) return false;
     return !!pickSheetAndHeader(wb);
   }
 

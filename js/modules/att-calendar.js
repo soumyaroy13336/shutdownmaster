@@ -91,7 +91,12 @@
   }
 
   function saveStore() {
-    HR.saveLS(LS_KEY, STORE, '#ac-msg');
+    try {
+      HR.saveLS(LS_KEY, STORE, '#ac-msg');
+      return true;
+    } catch (e) {
+      return false;
+    }
   }
 
   function normStr(v) {
@@ -1706,17 +1711,22 @@
   }
 
   async function handleFiles(fileList) {
-    const files = Array.from(fileList || []).filter((f) => /\.(xlsx?|csv)$/i.test(f.name));
+    const files = Array.from(fileList || []).filter((f) => /\.(xlsx?|xlsm|csv)$/i.test(f.name));
     if (!files.length) {
-      HR.say('#ac-msg', 'Please select valid .xlsx or .xls Attendance / Salary Excel files.', 1);
+      const m = 'Please select valid .xlsx or .xls Attendance / Salary Excel files.';
+      HR.say('#ac-msg', m, 1);
+      HR.reportUploadStatus?.('ac-file', m, 'er');
       return;
     }
     if (!w.XLSX) {
-      HR.say('#ac-msg', 'SheetJS library is still loading. Please try again in a second.', 1);
+      const m = 'SheetJS library is still loading. Please try again in a second.';
+      HR.say('#ac-msg', m, 1);
+      HR.reportUploadStatus?.('ac-file', m, 'er');
       return;
     }
 
     HR.say('#ac-msg', `Reading ${files.length} Excel file(s)...`, 0);
+    HR.reportUploadStatus?.('ac-file', `Reading ${files.length} Attendance Calendar file(s)...`, '');
     const loadedLabels = [];
     const errors = [];
 
@@ -1724,20 +1734,33 @@
       try {
         const buf = await file.arrayBuffer();
         const wb = w.XLSX.read(buf, { type: 'array' });
+        // Always try parsing as Form XVI Attendance FIRST so multi-tab workbooks (Attendance + WAGES SHEET)
+        // are NEVER misclassified as standalone Rate/Advance files!
+        let parsed = null;
+        let attErr = null;
+        try {
+          parsed = parseWorkbook(wb, file.name);
+        } catch (e) {
+          attErr = e;
+        }
+        if (parsed) {
+          STORE.months[parsed.monthKey] = parsed;
+          loadedLabels.push(`${parsed.monthName} ${parsed.year} (${parsed.activeCount} active)`);
+          continue;
+        }
         if (HR.rateAdvance?.isRateAdvWorkbook?.(wb)) {
           const ra = await HR.rateAdvance.importWorkbook(wb, file.name);
           loadedLabels.push(`Rate & Advance (${HR.N(ra.uniqueEpCount)} EPs, Adv ${HR.rateAdvance.fmtInr(ra.totalAdvance)})`);
           continue;
         }
-        const parsed = parseWorkbook(wb, file.name);
-        STORE.months[parsed.monthKey] = parsed;
-        loadedLabels.push(`${parsed.monthName} ${parsed.year} (${parsed.activeCount} active)`);
+        throw attErr || new Error('Unrecognized attendance Excel format.');
       } catch (err) {
         errors.push(`${file.name}: ${err.message || 'Parse error'}`);
       }
     }
 
-    saveStore();
+    INDEX_CACHE = { sig: '', data: null };
+    const savedOk = saveStore();
     renderMonthsBar();
     renderRateAdvChip();
     renderSuggestions(false);
@@ -1745,11 +1768,18 @@
     renderDashboard();
 
     if (errors.length && !loadedLabels.length) {
-      HR.say('#ac-msg', errors.join(' | '), 1);
+      const msg = errors.join(' | ');
+      HR.say('#ac-msg', msg, 1);
+      HR.reportUploadStatus?.('ac-file', msg, 'er');
     } else if (errors.length) {
-      HR.say('#ac-msg', `Loaded: ${loadedLabels.join(', ')}. Warnings: ${errors.join(' | ')}`, 1);
+      const msg = `Loaded: ${loadedLabels.join(', ')}. Warnings: ${errors.join(' | ')}`;
+      HR.say('#ac-msg', msg, 1);
+      HR.reportUploadStatus?.('ac-file', msg, 'er');
     } else {
-      HR.say('#ac-msg', `Loaded ${loadedLabels.join(' & ')} successfully. Search any EP Number or Name below.`, 0);
+      const note = savedOk ? '' : ' (Displayed in memory — browser storage limit reached; clear old months to persist)';
+      const msg = `Loaded ${loadedLabels.join(' & ')} successfully.${note} Search any EP Number or Name below.`;
+      HR.say('#ac-msg', msg, savedOk ? 0 : 1);
+      HR.reportUploadStatus?.('ac-file', `Loaded: ${loadedLabels.join(' & ')}${note}`, savedOk ? 'ok' : 'er');
       HR.toast('Attendance sheets loaded', 'ok');
     }
   }

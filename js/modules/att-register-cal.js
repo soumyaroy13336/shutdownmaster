@@ -1587,20 +1587,36 @@
       try {
         const buf = await file.arrayBuffer();
         const wb = w.XLSX.read(buf, { type: 'array' });
-        // Auto-detect if user dropped a Rate & Supplier Advance sheet!
+        // Always try parsing Form XVI Attendance FIRST so multi-tab workbooks (Attendance + WAGES SHEET)
+        // are NEVER misclassified as standalone Rate/Advance files!
+        if (HR.xlsxPatcher.isZipBuffer(buf)) {
+          let parsed = null;
+          let attErr = null;
+          try {
+            parsed = parseWorkbook(wb, buf, file.name);
+          } catch (e) {
+            attErr = e;
+          }
+          if (parsed) {
+            STORE.months[parsed.monthKey] = parsed;
+            STORE.activeMonthKey = parsed.monthKey;
+            delete LINKED_HANDLES[parsed.monthKey];
+            loaded.push(`${parsed.monthName} ${parsed.year} (${parsed.totalCount} emp, Sheet: ${parsed.sheetName})`);
+            continue;
+          }
+          if (HR.rateAdvance?.isRateAdvWorkbook?.(wb)) {
+            const ra = await HR.rateAdvance.importWorkbook(wb, file.name);
+            loaded.push(`Rate & Advance (${HR.N(ra.uniqueEpCount)} EPs, Adv ${HR.rateAdvance.fmtInr(ra.totalAdvance)})`);
+            continue;
+          }
+          throw attErr || new Error('Unrecognized attendance Excel format.');
+        }
         if (HR.rateAdvance?.isRateAdvWorkbook?.(wb)) {
           const ra = await HR.rateAdvance.importWorkbook(wb, file.name);
           loaded.push(`Rate & Advance (${HR.N(ra.uniqueEpCount)} EPs, Adv ${HR.rateAdvance.fmtInr(ra.totalAdvance)})`);
           continue;
         }
-        if (!HR.xlsxPatcher.isZipBuffer(buf)) {
-          throw new Error('Old .xls binary format cannot preserve exact layout. Please re-save as .xlsx in Excel and upload again.');
-        }
-        const parsed = parseWorkbook(wb, buf, file.name);
-        STORE.months[parsed.monthKey] = parsed;
-        STORE.activeMonthKey = parsed.monthKey;
-        delete LINKED_HANDLES[parsed.monthKey];
-        loaded.push(`${parsed.monthName} ${parsed.year} (${parsed.totalCount} emp, Sheet: ${parsed.sheetName})`);
+        throw new Error('Old .xls binary format cannot preserve exact layout. Please re-save as .xlsx in Excel and upload again.');
       } catch (err) {
         errors.push(`${file.name}: ${err.message || 'Parse error'}`);
       }
@@ -1623,11 +1639,17 @@
     renderDashboard();
 
     if (errors.length && !loaded.length) {
-      HR.say('#ar-msg', errors.join(' | '), 1);
+      const msg = errors.join(' | ');
+      HR.say('#ar-msg', msg, 1);
+      HR.reportUploadStatus?.('ar-file', msg, 'er');
     } else if (errors.length) {
-      HR.say('#ar-msg', `Loaded: ${loaded.join(', ')}. Warnings: ${errors.join(' | ')}`, 1);
+      const msg = `Loaded: ${loaded.join(', ')}. Warnings: ${errors.join(' | ')}`;
+      HR.say('#ar-msg', msg, 1);
+      HR.reportUploadStatus?.('ar-file', msg, 'er');
     } else {
-      HR.say('#ar-msg', `Loaded ${loaded.join(' & ')}. Click or drag days to enter attendance directly into Excel — every entry auto-saves.`, 'ok');
+      const msg = `Loaded ${loaded.join(' & ')}. Click or drag days to enter attendance directly into Excel — every entry auto-saves.`;
+      HR.say('#ar-msg', msg, 'ok');
+      HR.reportUploadStatus?.('ar-file', `Loaded: ${loaded.join(' & ')}`, 'ok');
       HR.toast('Excel sheets loaded', 'ok');
     }
   }

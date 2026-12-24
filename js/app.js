@@ -702,17 +702,25 @@
         if (inp.files?.length) {
           const names = Array.from(inp.files).map((f) => f.name).join(', ');
           setUhMsg(`Processing ${label}: ${names}...`, '');
-          [250, 900, 1800, 3200].forEach((ms) => setTimeout(refreshUploadHubStatuses, ms));
-          setTimeout(() => {
-            if ($('#uh-live-msg')?.textContent?.startsWith('Processing ')) {
-              setUhMsg(`Done — ${label} updated. You can upload more sheets or close this window.`, 'ok');
-            }
-          }, 1200);
+          [300, 1000, 2200].forEach((ms) => setTimeout(refreshUploadHubStatuses, ms));
+          // Fallback only for legacy modules that don't call HR.reportUploadStatus explicitly
+          if (targetId !== 'ac-file' && targetId !== 'ar-file') {
+            setTimeout(() => {
+              if ($('#uh-live-msg')?.textContent?.startsWith('Processing ')) {
+                refreshUploadHubStatuses();
+                setUhMsg(`Finished processing ${label}. Check module status badge above.`, 'ok');
+              }
+            }, 1800);
+          }
         }
       };
       inp.addEventListener('change', onPicked, { once: true });
       inp.click();
     });
+    HR.reportUploadStatus = (targetId, text, kind) => {
+      setUhMsg(text, kind === 'er' ? 'er' : (kind === 'ok' ? 'ok' : ''));
+      refreshUploadHubStatuses();
+    };
     HR.rateAdvance?.onChange?.(() => refreshUploadHubStatuses());
     $('#uh-demo-master')?.addEventListener('click', () => {
       closeUploadHub();
