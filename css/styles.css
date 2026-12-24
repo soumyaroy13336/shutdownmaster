@@ -3957,26 +3957,23 @@ html[data-wallpaper] body {
   background: #0d1117 !important;
 }
 html[data-wallpaper] .cd {
-  background: rgba(24, 29, 39, 0.72) !important;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: rgba(24, 29, 39, 0.86) !important;
   border-color: rgba(255, 255, 255, 0.12) !important;
 }
 html[data-wallpaper] .tbar {
-  background: rgba(18, 22, 30, 0.76) !important;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: rgba(18, 22, 30, 0.86) !important;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   border-bottom-color: rgba(255, 255, 255, 0.1) !important;
 }
 html[data-wallpaper] .sd {
-  background: rgba(13, 17, 24, 0.78) !important;
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgba(13, 17, 24, 0.88) !important;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   border-right-color: rgba(255, 255, 255, 0.1) !important;
 }
 html[data-wallpaper] .dh {
-  background: rgba(20, 26, 36, 0.58) !important;
-  backdrop-filter: blur(12px);
+  background: rgba(20, 26, 36, 0.78) !important;
   border-color: rgba(255, 255, 255, 0.14) !important;
 }
 html[data-wallpaper] .k,
@@ -3984,17 +3981,16 @@ html[data-wallpaper] .ac-day,
 html[data-wallpaper] .e360-kpi,
 html[data-wallpaper] .e360-kv-item,
 html[data-wallpaper] .modal {
-  background: rgba(22, 27, 37, 0.78) !important;
+  background: rgba(22, 27, 37, 0.86) !important;
   border-color: rgba(255, 255, 255, 0.12) !important;
 }
 html[data-wallpaper] .modal {
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 html[data-wallpaper] .ac-suggest,
 html[data-wallpaper] .e360-ac {
-  background: rgba(20, 25, 34, 0.94) !important;
-  backdrop-filter: blur(14px);
+  background: rgba(20, 25, 34, 0.96) !important;
 }
 html[data-wallpaper] .ac-day.st-p { background: rgba(34, 197, 94, 0.30) !important; border-color: rgba(74, 222, 128, 0.58) !important; }
 html[data-wallpaper] .ac-day.st-ab { background: rgba(239, 68, 68, 0.30) !important; border-color: rgba(248, 113, 113, 0.58) !important; }

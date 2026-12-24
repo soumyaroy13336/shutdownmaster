@@ -41,10 +41,12 @@
   let customUrl = null;
   let customKind = ''; // 'image' | 'video'
   let rafId = 0;
+  let lastFrameTs = 0;
   let canvas = null;
   let ctx = null;
   let particles = [];
   let W = 0, H = 0, T = 0;
+  const isCanvasTheme = (th) => !!th && th !== 'default' && th !== 'custom' && !String(th).startsWith('img-');
 
   function loadState() {
     const def = { theme: 'default', dim: 22, blur: 2, brightness: 105, paused: false, hasCustom: false };
@@ -131,9 +133,16 @@
     seedParticles(STATE.theme);
   }
 
-  function drawFrame() {
-    if (!ctx || !STATE.theme || STATE.theme === 'default' || STATE.theme === 'custom') return;
-    T += 0.014;
+  function drawFrame(now) {
+    if (!ctx || !isCanvasTheme(STATE.theme)) { rafId = 0; return; }
+    if (document.hidden || STATE.paused) { rafId = 0; return; }
+    // Throttle animated wallpaper to ~30fps to cut CPU/GPU load in half
+    if (typeof now === 'number' && lastFrameTs && (now - lastFrameTs) < 33) {
+      rafId = w.requestAnimationFrame(drawFrame);
+      return;
+    }
+    lastFrameTs = typeof now === 'number' ? now : 0;
+    T += 0.022;
     const th = STATE.theme;
 
     // 1. Base Gradient Sky
@@ -320,8 +329,9 @@
         for (let j = i + 1; j < particles.length; j++) {
           const q = particles[j];
           const dx = p.x - q.x, dy = p.y - q.y;
-          const dist = Math.sqrt(dx * dx + dy * dy);
-          if (dist < 150) {
+          const distSq = dx * dx + dy * dy;
+          if (distSq < 22500) {
+            const dist = Math.sqrt(distSq);
             ctx.strokeStyle = `rgba(96,165,250,${(1 - dist / 150) * 0.22})`;
             ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
           }
@@ -344,13 +354,18 @@
       });
     }
 
-    if (!STATE.paused) rafId = w.requestAnimationFrame(drawFrame);
+    if (!STATE.paused && !document.hidden && isCanvasTheme(STATE.theme)) {
+      rafId = w.requestAnimationFrame(drawFrame);
+    } else {
+      rafId = 0;
+    }
   }
 
   function startLoop() {
     if (rafId) w.cancelAnimationFrame(rafId);
     rafId = 0;
-    if (STATE.theme === 'default' || STATE.theme === 'custom') return;
+    lastFrameTs = 0;
+    if (!isCanvasTheme(STATE.theme) || STATE.paused || document.hidden) return;
     seedParticles(STATE.theme);
     drawFrame();
   }
@@ -500,20 +515,28 @@
       HR.toast(`Wallpaper: ${PHOTO_WALLPAPERS.find((p) => p.id === STATE.theme)?.name || STATE.theme}`, 'ok');
     });
 
+    const debouncedSave = HR.debounce ? HR.debounce(saveState, 160) : saveState;
     $('#ts-dim')?.addEventListener('input', (e) => {
       STATE.dim = +e.target.value;
-      saveState();
+      debouncedSave();
       applyWallpaper();
     });
     $('#ts-blur')?.addEventListener('input', (e) => {
       STATE.blur = +e.target.value;
-      saveState();
+      debouncedSave();
       applyWallpaper();
     });
     $('#ts-bri')?.addEventListener('input', (e) => {
       STATE.brightness = +e.target.value;
-      saveState();
+      debouncedSave();
       applyWallpaper();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        if (rafId) { w.cancelAnimationFrame(rafId); rafId = 0; }
+      } else if (isCanvasTheme(STATE.theme) && !STATE.paused) {
+        startLoop();
+      }
     });
     $('#ts-pause')?.addEventListener('change', (e) => {
       STATE.paused = !!e.target.checked;

@@ -53,25 +53,37 @@
     }
     const mask = isSup || $('#dir-mask').checked;
 
-    const filtered = D.rows.filter((r) => {
-      const exited = HR.isExitedRow(r, D);
-      if (st === 'active' && exited) return false;
-      if (st === 'exited' && !exited) return false;
-      if (sup !== '*' && HR.lab(HR.key(r[D.sc])) !== sup) return false;
-      if (wo !== '*' && D.fw >= 0 && (String(r[D.fw] ?? '').trim() || '(Blank)') !== wo) return false;
-      if (des !== '*' && D.tc >= 0 && HR.normalizeTrade(r[D.tc]) !== des) return false;
-      if (gp !== '*' && D.fg_st >= 0 && (String(r[D.fg_st] ?? '').trim() || '(Blank)') !== gp) return false;
-      if (iss === 'gaps' && !hasGap(r, D)) return false;
-      if (iss === 'gp_pend' && D.fg_st >= 0 && HR.isWorkerCurrentlyValidGatePass(r, D)) return false;
-      if (q && !r.join('|').toLowerCase().includes(q)) return false;
-      return true;
-    });
+    let searchCache = D._searchCache;
+    if (!searchCache || searchCache.len !== D.rows.length || searchCache.ref !== D.rows) {
+      searchCache = {
+        len: D.rows.length,
+        ref: D.rows,
+        arr: D.rows.map((row) => row.join('|').toLowerCase())
+      };
+      D._searchCache = searchCache;
+    }
 
-    lastFiltered = filtered;
+    const filteredPairs = [];
+    for (let i = 0; i < D.rows.length; i++) {
+      const r = D.rows[i];
+      const exited = HR.isExitedRow(r, D);
+      if (st === 'active' && exited) continue;
+      if (st === 'exited' && !exited) continue;
+      if (sup !== '*' && HR.lab(HR.key(r[D.sc])) !== sup) continue;
+      if (wo !== '*' && D.fw >= 0 && (String(r[D.fw] ?? '').trim() || '(Blank)') !== wo) continue;
+      if (des !== '*' && D.tc >= 0 && HR.normalizeTrade(r[D.tc]) !== des) continue;
+      if (gp !== '*' && D.fg_st >= 0 && (String(r[D.fg_st] ?? '').trim() || '(Blank)') !== gp) continue;
+      if (iss === 'gaps' && !hasGap(r, D)) continue;
+      if (iss === 'gp_pend' && D.fg_st >= 0 && HR.isWorkerCurrentlyValidGatePass(r, D)) continue;
+      if (q && !searchCache.arr[i].includes(q)) continue;
+      filteredPairs.push({ r, idx: i });
+    }
+
+    lastFiltered = filteredPairs.map((x) => x.r);
     const cols = [D.fe, D.fn, D.tc, D.sc, D.fw, D.fa, D.fc, D.ba, D.fg_st, D.fr].filter((i, j, a) => i >= 0 && a.indexOf(i) === j);
-    const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+    const totalPages = Math.max(1, Math.ceil(filteredPairs.length / PAGE_SIZE));
     if (curPage > totalPages) curPage = totalPages;
-    const slice = filtered.slice((curPage - 1) * PAGE_SIZE, curPage * PAGE_SIZE);
+    const slice = filteredPairs.slice((curPage - 1) * PAGE_SIZE, curPage * PAGE_SIZE);
 
     const fmtVal = (r, ci) => {
       const v = r[ci] ?? '';
@@ -81,11 +93,10 @@
       return v;
     };
 
-    $('#dc').textContent = `Showing ${HR.N(slice.length)} of ${HR.N(filtered.length)} matching employees (click any row for 360\u00B0 profile)`;
+    $('#dc').textContent = `Showing ${HR.N(slice.length)} of ${HR.N(filteredPairs.length)} matching employees (click any row for 360\u00B0 profile)`;
     $('#dt').innerHTML = slice.length
       ? `<table><thead><tr>${cols.map((c) => `<th>${HR.E(D.headers[c])}</th>`).join('')}</tr></thead><tbody>` +
-        slice.map((r) => {
-          const origIdx = D.rows.indexOf(r);
+        slice.map(({ r, idx: origIdx }) => {
           return `<tr class="clickable" data-emp-idx="${origIdx}">${cols.map((c) => {
             const raw = fmtVal(r, c);
             if (c === D.fg_st) {
@@ -101,7 +112,7 @@
         }).join('') + '</tbody></table>'
       : '<p class="mu" style="padding:14px">No employees match the current filters.</p>';
 
-    $('#dir-pager').innerHTML = `<span>Page ${curPage} of ${totalPages} (${HR.N(filtered.length)} total)</span>
+    $('#dir-pager').innerHTML = `<span>Page ${curPage} of ${totalPages} (${HR.N(filteredPairs.length)} total)</span>
       <span class="row">
         <button type="button" class="bt g s" id="dir-prev" ${curPage <= 1 ? 'disabled' : ''}>&larr; Prev</button>
         <button type="button" class="bt g s" id="dir-next" ${curPage >= totalPages ? 'disabled' : ''}>Next &rarr;</button>
@@ -137,7 +148,8 @@
     ['#dir-sup', '#dir-wo', '#dir-des', '#dir-gp', '#dir-st', '#dir-iss', '#dir-mask'].forEach((id) => {
       $(id).onchange = () => { curPage = 1; render(); };
     });
-    $('#dq').oninput = () => { curPage = 1; render(); };
+    const debouncedDir = HR.debounce ? HR.debounce(() => { curPage = 1; render(); }, 120) : () => { curPage = 1; render(); };
+    $('#dq').oninput = debouncedDir;
     $('#dir-pager').onclick = (e) => {
       if (e.target.id === 'dir-prev' && curPage > 1) { curPage--; render(); }
       if (e.target.id === 'dir-next') { curPage++; render(); }

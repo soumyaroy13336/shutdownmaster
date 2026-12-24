@@ -1350,19 +1350,19 @@
 
     const qInp = $('#e360-q');
     if (qInp) {
+      const debouncedAc = HR.debounce ? HR.debounce(() => { AC_IDX = -1; renderAutocomplete(true); }, 110) : () => { AC_IDX = -1; renderAutocomplete(true); };
       qInp.onfocus = () => { AC_IDX = -1; renderAutocomplete(true); };
-      qInp.oninput = () => { AC_IDX = -1; renderAutocomplete(true); };
+      qInp.oninput = debouncedAc;
       qInp.onkeydown = (e) => {
         const items = HR.$$('.e360-ac-item[data-e360-pick]');
         if (!items.length) return;
-        if (e.key === 'ArrowDown') {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
           e.preventDefault();
-          AC_IDX = (AC_IDX + 1) % items.length;
-          renderAutocomplete(true);
-        } else if (e.key === 'ArrowUp') {
-          e.preventDefault();
-          AC_IDX = (AC_IDX - 1 + items.length) % items.length;
-          renderAutocomplete(true);
+          AC_IDX = e.key === 'ArrowDown'
+            ? (AC_IDX + 1) % items.length
+            : (AC_IDX - 1 + items.length) % items.length;
+          items.forEach((el, i) => el.classList.toggle('on', i === AC_IDX));
+          items[AC_IDX]?.scrollIntoView({ block: 'nearest' });
         } else if (e.key === 'Enter' && AC_IDX >= 0 && items[AC_IDX]) {
           e.preventDefault();
           selectEmployee(+items[AC_IDX].dataset.e360Pick);

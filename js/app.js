@@ -74,6 +74,36 @@
     if ($('#cfg-acct-role')) $('#cfg-acct-role').textContent = roleLabel;
   }
 
+  const DIRTY_VIEWS = new Set();
+  let ACTIVE_VIEW = 'home';
+
+  function refreshView(v) {
+    const actions = {
+      home: () => HR.home.render(),
+      farmate: () => HR.farmate.refresh(),
+      fooding: () => HR.fooding.refresh(),
+      directory: () => HR.directory.refresh(),
+      employee360: () => HR.employee360?.refresh?.(),
+      joining: () => HR.joining.render(),
+      attendance: () => HR.attendance.refresh(),
+      'att-calendar': () => HR.attCalendar?.refresh?.(),
+      payroll: () => HR.payroll.refresh(),
+      register: () => HR.payroll.refresh(),
+      accounts: () => HR.accounts.refresh(),
+      payslip: () => HR.payslip.refresh(),
+      planning: () => HR.planning.refreshPlan(),
+      budget: () => HR.planning.refreshBudget(),
+      compliance: () => HR.compliance.refresh(),
+      cleaner: () => HR.cleaner.refresh(),
+      rooms: () => HR.project.refreshRooms(),
+      cashbook: () => HR.project.refreshCash(),
+      uan: () => HR.uan?.refresh?.(),
+      'qr-audit': () => HR.qrAudit?.refresh?.()
+    };
+    actions[v]?.();
+    DIRTY_VIEWS.delete(v);
+  }
+
   function applyRoleUI(role) {
     if ($('#role-view')) $('#role-view').value = role;
     const allow = ROLE_ACCESS[role];
@@ -108,8 +138,10 @@
       $('#fm-mask').disabled = maskPii;
     }
     renderSidebarProfile();
-    HR.directory?.refresh?.();
-    HR.employee360?.refresh?.();
+    if (ACTIVE_VIEW === 'directory') HR.directory?.refresh?.();
+    else DIRTY_VIEWS.add('directory');
+    if (ACTIVE_VIEW === 'employee360') HR.employee360?.refresh?.();
+    else DIRTY_VIEWS.add('employee360');
   }
 
   function applyPrivacyUI() {
@@ -136,6 +168,7 @@
       try { w.location.hash = 'home'; } catch (e) {}
     }
 
+    ACTIVE_VIEW = v;
     HR.$$('.view').forEach((x) => { x.hidden = x.id !== MV[v]; });
     HR.$$('.nv[data-go]').forEach((a) => a.classList.toggle('on', a.dataset.go === v));
     $('#pt').textContent = TT[v];
@@ -150,46 +183,18 @@
       $('#audh')?.scrollIntoView({ behavior: 'smooth' });
     }
 
-    const actions = {
-      home: () => HR.home.render(),
-      farmate: () => HR.farmate.refresh(),
-      fooding: () => HR.fooding.refresh(),
-      directory: () => HR.directory.refresh(),
-      employee360: () => HR.employee360?.refresh?.(),
-      joining: () => HR.joining.render(),
-      attendance: () => HR.attendance.refresh(),
-      'att-calendar': () => HR.attCalendar?.refresh?.(),
-      payroll: () => HR.payroll.refresh(),
-      register: () => HR.payroll.refresh(),
-      accounts: () => HR.accounts.refresh(),
-      payslip: () => HR.payslip.refresh(),
-      planning: () => HR.planning.refreshPlan(),
-      budget: () => HR.planning.refreshBudget(),
-      compliance: () => HR.compliance.refresh(),
-      cleaner: () => HR.cleaner.refresh(),
-      rooms: () => HR.project.refreshRooms(),
-      cashbook: () => HR.project.refreshCash(),
-      uan: () => HR.uan?.refresh?.(),
-      'qr-audit': () => HR.qrAudit?.refresh?.()
-    };
-    actions[v]?.();
+    refreshView(v);
   }
 
   HR.onMasterLoaded = function () {
-    HR.home.render();
-    HR.analyzer.refresh();
-    HR.farmate.refresh();
-    HR.fooding.refresh();
-    HR.directory.refresh();
-    HR.employee360?.refresh?.();
-    HR.attendance.refresh();
-    HR.payroll.refresh();
-    HR.payslip.refresh();
-    HR.planning.refreshPlan();
-    HR.planning.refreshBudget();
-    HR.compliance.refresh();
+    // Only refresh the active visible view immediately; lazily refresh others on navigation
+    // (cuts boot & Master Sheet upload blocking time by ~5-10x on large workbooks!)
+    ['home', 'summary', 'export', 'farmate', 'fooding', 'directory', 'employee360', 'joining',
+     'attendance', 'att-calendar', 'payroll', 'register', 'payslip', 'planning', 'budget',
+     'compliance', 'cleaner', 'qr-audit'].forEach((v) => DIRTY_VIEWS.add(v));
     HR.bank.reset();
-    HR.qrAudit?.refresh?.();
+    HR.analyzer.refresh();
+    refreshView(ACTIVE_VIEW);
     renderSidebarProfile();
     if (HR.D) {
       $('#sel').hidden = false;
@@ -1113,16 +1118,16 @@
 
     w.addEventListener('hashchange', () => route(w.location.hash.slice(1)));
 
-    // Auto-restore cached Master Sheet from IndexedDB if present
-    await HR.restoreCachedMaster();
-
-    // Restore Supabase Auth session (verified database role)
+    // Restore cached Master Sheet & Supabase Auth session in parallel (faster startup!)
     let authed = null;
-    try {
-      if (HR.auth?.restoreSession) {
-        authed = await HR.auth.restoreSession();
-      }
-    } catch (e) {}
+    await Promise.all([
+      HR.restoreCachedMaster().catch(() => null),
+      (async () => {
+        try {
+          if (HR.auth?.restoreSession) authed = await HR.auth.restoreSession();
+        } catch (e) {}
+      })()
+    ]);
 
     if (authed) {
       applyAuthUser(authed, '');

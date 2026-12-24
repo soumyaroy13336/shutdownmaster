@@ -1899,14 +1899,16 @@
 
     HR.rateAdvance?.onChange?.(() => {
       renderRateAdvChip();
-      if (Object.keys(STORE.months).length) {
+      const view = $('#v-ac');
+      if (view && !view.hidden && Object.keys(STORE.months).length) {
         renderReport();
         renderDashboard();
       }
     });
 
     HR.employee360?.onSheetsChange?.(() => {
-      if (Object.keys(STORE.months).length) {
+      const view = $('#v-ac');
+      if (view && !view.hidden && Object.keys(STORE.months).length) {
         renderReport();
         renderDashboard();
       }

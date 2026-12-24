@@ -15,6 +15,13 @@
   HR.axA = (n) => Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   HR.r2 = (x) => Math.round((Number(x || 0) + Number.EPSILON) * 100) / 100;
   HR.tick = () => new Promise((r) => setTimeout(r, 20));
+  HR.debounce = (fn, ms = 120) => {
+    let t = 0;
+    return function (...args) {
+      if (t) clearTimeout(t);
+      t = setTimeout(() => { t = 0; fn.apply(this, args); }, ms);
+    };
+  };
 
   HR.BL = '(Supplier not mentioned)';
   HR.WO_BL = '(No Work Order)';
