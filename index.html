@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=6.0">
+<link rel="stylesheet" href="css/styles.css?v=6.3">
 </head>
 <body>
 <div class="wp-layer" id="wp-layer" hidden aria-hidden="true">
@@ -161,13 +161,14 @@
 
         <section class="cd home-up-strip" id="up" aria-labelledby="h1u">
           <div class="home-up-row">
-            <label class="dz dz-mini" id="dz">
+            <label class="dz dz-mini uh-only-hide" id="dz">
               <input type="file" id="fi" accept=".xlsx,.xlsm">
               <svg class="i"><use href="#i-up"/></svg>
               <span><strong>Master Sheet</strong> &middot; <small id="fn">Drop .xlsx or click to upload</small></span>
             </label>
+            <span class="mu" style="font-size:12.5px">All file uploads are in the top <b>Uploads</b> button.</span>
             <div class="row" style="gap:6px;flex-wrap:wrap">
-              <button class="bt s" type="button" id="home-open-hub">All Uploads</button>
+              <button class="bt s uh-only-hide" type="button" id="home-open-hub">All Uploads</button>
               <button class="bt o s" id="demo-load" type="button">Load Demo</button>
               <button class="bt g s" id="idb-clear" type="button" hidden>Clear</button>
               <div class="row" id="sheet-pick-wrap" hidden>
@@ -378,11 +379,11 @@
             <span class="no"><svg class="i"><use href="#i-us"/></svg></span>
             <div style="flex:1">
               <h2>Employee Profile 360&deg;</h2>
-              <p class="sub">Complete 360&deg; employee view combining Master Sheet, Attendance, Payroll, Compliance, Joining, and uploaded Advance / Extra sheets.</p>
+              <p class="sub">Complete 360&deg; employee view combining Master Sheet, Attendance, Payroll, Compliance, Joining, and uploaded <b>HO Advance</b> / Extra sheets.</p>
             </div>
             <div class="row" style="gap:8px;align-items:center">
-              <button class="bt o" id="e360-sheets-toggle" type="button">Extra Sheets (<span id="e360-sheet-cnt">0</span>)</button>
-              <button class="bt" id="e360-up-btn" type="button">+ Upload Advance / Extra Sheet</button>
+              <button class="bt o" id="e360-sheets-toggle" type="button">HO Advance / Extra (<span id="e360-sheet-cnt">0</span>)</button>
+              <button class="bt uh-only-hide" id="e360-up-btn" type="button">+ Upload HO Advance / Extra Sheet</button>
               <input type="file" id="e360-file" accept=".xlsx,.xlsm,.xls,.csv" hidden>
             </div>
           </div>
@@ -403,8 +404,8 @@
           <div class="sh">
             <span class="no"><svg class="i"><use href="#i-tb"/></svg></span>
             <div style="flex:1">
-              <h3>Uploaded Extra Sheets (Advance &amp; Custom Data)</h3>
-              <p class="sub">Upload any Excel (.xlsx/.xls) or CSV sheet. Columns for Employee ID/Name, Date, Amount, and Remarks are auto-detected and can be adjusted anytime.</p>
+              <h3>Uploaded HO Advance &amp; Extra Sheets</h3>
+              <p class="sub">Upload HO Advance or Custom Excel/CSV sheets from the top <b>Uploads</b> tab. Columns for Employee ID/Name, Date, Amount, and Remarks are auto-detected and can be adjusted anytime.</p>
             </div>
             <button class="bt o" id="e360-sheets-close" type="button">Hide</button>
           </div>
@@ -519,14 +520,14 @@
                   <option value="att">Active Only</option>
                   <option value="edited">Edited Only</option>
                   <option value="ot">Overtime</option>
-                  <option value="fooding">Fooding (F)</option>
+                  <option value="fooding">Fooding (P/H, F)</option>
                   <option value="adv">Has Advance</option>
                   <option value="dup">Duplicate EP</option>
                 </select>
 
                 <span class="ar-save-pill ready" id="ar-save-pill" hidden><span class="ar-save-dot"></span><span>Excel Ready</span></span>
-                <button class="bt s" id="ar-pick" type="button" title="Upload or drop .xlsx/.xlsm Attendance Register">+ Upload Excel</button>
-                <button class="bt o s" id="ar-ra-pick" type="button" title="Upload Rate &amp; Supplier Advance Excel sheet">+ Rate / Adv</button>
+                <button class="bt s uh-only-hide" id="ar-pick" type="button" title="Upload or drop .xlsx/.xlsm Attendance Register">+ Upload Excel</button>
+                <button class="bt o s uh-only-hide" id="ar-ra-pick" type="button" title="Upload Rate &amp; Supplier Advance Excel sheet">+ Rate / Adv</button>
                 <button class="bt gold s" id="ar-dl-xl" type="button" hidden title="Download exact uploaded Excel with updated attendance">Download Excel</button>
                 <button class="bt o s" id="ar-link-fs" type="button" hidden title="Link local .xlsx file for direct PC auto-save after every entry">Auto-Save PC</button>
                 <button class="bt o s" id="ar-demo" type="button">Demo</button>
@@ -537,7 +538,7 @@
           </section>
 
           <section class="cd ac-empty-state" id="ar-empty">
-            <p class="mu">Upload your Form XVI / Attendance Register <code>.xlsx</code> file using <strong>+ Upload Excel</strong> (or drag &amp; drop on the top bar).<br><small class="mu">Every click or drag on the calendar saves directly into the exact same Excel &mdash; formatting, borders, formulas, logos &amp; other sheets stay 100% unchanged.</small></p>
+            <p class="mu">Use the <strong>Uploads</strong> button in the top bar to upload your Form XVI / Attendance Register <code>.xlsx</code> file.<br><small class="mu">Every click or drag on the calendar saves directly into the exact same Excel &mdash; formatting, borders, formulas, logos &amp; other sheets stay 100% unchanged.</small></p>
           </section>
 
           <div id="ar-report" hidden></div>
@@ -598,10 +599,10 @@
             <span class="row">
               <button class="bt" id="atx" type="button">Monthly summary (Excel)</button>
               <button class="bt o" id="atp" type="button">Monthly summary (Supervisor Safe PDF)</button>
-              <label class="bt g s" style="cursor:pointer">Import Attendance (Excel)<input type="file" id="at-imp" accept=".xlsx,.xlsm" hidden></label>
+              <label class="bt g s uh-only-hide" style="cursor:pointer">Import Attendance (Excel)<input type="file" id="at-imp" accept=".xlsx,.xlsm" hidden></label>
               <button class="bt g s" id="at-undo" type="button" hidden>Undo Last Import</button>
               <button class="bt g s" id="atb" type="button">JSON Backup</button>
-              <label class="bt g s" style="cursor:pointer">Restore JSON<input type="file" id="atr" accept=".json" hidden></label>
+              <label class="bt g s uh-only-hide" style="cursor:pointer">Restore JSON<input type="file" id="atr" accept=".json" hidden></label>
             </span>
           </div>
           <p class="ms" id="m12" role="status"></p>
@@ -633,14 +634,14 @@
               <select class="ac-filter-sel" id="ac-filter-sel" aria-label="Filter employees" hidden>
                 <option value="all">All</option>
                 <option value="att">Active Only</option>
-                <option value="fooding">Fooding (F)</option>
+                <option value="fooding">Fooding (P/H, F)</option>
                 <option value="ot">Overtime</option>
                 <option value="adv">Has Advance</option>
                 <option value="dup">Duplicate EP</option>
               </select>
 
-              <button class="bt s" id="ac-pick" type="button" title="Upload or drop .xlsx attendance sheets">+ Upload Excel</button>
-              <button class="bt o s" id="ac-ra-pick" type="button" title="Upload Rate &amp; Supplier Advance Excel sheet">+ Rate / Adv</button>
+              <button class="bt s uh-only-hide" id="ac-pick" type="button" title="Upload or drop .xlsx attendance sheets">+ Upload Excel</button>
+              <button class="bt o s uh-only-hide" id="ac-ra-pick" type="button" title="Upload Rate &amp; Supplier Advance Excel sheet">+ Rate / Adv</button>
               <button class="bt o s" id="ac-demo" type="button">Demo</button>
               <button class="bt g s" id="ac-clear" type="button" hidden title="Clear saved sheets">Clear</button>
             </div>
@@ -665,7 +666,7 @@
         </section>
 
         <section class="cd ac-empty-state" id="ac-empty">
-          <p class="mu">Click <strong>+ Upload Excel</strong> (or drop your November &amp; December <code>.xlsx</code> files on the top bar) or click <strong>Demo</strong> to view an employee's single-page attendance calendar.</p>
+          <p class="mu">Use the <strong>Uploads</strong> button in the top bar to add your November &amp; December <code>.xlsx</code> files, or click <strong>Demo</strong> to view an employee's single-page attendance calendar.</p>
         </section>
 
         <div id="ac-report" hidden></div>
@@ -721,7 +722,7 @@
             <div class="tb" style="justify-content:space-between;margin-bottom:8px">
               <div><strong>Bank Settlement &amp; UTR Reconciliation</strong><small class="mu" style="display:block">Match bank return files by Payment Ref (<code>PAY-...</code>) or Account + Amount without double-counting.</small></div>
               <span class="row">
-                <label class="bt o s" style="cursor:pointer">Import Bank Result / UTR (.xlsx)<input type="file" id="py-utr-imp" accept=".xlsx,.xlsm" hidden></label>
+                <label class="bt o s uh-only-hide" style="cursor:pointer">Import Bank Result / UTR (.xlsx)<input type="file" id="py-utr-imp" accept=".xlsx,.xlsm" hidden></label>
                 <button class="bt g s" id="py-utr-xl" type="button" disabled>Export Follow-up (Excel)</button>
               </span>
             </div>
@@ -756,8 +757,8 @@
       <div class="view" id="v-sa" hidden>
         <section class="cd">
           <div class="sh"><span class="no"><svg class="i"><use href="#i-bk"/></svg></span><div><h2>Supplier Accounts</h2><p class="sub">Track gross wage, net payment, advance and commission per supplier. Payable = Net payment + Commission - Advance.</p></div></div>
-          <h3 style="margin-top:0">1. Import the Wages Tracking sheet (Excel)</h3>
-          <label class="dz" id="axz" style="padding:20px 16px"><input type="file" id="axf" accept=".xlsx,.xlsm"><strong>Choose the Wages Tracking file</strong><small>Rows with the same supplier and month are added together</small></label>
+          <h3 class="uh-only-hide" style="margin-top:0">1. Import the Wages Tracking sheet (Excel)</h3>
+          <label class="dz uh-only-hide" id="axz" style="padding:20px 16px"><input type="file" id="axf" accept=".xlsx,.xlsm"><strong>Choose the Wages Tracking file</strong><small>Rows with the same supplier and month are added together</small></label>
           <div id="axmap" hidden>
             <div class="g3" style="margin-top:14px">
               <label class="fl">Sheet<select id="axsh"></select></label><label class="fl">Header row<input type="number" id="axh" min="1" value="1"></label><label class="fl">Default month<input type="month" id="axmo"></label>
@@ -995,7 +996,7 @@
       <div class="view" id="v-rr" hidden>
         <section class="cd">
           <div class="sh"><span class="no"><svg class="i"><use href="#i-hm"/></svg></span><div><h2>Room Rent</h2><p class="sub">Track vendor room rent contracts, brokerage, inline payment dates and KYC/bank document checks.</p></div></div>
-          <label class="dz" style="padding:20px 16px"><input type="file" id="rrf" accept=".xlsx,.xlsm"><strong>Choose the Room Rent master sheet</strong><small id="rrn">No data loaded</small></label>
+          <label class="dz uh-only-hide" style="padding:20px 16px"><input type="file" id="rrf" accept=".xlsx,.xlsm"><strong>Choose the Room Rent master sheet</strong><small id="rrn">No data loaded</small></label>
           <div class="kp" id="rrk" style="margin-top:16px"></div>
           <div class="g3" style="margin-top:16px">
             <label class="fl">Search<input type="search" id="rrq" placeholder="Vendor, account, remark"></label>
@@ -1011,8 +1012,8 @@
       <div class="view" id="v-cb" hidden>
         <section class="cd">
           <div class="sh"><span class="no"><svg class="i"><use href="#i-rs"/></svg></span><div><h2>Cash Book</h2><p class="sub">Record site expenses and HO receipts with automatic breakdown by classification, site and month.</p></div></div>
-          <h3 style="margin-top:0">1. Import a cash book sheet</h3>
-          <label class="dz" style="padding:20px 16px"><input type="file" id="cbf" accept=".xlsx,.xlsm"><strong>Choose the cash book file</strong><small>Reads expense rows and Received from HO rows automatically</small></label>
+          <h3 class="uh-only-hide" style="margin-top:0">1. Import a cash book sheet</h3>
+          <label class="dz uh-only-hide" style="padding:20px 16px"><input type="file" id="cbf" accept=".xlsx,.xlsm"><strong>Choose the cash book file</strong><small>Reads expense rows and Received from HO rows automatically</small></label>
           <div class="tb" id="cbm" hidden style="margin-top:12px"><label class="fl" style="min-width:220px">Sheet<select id="cbsh"></select></label><label class="ck"><input type="checkbox" id="cbr"> Replace existing entries</label><button class="bt" id="cbi" type="button">Import into cash book</button></div>
           <h3>2. Add an entry</h3>
           <div class="g3">
@@ -1094,12 +1095,13 @@
             <!-- Local Import Tab -->
             <section id="uan-ti" hidden style="margin-top:14px">
               <div class="pn">
-                <label class="dz" id="uan-dz">
+                <label class="dz uh-only-hide" id="uan-dz">
                   <span class="uc"><svg class="i"><use href="#i-up"/></svg></span>
                   <strong>Drop raw files here or click to choose</strong>
                   <small>Excel (.xlsx, .xls), CSV or text-based PDF &middot; multiple files and all worksheets are read locally</small>
                   <input id="uan-fi" type="file" multiple accept=".xlsx,.xls,.csv,.pdf" hidden>
                 </label>
+                <p class="sub" style="margin-top:4px">Use the top <b>Uploads</b> button to add UAN &amp; Aadhaar files (Excel, CSV, or PDF).</p>
                 <p class="sub" style="margin-top:10px">Aadhar and UAN are checked for 12 digits only (format check, not official UIDAI/EPFO verification). Nothing is saved until you confirm.</p>
                 <label class="ck" style="margin-top:8px"><input type="checkbox" id="uan-re"> Import files again even if already imported (repeat counts will increase)</label>
               </div>
@@ -1231,7 +1233,7 @@
               <div class="pn" style="margin-bottom:12px">
                 <strong style="display:block">Bulk Account QR Generator</strong>
                 <p class="sub" style="margin-bottom:10px">Upload Excel, CSV, PDF, or a table screenshot to generate QRs and export an Excel with embedded in-cell QR codes.</p>
-                <label class="dz" id="qa-dz-bulk" for="qa-f">
+                <label class="dz uh-only-hide" id="qa-dz-bulk" for="qa-f">
                   <input type="file" id="qa-f" accept=".xlsx,.xls,.csv,.pdf,image/png,image/jpeg,image/webp" hidden>
                   <span class="uc"><svg class="i"><use href="#i-up"/></svg></span>
                   <strong>Drop file here or click to browse</strong>
@@ -1274,7 +1276,7 @@
                 <button class="bt o s" id="qa-use-loaded" type="button" hidden>Audit Loaded Master Sheet</button>
               </div>
 
-              <label class="dz" id="qa-dz-master" for="qa-mf">
+              <label class="dz uh-only-hide" id="qa-dz-master" for="qa-mf">
                 <input type="file" id="qa-mf" accept=".xlsx,.xls" hidden>
                 <span class="uc"><svg class="i"><use href="#i-cl"/></svg></span>
                 <strong>Drop Master Excel here or click to browse</strong>
@@ -1760,62 +1762,82 @@
     <div class="modal-hd">
       <div style="flex:1">
         <strong id="uh-title">Upload Center</strong>
-        <small class="mu" style="display:block">All workspace file imports in one place &middot; processed 100% locally in your browser</small>
+        <small class="mu" style="display:block">Upload all sheets here without switching pages &middot; processed 100% locally in your browser</small>
       </div>
       <button class="ib" id="uh-close" type="button" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
     </div>
     <div class="modal-bd">
+      <p class="uh-live-msg" id="uh-live-msg" role="status" hidden></p>
       <div class="uh-grid">
-        <button type="button" class="uh-tile primary" data-uh-target="fi" data-uh-view="home">
+        <div class="uh-tile primary" role="button" tabindex="0" data-uh-target="fi">
           <span class="uh-ico"><svg class="i"><use href="#i-up"/></svg></span>
-          <div><strong>Master Sheet</strong><small>.xlsx / .xlsm &middot; Core manpower database</small></div>
-          <span class="uh-tag">Core</span>
-        </button>
-        <button type="button" class="uh-tile" data-uh-target="ac-file" data-uh-view="att-calendar">
+          <div class="uh-txt"><strong>Master Sheet</strong><small>.xlsx / .xlsm &middot; Core manpower database</small><span class="uh-stat" data-uh-stat="fi">Not loaded</span></div>
+          <button type="button" class="uh-go" data-uh-open="home" title="Open Dashboard">Open &rarr;</button>
+        </div>
+        <div class="uh-tile" role="button" tabindex="0" data-uh-target="ar-file">
           <span class="uh-ico"><svg class="i"><use href="#i-cal"/></svg></span>
-          <div><strong>Attendance Calendar</strong><small>Nov / Dec Form XVI .xlsx (multi-file)</small></div>
-          <span class="uh-tag">Calendar</span>
-        </button>
-        <button type="button" class="uh-tile" data-uh-target="e360-file" data-uh-view="employee360">
+          <div class="uh-txt"><strong>Attendance Register (Live Excel)</strong><small>Form XVI .xlsx &middot; Nov / Dec (multi-file)</small><span class="uh-stat" data-uh-stat="ar-file">Not loaded</span></div>
+          <button type="button" class="uh-go" data-uh-open="attendance" title="Open Attendance Register">Open &rarr;</button>
+        </div>
+        <div class="uh-tile" role="button" tabindex="0" data-uh-target="ac-file">
+          <span class="uh-ico"><svg class="i"><use href="#i-cal"/></svg></span>
+          <div class="uh-txt"><strong>Attendance Calendar</strong><small>Nov / Dec payment .xlsx (multi-file)</small><span class="uh-stat" data-uh-stat="ac-file">Not loaded</span></div>
+          <button type="button" class="uh-go" data-uh-open="att-calendar" title="Open Attendance Calendar">Open &rarr;</button>
+        </div>
+        <div class="uh-tile" role="button" tabindex="0" data-uh-target="ar-ra-file">
+          <span class="uh-ico"><svg class="i"><use href="#i-rs"/></svg></span>
+          <div class="uh-txt"><strong>Rate &amp; Supplier Advance</strong><small>Daily Rate &amp; Supplier Adv Amount sheet</small><span class="uh-stat" data-uh-stat="ar-ra-file">Not loaded</span></div>
+          <button type="button" class="uh-go" data-uh-open="att-calendar" title="View in Attendance Calendar">Open &rarr;</button>
+        </div>
+        <div class="uh-tile" role="button" tabindex="0" data-uh-target="e360-file">
           <span class="uh-ico"><svg class="i"><use href="#i-us"/></svg></span>
-          <div><strong>Employee 360&deg; Sheet</strong><small>.xlsx / .csv &middot; Standalone lookup</small></div>
-        </button>
-        <button type="button" class="uh-tile" data-uh-target="at-imp" data-uh-view="attendance">
+          <div class="uh-txt"><strong>HO Advance Sheet (Profile 360)</strong><small>.xlsx / .csv &middot; HO Advance &amp; extra sheets</small><span class="uh-stat" data-uh-stat="e360-file">Not loaded</span></div>
+          <button type="button" class="uh-go" data-uh-open="employee360" title="Open Employee Profile 360">Open &rarr;</button>
+        </div>
+        <div class="uh-tile" role="button" tabindex="0" data-uh-target="at-imp">
           <span class="uh-ico"><svg class="i"><use href="#i-cal"/></svg></span>
-          <div><strong>Attendance Register</strong><small>.xlsx &middot; Import daily attendance</small></div>
-        </button>
-        <button type="button" class="uh-tile" data-uh-target="py-utr-imp" data-uh-view="payroll">
+          <div class="uh-txt"><strong>Attendance Matrix Import</strong><small>.xlsx &middot; Import daily attendance grid</small></div>
+          <button type="button" class="uh-go" data-uh-open="attendance" title="Open Attendance Register">Open &rarr;</button>
+        </div>
+        <div class="uh-tile" role="button" tabindex="0" data-uh-target="py-utr-imp">
           <span class="uh-ico"><svg class="i"><use href="#i-rs"/></svg></span>
-          <div><strong>Bank Result / UTR</strong><small>.xlsx &middot; Reconcile payroll payout</small></div>
-        </button>
-        <button type="button" class="uh-tile" data-uh-target="axf" data-uh-view="accounts">
+          <div class="uh-txt"><strong>Bank Result / UTR</strong><small>.xlsx &middot; Reconcile payroll payout</small></div>
+          <button type="button" class="uh-go" data-uh-open="payroll" title="Open Payroll">Open &rarr;</button>
+        </div>
+        <div class="uh-tile" role="button" tabindex="0" data-uh-target="axf">
           <span class="uh-ico"><svg class="i"><use href="#i-bk"/></svg></span>
-          <div><strong>Supplier Accounts</strong><small>.xlsx &middot; Wages tracking sheet</small></div>
-        </button>
-        <button type="button" class="uh-tile" data-uh-target="rrf" data-uh-view="rooms">
+          <div class="uh-txt"><strong>Supplier Accounts</strong><small>.xlsx &middot; Wages tracking sheet</small><span class="uh-stat" data-uh-stat="axf">Optional</span></div>
+          <button type="button" class="uh-go" data-uh-open="accounts" title="Open Supplier Accounts">Open &rarr;</button>
+        </div>
+        <div class="uh-tile" role="button" tabindex="0" data-uh-target="rrf">
           <span class="uh-ico"><svg class="i"><use href="#i-hm"/></svg></span>
-          <div><strong>Room Rent Sheet</strong><small>.xlsx &middot; Accommodation master</small></div>
-        </button>
-        <button type="button" class="uh-tile" data-uh-target="cbf" data-uh-view="cashbook">
+          <div class="uh-txt"><strong>Room Rent Sheet</strong><small>.xlsx &middot; Accommodation master</small><span class="uh-stat" data-uh-stat="rrf">Optional</span></div>
+          <button type="button" class="uh-go" data-uh-open="rooms" title="Open Room Rent">Open &rarr;</button>
+        </div>
+        <div class="uh-tile" role="button" tabindex="0" data-uh-target="cbf">
           <span class="uh-ico"><svg class="i"><use href="#i-rs"/></svg></span>
-          <div><strong>Cash Book</strong><small>.xlsx &middot; Expense &amp; HO receipts</small></div>
-        </button>
-        <button type="button" class="uh-tile" data-uh-target="uan-fi" data-uh-view="uan">
+          <div class="uh-txt"><strong>Cash Book</strong><small>.xlsx &middot; Expense &amp; HO receipts</small><span class="uh-stat" data-uh-stat="cbf">Optional</span></div>
+          <button type="button" class="uh-go" data-uh-open="cashbook" title="Open Cash Book">Open &rarr;</button>
+        </div>
+        <div class="uh-tile" role="button" tabindex="0" data-uh-target="uan-fi">
           <span class="uh-ico"><svg class="i"><use href="#i-sh"/></svg></span>
-          <div><strong>UAN &amp; Aadhaar Directory</strong><small>.xlsx / .csv / .pdf (multi-file)</small></div>
-        </button>
-        <button type="button" class="uh-tile" data-uh-target="qa-f" data-uh-view="qr-audit">
+          <div class="uh-txt"><strong>UAN &amp; Aadhaar Directory</strong><small>.xlsx / .csv / .pdf (multi-file)</small></div>
+          <button type="button" class="uh-go" data-uh-open="uan" title="Open UAN Directory">Open &rarr;</button>
+        </div>
+        <div class="uh-tile" role="button" tabindex="0" data-uh-target="qa-f">
           <span class="uh-ico"><svg class="i"><use href="#i-cc"/></svg></span>
-          <div><strong>Account QR Bulk</strong><small>.xlsx / .csv / .pdf / images</small></div>
-        </button>
-        <button type="button" class="uh-tile" data-uh-target="qa-mf" data-uh-view="qr-audit">
+          <div class="uh-txt"><strong>Account QR Bulk</strong><small>.xlsx / .csv / .pdf / images</small></div>
+          <button type="button" class="uh-go" data-uh-open="qr-audit" title="Open Account QR">Open &rarr;</button>
+        </div>
+        <div class="uh-tile" role="button" tabindex="0" data-uh-target="qa-mf">
           <span class="uh-ico"><svg class="i"><use href="#i-cc"/></svg></span>
-          <div><strong>QR Master Audit</strong><small>.xlsx &middot; Standalone bank audit</small></div>
-        </button>
-        <button type="button" class="uh-tile" data-uh-target="cfg-import-all">
+          <div class="uh-txt"><strong>QR Master Audit</strong><small>.xlsx &middot; Standalone bank audit</small></div>
+          <button type="button" class="uh-go" data-uh-open="qr-audit" title="Open QR Audit">Open &rarr;</button>
+        </div>
+        <div class="uh-tile" role="button" tabindex="0" data-uh-target="cfg-import-all">
           <span class="uh-ico"><svg class="i"><use href="#i-zp"/></svg></span>
-          <div><strong>Restore Backup (.json)</strong><small>Full workspace restore v2</small></div>
-        </button>
+          <div class="uh-txt"><strong>Restore Backup (.json)</strong><small>Full workspace restore v2</small></div>
+        </div>
       </div>
       <div class="uh-foot">
         <span class="mu">Quick Demo:</span>
@@ -1890,17 +1912,18 @@
 <script src="js/core/exports.js?v=2.2" defer></script>
 <script src="js/core/data-engine.js" defer></script>
 <script src="js/core/xlsx-patcher.js?v=1.0" defer></script>
-<script src="js/core/rate-advance.js?v=1.0" defer></script>
+<script src="js/core/rate-advance.js?v=1.1" defer></script>
+<script src="js/core/att-dashboard.js?v=1.1" defer></script>
 
 <script src="js/modules/home.js" defer></script>
 <script src="js/modules/analyzer.js" defer></script>
 <script src="js/modules/farmate.js" defer></script>
 <script src="js/modules/fooding.js" defer></script>
 <script src="js/modules/directory.js" defer></script>
-<script src="js/modules/employee360.js?v=2.3" defer></script>
+<script src="js/modules/employee360.js?v=2.5" defer></script>
 <script src="js/modules/joining.js" defer></script>
 <script src="js/modules/attendance.js?v=2.1" defer></script>
-<script src="js/modules/att-register-cal.js?v=1.1" defer></script>
+<script src="js/modules/att-register-cal.js?v=1.4" defer></script>
 <script src="js/modules/payroll.js" defer></script>
 <script src="js/modules/payslip.js?v=2.2" defer></script>
 <script src="js/modules/accounts.js" defer></script>
@@ -1911,8 +1934,8 @@
 <script src="js/modules/project.js" defer></script>
 <script src="js/modules/uan.js" defer></script>
 <script src="js/modules/qr-audit.js" defer></script>
-<script src="js/modules/att-calendar.js?v=4.7" defer></script>
+<script src="js/modules/att-calendar.js?v=5.0" defer></script>
 <script src="js/modules/theme-studio.js?v=5.7" defer></script>
-<script src="js/app.js?v=5.1" defer></script>
+<script src="js/app.js?v=5.2" defer></script>
 </body>
 </html>

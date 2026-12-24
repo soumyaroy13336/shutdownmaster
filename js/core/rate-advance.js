@@ -51,7 +51,58 @@
 
   function fmtInr(n) {
     const num = Number(n) || 0;
-    return '\u20B9' + num.toLocaleString('en-IN', { maximumFractionDigits: 0 });
+    const sign = num < 0 ? '-' : '';
+    return sign + '\u20B9' + Math.abs(num).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+  }
+
+  function fmtInrDec(n) {
+    const num = Number(n) || 0;
+    const sign = num < 0 ? '-' : '';
+    return sign + '\u20B9' + Math.abs(num).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function r2(n) {
+    return Math.round((Number(n) || 0) * 100) / 100;
+  }
+
+  /**
+   * Standard Salary Estimation Calculation:
+   * - Basic Amount = Present × Daily Rate
+   * - OT Rate / hr = Daily Rate ÷ 12 (12 hrs OT = 1 Present)
+   * - OT Amount = (OT Hrs ÷ 12) × Daily Rate
+   * - Gross = Basic + OT Amount
+   * - Net Payable = Gross − Supplier Advance − HO Advance
+   * Note: Fooding (P/H + F) is strictly days-only and never included in wage amount.
+   */
+  function calcEstimate(present, otHrs, rate, supAdv, hoAdv) {
+    const p = Number(present) || 0;
+    const ot = Number(otHrs) || 0;
+    const r = Number(rate) || 0;
+    const sa = Number(supAdv) || 0;
+    const ha = Number(hoAdv) || 0;
+    const hasRate = r > 0;
+    const otDays = ot > 0 ? r2(ot / 12) : 0;
+    const otRateHr = hasRate ? r2(r / 12) : 0;
+    const basicAmt = hasRate ? Math.round(p * r) : 0;
+    const otAmt = hasRate && ot > 0 ? Math.round((ot / 12) * r) : 0;
+    const grossAmt = basicAmt + otAmt;
+    const totalAdv = Math.round(sa + ha);
+    const netAmt = grossAmt - totalAdv;
+    return {
+      present: r2(p),
+      otHrs: r2(ot),
+      otDays,
+      rate: r,
+      otRateHr,
+      hasRate,
+      basicAmt,
+      otAmt,
+      grossAmt,
+      supAdv: Math.round(sa),
+      hoAdv: Math.round(ha),
+      totalAdv,
+      netAmt
+    };
   }
 
   function findHeaderRow(rows) {
@@ -509,6 +560,8 @@
     lookup,
     resolve,
     fmtInr,
+    fmtInrDec,
+    calcEstimate,
     parseNum,
     buildDupTooltip,
     openDupModal,

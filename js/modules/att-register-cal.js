@@ -22,10 +22,10 @@
     WO: { label: 'Weekoff', cls: 'wo' },
     'C/OFF': { label: 'Comp Off', cls: 'wo' },
     L: { label: 'Leave', cls: 'lv' },
-    'P/H': { label: 'Paid Holiday', cls: 'ph' },
+    'P/H': { label: 'Fooding (P/H)', cls: 'fd' },
     H: { label: 'Holiday', cls: 'ph' },
     PP: { label: 'Nat. Holiday', cls: 'ph' },
-    F: { label: 'Only for Fooding', cls: 'fd' }
+    F: { label: 'Fooding Only (F)', cls: 'fd' }
   };
 
   const PALETTE_TOOLS = [
@@ -35,7 +35,7 @@
     { key: 'W/OFF', label: 'W/OFF', title: 'Weekoff (Key: W or 4)', cls: 'st-wo' },
     { key: 'C/OFF', label: 'C/OFF', title: 'Comp Off', cls: 'st-wo' },
     { key: 'L', label: 'L', title: 'Leave (Key: L or 5)', cls: 'st-lv' },
-    { key: 'P/H', label: 'P/H', title: 'Paid Holiday (Key: 6)', cls: 'st-ph' },
+    { key: 'P/H', label: 'P/H', title: 'Fooding (P/H) (Key: 6)', cls: 'st-fd' },
     { key: 'PP', label: 'PP', title: 'National Holiday', cls: 'st-ph' },
     { key: 'F', label: 'F', title: 'Fooding Only (Key: F)', cls: 'st-fd' },
     { key: '__OT__', label: 'OT', title: 'Overtime Hours Mode (or right-click any day)', cls: 'st-ot-tool' },
@@ -129,7 +129,7 @@
       lv,
       ab,
       nh,
-      paid: p + wo + ph + lv,
+      paid: p + wo + lv,
       ot: Math.round(otSum * 100) / 100
     };
     return emp.sum;
@@ -137,7 +137,7 @@
 
   function hasActivity(emp) {
     if (!emp) return false;
-    return Object.keys(emp.days || {}).length > 0 || (emp.f || 0) > 0 || (emp.sum?.ot || 0) > 0 || (emp.sum?.p || 0) > 0;
+    return Object.keys(emp.days || {}).length > 0 || (emp.f || 0) > 0 || (emp.sum?.ph || 0) > 0 || (emp.sum?.ot || 0) > 0 || (emp.sum?.p || 0) > 0;
   }
 
   function getMonthEditCount(m) {
@@ -498,7 +498,7 @@
       lastSavedAt: null,
       totalCount: employees.length,
       activeCount: employees.filter(hasActivity).length,
-      foodingCount: employees.filter((e) => e.f > 0).length,
+      foodingCount: employees.filter((e) => (e.f > 0 || (e.sum?.ph || 0) > 0)).length,
       origBuffer: origBytes,
       liveBuffer: origBytes.slice(),
       edits: {},
@@ -509,7 +509,7 @@
   function updateMonthCounts(m) {
     m.totalCount = (m.employees || []).length;
     m.activeCount = (m.employees || []).filter(hasActivity).length;
-    m.foodingCount = (m.employees || []).filter((e) => e.f > 0).length;
+    m.foodingCount = (m.employees || []).filter((e) => (e.f > 0 || (e.sum?.ph || 0) > 0)).length;
   }
 
   function buildUnifiedIndex() {
@@ -553,13 +553,15 @@
 
         entry.byMonth[mk] = emp;
         if (Object.keys(emp.days || {}).length > 0 || (emp.sum?.p || 0) > 0) entry.hasAtt = true;
-        if ((emp.f || 0) > 0) entry.hasFooding = true;
+        if ((emp.f || 0) > 0 || (emp.sum?.ph || 0) > 0) entry.hasFooding = true;
         if ((emp.sum?.ot || 0) > 0 || Object.keys(emp.ot || {}).length > 0) entry.hasOt = true;
         if (getEmpEditCountInMonth(m, key) > 0) entry.hasEdits = true;
         entry.totalPresent += emp.sum?.p || 0;
         entry.totalPaid += emp.sum?.paid || 0;
         entry.totalOt += emp.sum?.ot || 0;
-        entry.totalFooding += emp.f || 0;
+        entry.totalFooding += (emp.f || 0) + (emp.sum?.ph || 0);
+        entry.totalFoodPh = (entry.totalFoodPh || 0) + (emp.sum?.ph || 0);
+        entry.totalFoodF = (entry.totalFoodF || 0) + (emp.f || 0);
       }
     }
     return { monthKeys, list: Array.from(map.values()) };
@@ -568,6 +570,20 @@
   function getEmpRateAdv(emp) {
     if (!emp || !HR.rateAdvance) return null;
     return HR.rateAdvance.resolve(emp.ep, emp.sup, emp.name, { rate: emp.rate, adv: emp.adv });
+  }
+
+  function getEmpHoAdv(emp) {
+    if (!emp || !HR.employee360?.getHoAdvance) return { total: 0, count: 0, entries: [] };
+    return HR.employee360.getHoAdvance(emp.ep, emp.name, emp.uan, emp.mob);
+  }
+
+  function calcEmpEst(present, otHrs, ra, ho) {
+    const rate = ra?.rate !== null && ra?.rate !== undefined ? Number(ra.rate) : 0;
+    const supAdv = ra?.adv !== null && ra?.adv !== undefined ? Number(ra.adv) : 0;
+    const hoAdv = Number(ho?.total) || 0;
+    return HR.rateAdvance?.calcEstimate
+      ? HR.rateAdvance.calcEstimate(present, otHrs, rate, supAdv, hoAdv)
+      : HR.attDashboard.calcEst(present, otHrs, rate, supAdv, hoAdv);
   }
 
   function renderRateAdvChip() {
@@ -1119,7 +1135,7 @@
           <span>W/Off: <b data-sum="wo">${sum.wo}</b></span>
           <span>Leave: <b data-sum="lv">${sum.lv}</b></span>
           <span>Absent: <b data-sum="ab">${sum.ab}</b></span>
-          <span>Holiday: <b data-sum="ph">${sum.ph}</b></span>
+          <span>Fooding (P/H): <b data-sum="ph">${sum.ph}</b></span>
           <span>OT: <b data-sum="ot">${sum.ot}h</b></span>
           ${rec && !rec.otExcelRow ? `<span class="mu" title="No separate Overtime row detected for this employee">(No OT row)</span>` : ''}
         </div>
@@ -1147,7 +1163,7 @@
         if (msgEl) {
           msgEl.innerHTML = monthKeys.length
             ? `<strong>${monthKeys.length} month(s) loaded</strong> (${list.length} employees). Search an <strong>EP Number</strong> or <strong>Name</strong> above to start live attendance entry.`
-            : `Upload your Form XVI / Attendance Register <code>.xlsx</code> file using <strong>+ Upload Excel</strong> (or drag &amp; drop on the top bar).<br><small class="mu">Every click or drag on the calendar saves directly into the exact same Excel — formatting, borders, formulas, logos &amp; other sheets stay 100% unchanged.</small>`;
+            : `Use the <strong>Upload</strong> button in the top bar to upload your Form XVI / Attendance Register <code>.xlsx</code> file.<br><small class="mu">Every click or drag on the calendar saves directly into the exact same Excel — formatting, borders, formulas, logos &amp; other sheets stay 100% unchanged.</small>`;
         }
       }
       return;
@@ -1161,9 +1177,10 @@
     const hasNext = navIdx >= 0 && navIdx < sortedForNav.length - 1;
     const empEdits = getEmpTotalEdits(emp.key);
     const ra = getEmpRateAdv(emp);
+    const ho = getEmpHoAdv(emp);
+    const est = calcEmpEst(emp.totalPresent, emp.totalOt, ra, ho);
     const fmtInr = HR.rateAdvance?.fmtInr || ((n) => '₹' + Number(n || 0).toLocaleString('en-IN'));
-    const estWages = ra?.rate ? Math.round(emp.totalPaid * ra.rate) : 0;
-    const estBal = (ra?.rate && ra?.adv) ? (estWages - ra.adv) : null;
+    const hasMoney = !!(ra || ho.total > 0 || HR.rateAdvance?.hasData?.() || HR.employee360?.hasHoAdvanceData?.());
     const dupTip = ra?.isDuplicate ? HR.rateAdvance.buildDupTooltip(ra) : '';
     const initials = (emp.name || 'E').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'E';
 
@@ -1195,15 +1212,16 @@
             <div class="ac-kpi-pill"><span>Present</span><b>${emp.totalPresent}</b></div>
             <div class="ac-kpi-pill"><span>Paid</span><b>${emp.totalPaid}</b></div>
             <div class="ac-kpi-pill ot"><span>OT</span><b>${emp.totalOt}h</b></div>
-            <div class="ac-kpi-pill${emp.totalFooding ? ' warn' : ''}"><span>Fooding</span><b>${emp.totalFooding}</b></div>
-            ${(ra || HR.rateAdvance?.hasData?.()) ? `
+            <div class="ac-kpi-pill${emp.totalFooding ? ' warn' : ''}" title="P/H: ${emp.totalFoodPh || 0} · F: ${emp.totalFoodF || 0} (Days only — no amount)"><span>Fooding</span><b>${emp.totalFooding}d</b></div>
+            ${hasMoney ? `
               <div class="ac-kpi-pill ra-kpi-rate" title="${HR.E(ra?.rate !== null && ra?.rate !== undefined ? `Daily Rate: ${fmtInr(ra.rate)}/day${ra.source === 'wages' ? ' (from Wages Sheet)' : ''}` : 'Rate not mentioned in Rate/Advance sheet')}">
                 <span>Rate</span><b>${ra?.rate !== null && ra?.rate !== undefined ? fmtInr(ra.rate) : '&mdash;'}</b>
               </div>
-              <div class="ac-kpi-pill ra-kpi-adv" title="${HR.E(ra?.adv !== null && ra?.adv !== undefined ? `Supplier Advance: ${fmtInr(ra.adv)}${ra.isDuplicate ? ` (All entries total: ${fmtInr(ra.totalAdvAll)})` : ''}` : 'No advance recorded')}">
-                <span>Sup. Adv</span><b>${ra?.adv !== null && ra?.adv !== undefined ? fmtInr(ra.adv) : '&mdash;'}</b>
+              <div class="ac-kpi-pill ra-kpi-adv" title="${HR.E(ra?.adv !== null && ra?.adv !== undefined ? `Supplier Advance: ${fmtInr(ra.adv)}${ra.isDuplicate ? ` (All entries total: ${fmtInr(ra.totalAdvAll)})` : ''}` : 'No supplier advance recorded')}">
+                <span>Sup. Adv</span><b>${est.supAdv > 0 ? fmtInr(est.supAdv) : '&mdash;'}</b>
               </div>
-              ${estWages > 0 ? `<div class="ac-kpi-pill ra-kpi-est" title="Est. Wages = Paid Days (${emp.totalPaid}) × Rate (${fmtInr(ra.rate)})${estBal !== null ? ` · Balance after Adv: ${fmtInr(estBal)}` : ''}"><span>Est.</span><b>${fmtInr(estWages)}</b></div>` : ''}
+              ${(ho.total > 0 || HR.employee360?.hasHoAdvanceData?.()) ? `<div class="ac-kpi-pill ra-kpi-adv" title="${HR.E(`HO Advance from Profile 360: ${fmtInr(est.hoAdv)} (${ho.count} txn${ho.count === 1 ? '' : 's'})`)}"><span>HO Adv</span><b>${est.hoAdv > 0 ? fmtInr(est.hoAdv) : '&mdash;'}</b></div>` : ''}
+              ${(est.hasRate || est.totalAdv > 0) ? `<div class="ac-kpi-pill ra-kpi-est${est.netAmt < 0 ? ' is-neg' : ''}" title="Net Est. = Basic (${fmtInr(est.basicAmt)}) + OT (${fmtInr(est.otAmt)}) − Sup. Adv (${fmtInr(est.supAdv)}) − HO Adv (${fmtInr(est.hoAdv)})"><span>Net Est.</span><b>${fmtInr(est.netAmt)}</b></div>` : ''}
             ` : ''}
             ${empEdits ? `<div class="ac-kpi-pill ar-kpi-ed"><span>Edited</span><b>${empEdits}</b></div>` : ''}
             <div class="ac-emp-actions no-print">
@@ -1214,6 +1232,14 @@
           </div>
         </div>
       </section>
+
+      ${hasMoney ? (HR.attDashboard?.buildEstimateCard?.(est, {
+        foodPh: emp.totalFoodPh || 0,
+        foodF: emp.totalFoodF || 0,
+        hoCount: ho.count || 0,
+        isDuplicate: !!ra?.isDuplicate,
+        dupTip
+      }) || '') : ''}
 
       ${renderPaletteBar()}
 
@@ -1227,8 +1253,8 @@
         <span><i class="ac-dot st-ab">AB</i> Absent</span>
         <span><i class="ac-dot st-wo">W/OFF</i> Weekoff</span>
         <span><i class="ac-dot st-lv">L</i> Leave</span>
-        <span><i class="ac-dot st-ph">P/H</i> Holiday</span>
-        <span><i class="ac-dot st-fd">F</i> Fooding</span>
+        <span><i class="ac-dot st-fd">P/H</i> Fooding (P/H)</span>
+        <span><i class="ac-dot st-fd">F</i> Fooding (F)</span>
         <span><i class="ac-dot st-ot">+Xh</i> Overtime</span>
         <span class="mu" style="margin-left:auto"><i class="ar-ed-dot" style="display:inline-block;margin-right:4px"></i> Modified cell (saved in Excel)</span>
       </div>
@@ -1250,333 +1276,27 @@
 
   function renderDashboard() {
     const dash = $('#ar-dashboard');
-    if (!dash) return;
-    const q = normStr($('#ar-q')?.value || '');
+    if (!dash || !HR.attDashboard?.render) return;
     const { monthKeys, list } = buildUnifiedIndex();
-
-    // Hide dashboard when no sheets uploaded OR whenever user is searching!
-    if (!monthKeys.length || q.length > 0) {
-      dash.hidden = true;
-      return;
-    }
-
-    dash.hidden = false;
-    const fmtInr = HR.rateAdvance?.fmtInr || ((n) => '₹' + Number(n || 0).toLocaleString('en-IN'));
-    const hasRA = !!HR.rateAdvance?.hasData?.();
-
-    let totalMandays = 0, totalPaid = 0, totalOt = 0, totalF = 0;
-    let totalWo = 0, totalAb = 0, totalLv = 0, totalPh = 0;
-    let activeCount = 0, otManCount = 0, foodManCount = 0, editedManCount = 0;
-    let ratedCount = 0, rateSum = 0, advManCount = 0, totalAdv = 0, totalEstWages = 0, dupCount = 0;
-
-    const supMap = new Map();
-    const totalEditedCells = getTotalEditCount();
-
-    list.forEach((emp) => {
-      const sKey = normStr(emp.sup) || SUP_NONE;
-      if (!supMap.has(sKey)) {
-        supMap.set(sKey, {
-          sup: sKey, count: 0, active: 0, edited: 0,
-          p: 0, paid: 0, ot: 0, f: 0, ab: 0, wo: 0,
-          rated: 0, adv: 0, est: 0
-        });
-      }
-      const sp = supMap.get(sKey);
-      sp.count++;
-
-      const isAct = emp.hasAtt || emp.hasFooding || emp.hasOt;
-      if (isAct) { activeCount++; sp.active++; }
-      if (emp.hasEdits) { editedManCount++; sp.edited++; }
-      if (emp.hasOt) otManCount++;
-      if (emp.hasFooding) foodManCount++;
-
-      let empP = 0, empPaid = 0, empOt = 0, empF = 0, empWo = 0, empAb = 0, empLv = 0, empPh = 0;
-      monthKeys.forEach((mk) => {
-        const rec = emp.byMonth[mk];
-        if (!rec) return;
-        empP += Number(rec.sum?.p) || 0;
-        empPaid += Number(rec.sum?.paid) || 0;
-        empOt += Number(rec.sum?.ot) || 0;
-        empF += Number(rec.f) || 0;
-        empWo += Number(rec.sum?.wo) || 0;
-        empAb += Number(rec.sum?.ab) || 0;
-        empLv += Number(rec.sum?.lv) || 0;
-        empPh += Number(rec.sum?.ph) || 0;
-      });
-
-      totalMandays += empP;
-      totalPaid += empPaid;
-      totalOt += empOt;
-      totalF += empF;
-      totalWo += empWo;
-      totalAb += empAb;
-      totalLv += empLv;
-      totalPh += empPh;
-
-      sp.p += empP;
-      sp.paid += empPaid;
-      sp.ot += empOt;
-      sp.f += empF;
-      sp.ab += empAb;
-      sp.wo += empWo;
-
-      const ra = getEmpRateAdv(emp);
-      if (ra) {
-        if (ra.isDuplicate) dupCount++;
-        if (ra.rate !== null && ra.rate > 0) {
-          ratedCount++;
-          rateSum += ra.rate;
-          const ew = Math.round(empPaid * ra.rate);
-          totalEstWages += ew;
-          sp.rated++;
-          sp.est += ew;
-        }
-        if (ra.adv !== null && ra.adv > 0) {
-          advManCount++;
-          totalAdv += ra.adv;
-          sp.adv += ra.adv;
-        }
-      }
+    const editedManCount = list.filter((e) => e.hasEdits).length;
+    HR.attDashboard.render(dash, {
+      monthKeys,
+      monthsMap: STORE.months,
+      list,
+      getRateAdv: getEmpRateAdv,
+      hasRateAdv: !!HR.rateAdvance?.hasData?.(),
+      getHoAdv: getEmpHoAdv,
+      hasHoAdv: !!HR.employee360?.hasHoAdvanceData?.(),
+      mode: 'register',
+      getMonthEditCount,
+      getEmpEditCountInMonth,
+      totalEditedCells: getTotalEditCount(),
+      editedManCount,
+      supKeyFn: (s) => normStr(s) || SUP_NONE,
+      hasActivityFn: hasActivity,
+      empKeyFn: empKeyOf,
+      query: $('#ar-q')?.value || ''
     });
-
-    const totalMan = list.length;
-    const blankCount = Math.max(0, totalMan - activeCount);
-    const activePct = totalMan ? Math.round((activeCount / totalMan) * 100) : 0;
-    const entryPct = totalMan ? Math.round((editedManCount / totalMan) * 100) : 0;
-    const avgRate = ratedCount ? Math.round(rateSum / ratedCount) : 0;
-    const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
-
-    // Month-wise rows
-    const monthRows = monthKeys.map((mk) => {
-      const m = STORE.months[mk];
-      const emps = m.employees || [];
-      let p = 0, paid = 0, ot = 0, f = 0, wo = 0, ab = 0, lv = 0, ph = 0, mActive = 0, mEdEmp = 0;
-      emps.forEach((e) => {
-        if (hasActivity(e)) mActive++;
-        if (getEmpEditCountInMonth(m, empKeyOf(e)) > 0) mEdEmp++;
-        p += Number(e.sum?.p) || 0;
-        paid += Number(e.sum?.paid) || 0;
-        ot += Number(e.sum?.ot) || 0;
-        f += Number(e.f) || 0;
-        wo += Number(e.sum?.wo) || 0;
-        ab += Number(e.sum?.ab) || 0;
-        lv += Number(e.sum?.lv) || 0;
-        ph += Number(e.sum?.ph) || 0;
-      });
-      return {
-        label: `${SHORT_MONTHS[m.monthIdx]} ${m.year}`,
-        fileName: m.fileName,
-        total: emps.length,
-        active: mActive,
-        edEmp: mEdEmp,
-        edCells: getMonthEditCount(m),
-        p: r2(p), paid: r2(paid), ot: r2(ot), f, wo, ab, lv, ph
-      };
-    });
-
-    const supList = Array.from(supMap.values()).sort((a, b) => b.p - a.p || b.active - a.active || a.sup.localeCompare(b.sup));
-    const showMoney = hasRA || ratedCount > 0 || advManCount > 0;
-    const periodTag = monthKeys.map((mk) => `${SHORT_MONTHS[STORE.months[mk].monthIdx]} ${String(STORE.months[mk].year).slice(-2)}`).join(' + ');
-
-    dash.innerHTML = `
-      <div class="cd ar-dash-card">
-        <div class="ar-dash-hd">
-          <div>
-            <h3>${monthKeys.length >= 2 ? 'Combined Attendance Dashboard' : 'Attendance Summary Dashboard'}</h3>
-            <p class="mu">${HR.E(periodTag)} &middot; ${monthKeys.length} payment sheet${monthKeys.length > 1 ? 's' : ''} loaded &middot; <span class="ar-dash-hint">Auto-hides while searching</span></p>
-          </div>
-          <div class="ar-dash-badges">
-            <span class="pl ok">${HR.N(totalMan)} Workers</span>
-            <span class="pl ac-pl-ot">${HR.N(r2(totalMandays))} Mandays</span>
-            ${totalEditedCells > 0 ? `<span class="pl ar-pl-ed">${HR.N(totalEditedCells)} Entries Saved</span>` : ''}
-            ${dupCount > 0 ? `<span class="pl no">${dupCount} Dup EPs</span>` : ''}
-          </div>
-        </div>
-
-        <div class="ar-dash-kpis">
-          <div class="ar-dk">
-            <span>Total Man Count</span>
-            <b>${HR.N(totalMan)}</b>
-            <small>${HR.N(activeCount)} active &middot; ${HR.N(blankCount)} blank</small>
-          </div>
-          <div class="ar-dk k-green">
-            <span>Total Mandays (Present)</span>
-            <b>${HR.N(r2(totalMandays))}</b>
-            <small>Total Paid Days: ${HR.N(r2(totalPaid))}</small>
-          </div>
-          <div class="ar-dk k-blue">
-            <span>Total OT Hours</span>
-            <b>${HR.N(r2(totalOt))}h</b>
-            <small>${HR.N(otManCount)} worker${otManCount === 1 ? '' : 's'} with OT</small>
-          </div>
-          <div class="ar-dk k-amber">
-            <span>Entry Done (Edited)</span>
-            <b>${HR.N(editedManCount)} <small class="ar-dk-of">/ ${HR.N(totalMan)}</small></b>
-            <small>${HR.N(totalEditedCells)} cell${totalEditedCells === 1 ? '' : 's'} edited (${entryPct}%)</small>
-          </div>
-          <div class="ar-dk k-purple">
-            <span>Attendance Marked</span>
-            <b>${HR.N(activeCount)} <small class="ar-dk-of">/ ${HR.N(totalMan)}</small></b>
-            <small>${activePct}% workers have entries</small>
-          </div>
-          <div class="ar-dk k-orange">
-            <span>Fooding (F) Days</span>
-            <b>${HR.N(totalF)}</b>
-            <small>${HR.N(foodManCount)} worker${foodManCount === 1 ? '' : 's'} with F</small>
-          </div>
-          <div class="ar-dk">
-            <span>WO / Leave / Absent / PH</span>
-            <b style="font-size:16px">${HR.N(totalWo)} / ${HR.N(totalLv)} / ${HR.N(totalAb)} / ${HR.N(totalPh)}</b>
-            <small>Combined breakdown</small>
-          </div>
-          ${showMoney ? `
-            <div class="ar-dk k-teal">
-              <span>Est. Basic Wages</span>
-              <b>${fmtInr(totalEstWages)}</b>
-              <small>Avg Rate: ${fmtInr(avgRate)}/d &middot; ${HR.N(ratedCount)} rated</small>
-            </div>
-            <div class="ar-dk k-rose">
-              <span>Total Supplier Advance</span>
-              <b>${fmtInr(totalAdv)}</b>
-              <small>${HR.N(advManCount)} worker${advManCount === 1 ? '' : 's'} with advance</small>
-            </div>
-          ` : `
-            <div class="ar-dk k-muted-cta">
-              <span>Rate &amp; Supplier Advance</span>
-              <b style="font-size:14px">Not Loaded</b>
-              <small>Click <b>+ Rate / Adv</b> above to attach</small>
-            </div>
-          `}
-        </div>
-
-        <div class="ar-dash-prog-wrap">
-          <div class="ar-dash-prog-row">
-            <span>Attendance Entry Progress (Marked Active Workers)</span>
-            <b>${HR.N(activeCount)} / ${HR.N(totalMan)} (${activePct}%)</b>
-          </div>
-          <div class="ar-dash-bar"><i style="width:${activePct}%"></i></div>
-          ${totalEditedCells > 0 ? `
-            <div class="ar-dash-prog-row" style="margin-top:8px">
-              <span>Live Edits Done in This Session</span>
-              <b>${HR.N(editedManCount)} workers &middot; ${HR.N(totalEditedCells)} cells saved in Excel</b>
-            </div>
-            <div class="ar-dash-bar is-ed"><i style="width:${Math.min(100, Math.max(2, entryPct))}%"></i></div>
-          ` : ''}
-        </div>
-
-        <div class="ar-dash-sec">
-          <h4>Month-wise Summary (${monthRows.length} Sheet${monthRows.length > 1 ? 's' : ''})</h4>
-          <div class="tw">
-            <table>
-              <thead>
-                <tr>
-                  <th>Month</th>
-                  <th class="num">Man Count</th>
-                  <th class="num">Active</th>
-                  <th class="num">Entry Done (Ed.)</th>
-                  <th class="num">Mandays (P)</th>
-                  <th class="num">Paid Days</th>
-                  <th class="num">OT Hrs</th>
-                  <th class="num">Fooding (F)</th>
-                  <th class="num">W/OFF</th>
-                  <th class="num">Leave</th>
-                  <th class="num">Absent</th>
-                  <th class="num">Holiday</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${monthRows.map((mr) => `
-                  <tr>
-                    <td><b>${HR.E(mr.label)}</b><br><small class="mu">${HR.E(mr.fileName)}</small></td>
-                    <td class="num">${HR.N(mr.total)}</td>
-                    <td class="num">${HR.N(mr.active)}</td>
-                    <td class="num">${mr.edEmp ? `<span class="pl ar-pl-ed">${mr.edEmp} emp &middot; ${mr.edCells}</span>` : '<span class="mu">0</span>'}</td>
-                    <td class="num"><b>${HR.N(mr.p)}</b></td>
-                    <td class="num"><b>${HR.N(mr.paid)}</b></td>
-                    <td class="num">${mr.ot ? `${HR.N(mr.ot)}h` : '0'}</td>
-                    <td class="num">${HR.N(mr.f)}</td>
-                    <td class="num">${HR.N(mr.wo)}</td>
-                    <td class="num">${HR.N(mr.lv)}</td>
-                    <td class="num">${HR.N(mr.ab)}</td>
-                    <td class="num">${HR.N(mr.ph)}</td>
-                  </tr>
-                `).join('')}
-              </tbody>
-              ${monthRows.length >= 2 ? `
-                <tfoot>
-                  <tr class="ar-tot-row">
-                    <td><b>COMBINED TOTAL</b></td>
-                    <td class="num"><b>${HR.N(totalMan)} unique</b></td>
-                    <td class="num"><b>${HR.N(activeCount)}</b></td>
-                    <td class="num"><b>${HR.N(editedManCount)} emp &middot; ${HR.N(totalEditedCells)}</b></td>
-                    <td class="num"><b>${HR.N(r2(totalMandays))}</b></td>
-                    <td class="num"><b>${HR.N(r2(totalPaid))}</b></td>
-                    <td class="num"><b>${HR.N(r2(totalOt))}h</b></td>
-                    <td class="num"><b>${HR.N(totalF)}</b></td>
-                    <td class="num"><b>${HR.N(totalWo)}</b></td>
-                    <td class="num"><b>${HR.N(totalLv)}</b></td>
-                    <td class="num"><b>${HR.N(totalAb)}</b></td>
-                    <td class="num"><b>${HR.N(totalPh)}</b></td>
-                  </tr>
-                </tfoot>
-              ` : ''}
-            </table>
-          </div>
-        </div>
-
-        <div class="ar-dash-sec">
-          <h4>Supplier-wise Breakdown (${supList.length} Supplier${supList.length === 1 ? '' : 's'})</h4>
-          <div class="tw" style="max-height:380px">
-            <table>
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Supplier</th>
-                  <th class="num">Man Count</th>
-                  <th class="num">Active</th>
-                  <th class="num">Entry Done</th>
-                  <th class="num">Mandays (P)</th>
-                  <th class="num">Paid Days</th>
-                  <th class="num">OT Hrs</th>
-                  <th class="num">Fooding (F)</th>
-                  ${showMoney ? '<th class="num">Rated</th><th class="num">Sup. Adv.</th><th class="num">Est. Wages</th>' : ''}
-                </tr>
-              </thead>
-              <tbody>
-                ${supList.map((sp, i) => `
-                  <tr>
-                    <td>${i + 1}</td>
-                    <td><b>${HR.E(sp.sup)}</b></td>
-                    <td class="num">${HR.N(sp.count)}</td>
-                    <td class="num">${HR.N(sp.active)}</td>
-                    <td class="num">${sp.edited ? `<span class="pl ar-pl-ed">${sp.edited}</span>` : '<span class="mu">0</span>'}</td>
-                    <td class="num"><b>${HR.N(r2(sp.p))}</b></td>
-                    <td class="num">${HR.N(r2(sp.paid))}</td>
-                    <td class="num">${sp.ot ? `${HR.N(r2(sp.ot))}h` : '0'}</td>
-                    <td class="num">${HR.N(sp.f)}</td>
-                    ${showMoney ? `<td class="num">${sp.rated}/${sp.count}</td><td class="num">${sp.adv > 0 ? fmtInr(sp.adv) : '&mdash;'}</td><td class="num">${sp.est > 0 ? fmtInr(sp.est) : '&mdash;'}</td>` : ''}
-                  </tr>
-                `).join('')}
-              </tbody>
-              <tfoot>
-                <tr class="ar-tot-row">
-                  <td></td>
-                  <td><b>TOTAL</b></td>
-                  <td class="num"><b>${HR.N(totalMan)}</b></td>
-                  <td class="num"><b>${HR.N(activeCount)}</b></td>
-                  <td class="num"><b>${HR.N(editedManCount)}</b></td>
-                  <td class="num"><b>${HR.N(r2(totalMandays))}</b></td>
-                  <td class="num"><b>${HR.N(r2(totalPaid))}</b></td>
-                  <td class="num"><b>${HR.N(r2(totalOt))}h</b></td>
-                  <td class="num"><b>${HR.N(totalF)}</b></td>
-                  ${showMoney ? `<td class="num"><b>${HR.N(ratedCount)}/${HR.N(totalMan)}</b></td><td class="num"><b>${fmtInr(totalAdv)}</b></td><td class="num"><b>${fmtInr(totalEstWages)}</b></td>` : ''}
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        </div>
-      </div>
-    `;
   }
 
   function refreshEmpViewInPlace() {
@@ -2204,6 +1924,13 @@
       }
     });
 
+    HR.employee360?.onSheetsChange?.(() => {
+      if (Object.keys(STORE.months).length) {
+        renderReport();
+        renderDashboard();
+      }
+    });
+
     if (drop) {
       drop.addEventListener('dragover', (e) => {
         e.preventDefault();
@@ -2431,6 +2158,7 @@
 
   HR.attRegisterCal = {
     refresh,
+    bindEvents,
     parseWorkbook,
     downloadMonthExcel,
     getStore: () => STORE

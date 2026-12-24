@@ -6,6 +6,8 @@
   const IDB_KEY = 'e360-sheets-v1';
 
   let EXTRA_SHEETS = [];
+  let SHEETS_LISTENERS = [];
+  let SHEETS_LOADED = false;
   let PENDING_WB = null;
   let SELECTED_IDX = -1;
   let ACTIVE_TAB = 'overview';
@@ -53,12 +55,26 @@
     return { text: raw, ts: 0 };
   }
 
+  function notifySheetsChange() {
+    SHEETS_LISTENERS.forEach((fn) => {
+      try { fn(getHoAdvanceMeta()); } catch (e) {}
+    });
+  }
+
+  function onSheetsChange(fn) {
+    if (typeof fn === 'function' && !SHEETS_LISTENERS.includes(fn)) {
+      SHEETS_LISTENERS.push(fn);
+    }
+  }
+
   async function loadSheets() {
     try {
       const saved = await HR.idbGet(IDB_KEY);
       if (Array.isArray(saved)) EXTRA_SHEETS = saved;
     } catch (e) {}
+    SHEETS_LOADED = true;
     updateSheetCountBadge();
+    notifySheetsChange();
   }
 
   async function saveSheets() {
@@ -66,6 +82,83 @@
     try {
       await HR.idbSet(IDB_KEY, EXTRA_SHEETS);
     } catch (e) {}
+    notifySheetsChange();
+  }
+
+  function hasHoAdvanceData() {
+    return EXTRA_SHEETS.some((sh) => sh.type === 'advance' && Array.isArray(sh.rows) && sh.rows.length > 0);
+  }
+
+  function getHoAdvanceMeta() {
+    const advSheets = EXTRA_SHEETS.filter((sh) => sh.type === 'advance');
+    let totalAmount = 0;
+    let rowCount = 0;
+    advSheets.forEach((sh) => {
+      const m = sh.map || {};
+      rowCount += (sh.rows || []).length;
+      if (m.amount >= 0) {
+        (sh.rows || []).forEach((r) => { totalAmount += parseAmount(r[m.amount]); });
+      }
+    });
+    return {
+      loaded: SHEETS_LOADED,
+      sheetCount: advSheets.length,
+      rowCount,
+      totalAmount: Math.round(totalAmount * 100) / 100
+    };
+  }
+
+  function normEpCompact(v) {
+    return norm(v).replace(/[^A-Z0-9]/g, '');
+  }
+
+  function getHoAdvance(ep, name, uan, mobile) {
+    const empty = { total: 0, count: 0, entries: [] };
+    if (!EXTRA_SHEETS.length) return empty;
+    const epNorm = norm(ep);
+    const epCompact = normEpCompact(ep);
+    const epNum = epCompact && /^\d+$/.test(epCompact) ? String(Number(epCompact)) : '';
+    const nmNorm = norm(name);
+    const uanDig = digits(uan);
+    const mobDig = digits(mobile).slice(-10);
+
+    if (!epCompact && !nmNorm && uanDig.length !== 12 && mobDig.length !== 10) return empty;
+
+    let total = 0;
+    const entries = [];
+    for (const sh of EXTRA_SHEETS) {
+      if (sh.type !== 'advance') continue;
+      const m = sh.map || {};
+      for (const r of (sh.rows || [])) {
+        let hit = false;
+        if (!hit && m.ep >= 0 && epCompact) {
+          const v = norm(r[m.ep]);
+          const vc = normEpCompact(r[m.ep]);
+          if (v && (v === epNorm || vc === epCompact || (epNum && /^\d+$/.test(vc) && String(Number(vc)) === epNum))) hit = true;
+        }
+        if (!hit && m.uan >= 0 && uanDig.length === 12) {
+          if (digits(r[m.uan]) === uanDig) hit = true;
+        }
+        if (!hit && m.mobile >= 0 && mobDig.length === 10) {
+          if (digits(r[m.mobile]).slice(-10) === mobDig) hit = true;
+        }
+        if (!hit && m.name >= 0 && nmNorm) {
+          if (norm(r[m.name]) === nmNorm) hit = true;
+        }
+        if (hit) {
+          const amt = m.amount >= 0 ? parseAmount(r[m.amount]) : 0;
+          const dt = m.date >= 0 ? formatDateCell(r[m.date]) : { text: '-', ts: 0 };
+          const rem = m.remarks >= 0 ? String(r[m.remarks] ?? '').trim() : '';
+          total += amt;
+          entries.push({ sheetTitle: sh.title, date: dt.text, ts: dt.ts, amount: amt, remarks: rem });
+        }
+      }
+    }
+    return {
+      total: Math.round(total * 100) / 100,
+      count: entries.length,
+      entries
+    };
   }
 
   function updateSheetCountBadge() {
@@ -306,7 +399,7 @@
     const wrap = $('#e360-sheets-list');
     if (!wrap) return;
     if (!EXTRA_SHEETS.length) {
-      wrap.innerHTML = '<p class="mu">No extra sheets uploaded yet. Click <b>+ Upload Advance / Extra Sheet</b> above to link an Advance or Custom Excel/CSV sheet.</p>';
+      wrap.innerHTML = '<p class="mu">No HO Advance / extra sheets uploaded yet. Use the <b>Upload</b> button in the top bar to attach an <b>HO Advance Sheet</b> or Custom Excel/CSV sheet.</p>';
       return;
     }
 
@@ -320,7 +413,7 @@
         <div class="e360-sheet-card">
           <div>
             <strong>${HR.E(s.title)}</strong>
-            <span class="pl ${s.type === 'advance' ? 'ok' : ''}" style="margin-left:6px">${s.type === 'advance' ? 'Advance Sheet' : 'Custom Sheet'}</span>
+            <span class="pl ${s.type === 'advance' ? 'ok' : ''}" style="margin-left:6px">${s.type === 'advance' ? 'HO Advance Sheet' : 'Custom Sheet'}</span>
             <div class="sub" style="margin-top:3px">${HR.N(s.rows.length)} rows &middot; ${HR.E(cols.join(' | ') || 'Mapped')}</div>
           </div>
           <div class="row" style="gap:6px">
@@ -894,8 +987,8 @@
         <div class="sh" style="margin-bottom:14px">
           <span class="no"><svg class="i"><use href="#i-rs"/></svg></span>
           <div style="flex:1">
-            <h3 style="margin:0">Advance Ledger &amp; Extra Sheets</h3>
-            <p class="sub">Auto-matched by EP, Name, Aadhaar, UAN, or Contact.</p>
+            <h3 style="margin:0">HO Advance Ledger &amp; Extra Sheets</h3>
+            <p class="sub">Auto-matched from uploaded HO Advance sheets by EP, Name, Aadhaar, UAN, or Contact.</p>
           </div>
           <strong class="e360-amt">${HR.RS(totalAdvance)}</strong>
         </div>
@@ -913,7 +1006,7 @@
                   </tr>`).join('')}
               </tbody>
             </table>
-          </div>` : `<p class="mu" style="margin:0">No advance records found for ${HR.E(nm)}. ${EXTRA_SHEETS.length ? '' : 'Use "+ Upload Advance / Extra Sheet" above to attach advance sheets.'}</p>`}
+          </div>` : `<p class="mu" style="margin:0">No HO Advance records found for ${HR.E(nm)}. ${EXTRA_SHEETS.length ? '' : 'Use the Upload button in the top bar to attach HO Advance sheets.'}</p>`}
         ${customGroups.map(({ sheet, rows }) => `
           <div style="margin-top:14px">
             <strong style="font-size:13px">${HR.E(sheet.title)} (${rows.length} row${rows.length > 1 ? 's' : ''})</strong>
@@ -1020,7 +1113,7 @@
               <span>${latestPay ? `${latestPay.paidDays} paid days \u00B7 Gross ${HR.RS(latestPay.gross)}` : 'From Master Sheet'}</span>
             </div>
             <div class="e360-kpi wn">
-              <small>Total Advance Taken</small>
+              <small>Total HO Advance Taken</small>
               <strong>${HR.RS(totalAdvance)}</strong>
               <span>${HR.N(advances.length)} transaction(s) recorded</span>
             </div>
@@ -1036,7 +1129,7 @@
             <button type="button" class="e360-tab ${ACTIVE_TAB === 'master' ? 'on' : ''}" data-e360-tab="master">Employment &amp; KYC</button>
             <button type="button" class="e360-tab ${ACTIVE_TAB === 'attendance' ? 'on' : ''}" data-e360-tab="attendance">Attendance (${att.daily.length})</button>
             <button type="button" class="e360-tab ${ACTIVE_TAB === 'payroll' ? 'on' : ''}" data-e360-tab="payroll">Payroll (${payList.length})</button>
-            <button type="button" class="e360-tab ${ACTIVE_TAB === 'advance' ? 'on' : ''}" data-e360-tab="advance">Advances &amp; Extra (${advances.length})</button>
+            <button type="button" class="e360-tab ${ACTIVE_TAB === 'advance' ? 'on' : ''}" data-e360-tab="advance">HO Advances &amp; Extra (${advances.length})</button>
           </div>
         </div>
       </section>
@@ -1086,7 +1179,7 @@
       d.text(HR.CO?.n || 'Employee Profile 360', 105, 14, { align: 'center' });
       d.setFontSize(10);
       d.setFont('helvetica', 'normal');
-      d.text(`${nm} (EP: ${ep}) | Total Advance: Rs ${HR.N(totalAdvance)} | Attendance: ${att.totalP}P / ${att.totalA}A`, 105, 21, { align: 'center' });
+      d.text(`${nm} (EP: ${ep}) | Total HO Advance: Rs ${HR.N(totalAdvance)} | Attendance: ${att.totalP}P / ${att.totalA}A`, 105, 21, { align: 'center' });
 
       const masterRows = D.headers.map((h, i) => {
         const val = String(r[i] ?? '');
@@ -1121,10 +1214,10 @@
         d.autoTable({
           startY: d.lastAutoTable.finalY + 8,
           theme: 'grid',
-          head: [['Advance Date', 'Amount (Rs)', 'Remarks', 'Source Sheet']],
+          head: [['HO Advance Date', 'Amount (Rs)', 'Remarks', 'Source Sheet']],
           body: [
             ...advances.map((a) => [a.date, HR.N(a.amount), a.remarks || '-', a.sheetTitle]),
-            ['TOTAL ADVANCE', HR.N(totalAdvance), '', '']
+            ['TOTAL HO ADVANCE', HR.N(totalAdvance), '', '']
           ],
           styles: { fontSize: 8.5, cellPadding: 2 }
         });
@@ -1228,6 +1321,11 @@
   HR.employee360 = {
     init,
     refresh,
+    loadSheets,
+    hasHoAdvanceData,
+    getHoAdvanceMeta,
+    getHoAdvance,
+    onSheetsChange,
     openEmployee: (idx) => {
       SELECTED_IDX = idx;
       ACTIVE_TAB = 'overview';

@@ -603,10 +603,63 @@
       setTimeout(() => w.location.reload(), 450);
     };
 
-    // Unified Upload Center Hub
+    // Unified Upload Center Hub (Standalone — never forces navigation away from current page)
+    const setUhMsg = (text, kind = '') => {
+      const el = $('#uh-live-msg');
+      if (!el) return;
+      el.textContent = text || '';
+      el.className = 'uh-live-msg' + (kind ? ' ' + kind : '');
+      el.hidden = !text;
+    };
+
+    const refreshUploadHubStatuses = () => {
+      const setStat = (key, text, ok) => {
+        const el = document.querySelector(`[data-uh-stat="${key}"]`);
+        if (!el) return;
+        el.textContent = text;
+        el.className = 'uh-stat' + (ok ? ' ok' : '');
+      };
+
+      // Master Sheet
+      if (HR.D && HR.D.rows?.length) setStat('fi', `${HR.N(HR.D.rows.length)} rows`, true);
+      else setStat('fi', 'Not loaded', false);
+
+      // Attendance Register (Live Excel)
+      const arMonths = Object.keys(HR.attRegisterCal?.getStore?.()?.months || {});
+      if (arMonths.length) setStat('ar-file', `${arMonths.length} month${arMonths.length > 1 ? 's' : ''}`, true);
+      else setStat('ar-file', 'Not loaded', false);
+
+      // Attendance Calendar
+      const acMonths = Object.keys(HR.attCalendar?.getStore?.()?.months || {});
+      if (acMonths.length) setStat('ac-file', `${acMonths.length} month${acMonths.length > 1 ? 's' : ''}`, true);
+      else setStat('ac-file', 'Not loaded', false);
+
+      // Rate & Supplier Advance
+      if (HR.rateAdvance?.hasData?.()) {
+        const rm = HR.rateAdvance.getMeta();
+        setStat('ar-ra-file', `${HR.N(rm.uniqueEpCount)} EPs`, true);
+      } else setStat('ar-ra-file', 'Not loaded', false);
+
+      // HO Advance (Profile 360)
+      const e360Cnt = +(document.getElementById('e360-sheet-cnt')?.textContent || 0);
+      if (e360Cnt > 0) setStat('e360-file', `${e360Cnt} sheet${e360Cnt > 1 ? 's' : ''}`, true);
+      else setStat('e360-file', 'Not loaded', false);
+
+      // Other optional modules
+      const accCnt = HR.accounts?.getAll?.()?.length || 0;
+      setStat('axf', accCnt ? `${accCnt} entries` : 'Optional', accCnt > 0);
+      const rrCnt = HR.rooms?.getAll?.()?.length || 0;
+      setStat('rrf', rrCnt ? `${rrCnt} records` : 'Optional', rrCnt > 0);
+      const cbCnt = HR.cashbook?.getAll?.()?.length || 0;
+      setStat('cbf', cbCnt ? `${cbCnt} entries` : 'Optional', cbCnt > 0);
+    };
+
     const openUploadHub = () => {
       const m = $('#upload-hub-modal');
-      if (m) m.hidden = false;
+      if (!m) return;
+      Promise.resolve(HR.rateAdvance?.load?.()).finally(refreshUploadHubStatuses);
+      m.hidden = false;
+      refreshUploadHubStatuses();
     };
     const closeUploadHub = () => {
       const m = $('#upload-hub-modal');
@@ -616,22 +669,46 @@
     $('#home-open-hub')?.addEventListener('click', openUploadHub);
     $('#uh-close')?.addEventListener('click', closeUploadHub);
     $('#upload-hub-modal')?.addEventListener('click', (e) => {
-      if (e.target.id === 'upload-hub-modal') closeUploadHub();
+      if (e.target.id === 'upload-hub-modal') { closeUploadHub(); return; }
+
+      // Optional explicit "Open" link — only navigates if user clicks Open directly
+      const openBtn = e.target.closest('[data-uh-open]');
+      if (openBtn) {
+        e.stopPropagation();
+        const view = openBtn.dataset.uhOpen;
+        closeUploadHub();
+        if (view) w.location.hash = view;
+        return;
+      }
+
+      // Upload tile: trigger file input directly WITHOUT navigating away!
       const tile = e.target.closest('[data-uh-target]');
       if (!tile) return;
       const targetId = tile.dataset.uhTarget;
-      const view = tile.dataset.uhView;
-      closeUploadHub();
-      if (view && w.location.hash.slice(1) !== view) {
-        if (NO_MASTER_REQUIRED.has(view) || HR.D) {
-          w.location.hash = view;
-        }
+      const label = tile.querySelector('strong')?.textContent?.trim() || 'Sheet';
+      const inp = document.getElementById(targetId);
+      if (!inp) {
+        setUhMsg(`Could not open file picker for ${label}.`, 'er');
+        return;
       }
-      setTimeout(() => {
-        const inp = document.getElementById(targetId);
-        if (inp) inp.click();
-      }, 40);
+
+      const onPicked = () => {
+        inp.removeEventListener('change', onPicked);
+        if (inp.files?.length) {
+          const names = Array.from(inp.files).map((f) => f.name).join(', ');
+          setUhMsg(`Processing ${label}: ${names}...`, '');
+          [250, 900, 1800, 3200].forEach((ms) => setTimeout(refreshUploadHubStatuses, ms));
+          setTimeout(() => {
+            if ($('#uh-live-msg')?.textContent?.startsWith('Processing ')) {
+              setUhMsg(`Done — ${label} updated. You can upload more sheets or close this window.`, 'ok');
+            }
+          }, 1200);
+        }
+      };
+      inp.addEventListener('change', onPicked, { once: true });
+      inp.click();
     });
+    HR.rateAdvance?.onChange?.(() => refreshUploadHubStatuses());
     $('#uh-demo-master')?.addEventListener('click', () => {
       closeUploadHub();
       w.location.hash = 'home';
@@ -1014,6 +1091,9 @@
     HR.employee360?.init?.();
     HR.joining.init();
     HR.attendance.init();
+    HR.rateAdvance?.load?.();
+    HR.attRegisterCal?.bindEvents?.();
+    HR.attCalendar?.bindEvents?.();
     HR.payroll.init();
     HR.payslip.init();
     HR.accounts.init();
