@@ -65,16 +65,32 @@
     return Math.round((Number(n) || 0) * 100) / 100;
   }
 
+  const PF_PCT = 12;
+  const PF_CAP = 25000;
+  const PT_MIN_GROSS = 12000;
+  const PT_AMT = 200;
+
+  function calcMonthStat(basicAmt, grossAmt) {
+    const b = Math.max(0, Number(basicAmt) || 0);
+    const g = Math.max(0, Number(grossAmt) || 0);
+    const pfBase = b > 0 ? Math.min(b, PF_CAP) : 0;
+    const pfAmt = pfBase > 0 ? Math.round(pfBase * (PF_PCT / 100)) : 0;
+    const ptAmt = g >= PT_MIN_GROSS ? PT_AMT : 0;
+    return { pfBase: Math.round(pfBase), pfAmt, ptAmt };
+  }
+
   /**
    * Standard Salary Estimation Calculation:
    * - Basic Amount = Present × Daily Rate
    * - OT Rate / hr = Daily Rate ÷ 12 (12 hrs OT = 1 Present)
    * - OT Amount = (OT Hrs ÷ 12) × Daily Rate
    * - Gross = Basic + OT Amount
-   * - Net Payable = Gross − Supplier Advance − HO Advance
+   * - PF = 12% of Basic, capped at ₹25,000/month (per month when byMonth provided)
+   * - PT = ₹200/month if monthly Gross ≥ ₹12,000 (Gujarat slab, per month when byMonth provided)
+   * - Net Payable = Gross − PF − PT − Supplier Advance − HO Advance
    * Note: Fooding (P/H + F) is strictly days-only and never included in wage amount.
    */
-  function calcEstimate(present, otHrs, rate, supAdv, hoAdv) {
+  function calcEstimate(present, otHrs, rate, supAdv, hoAdv, byMonth) {
     const p = Number(present) || 0;
     const ot = Number(otHrs) || 0;
     const r = Number(rate) || 0;
@@ -86,8 +102,38 @@
     const basicAmt = hasRate ? Math.round(p * r) : 0;
     const otAmt = hasRate && ot > 0 ? Math.round((ot / 12) * r) : 0;
     const grossAmt = basicAmt + otAmt;
+
+    let pfBase = 0;
+    let pfAmt = 0;
+    let ptAmt = 0;
+    let statMonths = 0;
+    if (hasRate) {
+      const mEntries = byMonth && typeof byMonth === 'object' ? Object.values(byMonth).filter(Boolean) : [];
+      if (mEntries.length > 0) {
+        mEntries.forEach((rec) => {
+          const mp = Number(rec.sum?.p ?? rec.p) || 0;
+          const mot = Number(rec.sum?.ot ?? rec.ot) || 0;
+          const mb = Math.round(mp * r);
+          const mg = mb + (mot > 0 ? Math.round((mot / 12) * r) : 0);
+          if (mb > 0 || mg > 0) statMonths++;
+          const st = calcMonthStat(mb, mg);
+          pfBase += st.pfBase;
+          pfAmt += st.pfAmt;
+          ptAmt += st.ptAmt;
+        });
+      } else {
+        const st = calcMonthStat(basicAmt, grossAmt);
+        pfBase = st.pfBase;
+        pfAmt = st.pfAmt;
+        ptAmt = st.ptAmt;
+        statMonths = (basicAmt > 0 || grossAmt > 0) ? 1 : 0;
+      }
+    }
+
+    const totalStatDed = pfAmt + ptAmt;
     const totalAdv = Math.round(sa + ha);
-    const netAmt = grossAmt - totalAdv;
+    const totalDed = totalStatDed + totalAdv;
+    const netAmt = grossAmt - totalDed;
     return {
       present: r2(p),
       otHrs: r2(ot),
@@ -98,9 +144,15 @@
       basicAmt,
       otAmt,
       grossAmt,
+      pfBase,
+      pfAmt,
+      ptAmt,
+      statMonths,
+      totalStatDed,
       supAdv: Math.round(sa),
       hoAdv: Math.round(ha),
       totalAdv,
+      totalDed,
       netAmt
     };
   }

@@ -26,9 +26,9 @@
     return (num < 0 ? '-' : '') + '\u20B9' + Math.abs(num).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
-  function calcEst(present, otHrs, rate, supAdv, hoAdv) {
+  function calcEst(present, otHrs, rate, supAdv, hoAdv, byMonth) {
     if (HR.rateAdvance?.calcEstimate) {
-      return HR.rateAdvance.calcEstimate(present, otHrs, rate, supAdv, hoAdv);
+      return HR.rateAdvance.calcEstimate(present, otHrs, rate, supAdv, hoAdv, byMonth);
     }
     const p = Number(present) || 0;
     const ot = Number(otHrs) || 0;
@@ -41,9 +41,27 @@
     const basicAmt = hasRate ? Math.round(p * r) : 0;
     const otAmt = hasRate && ot > 0 ? Math.round((ot / 12) * r) : 0;
     const grossAmt = basicAmt + otAmt;
+    let pfBase = 0, pfAmt = 0, ptAmt = 0, statMonths = 0;
+    if (hasRate) {
+      const mEntries = byMonth && typeof byMonth === 'object' ? Object.values(byMonth).filter(Boolean) : [];
+      const list = mEntries.length ? mEntries : [{ p, ot }];
+      list.forEach((rec) => {
+        const mp = Number(rec.sum?.p ?? rec.p) || 0;
+        const mot = Number(rec.sum?.ot ?? rec.ot) || 0;
+        const mb = Math.round(mp * r);
+        const mg = mb + (mot > 0 ? Math.round((mot / 12) * r) : 0);
+        if (mb > 0 || mg > 0) statMonths++;
+        const pb = mb > 0 ? Math.min(mb, 25000) : 0;
+        pfBase += Math.round(pb);
+        pfAmt += pb > 0 ? Math.round(pb * 0.12) : 0;
+        ptAmt += mg >= 12000 ? 200 : 0;
+      });
+    }
+    const totalStatDed = pfAmt + ptAmt;
     const totalAdv = Math.round(sa + ha);
-    const netAmt = grossAmt - totalAdv;
-    return { present: r2(p), otHrs: r2(ot), otDays, rate: r, otRateHr, hasRate, basicAmt, otAmt, grossAmt, supAdv: Math.round(sa), hoAdv: Math.round(ha), totalAdv, netAmt };
+    const totalDed = totalStatDed + totalAdv;
+    const netAmt = grossAmt - totalDed;
+    return { present: r2(p), otHrs: r2(ot), otDays, rate: r, otRateHr, hasRate, basicAmt, otAmt, grossAmt, pfBase, pfAmt, ptAmt, statMonths, totalStatDed, supAdv: Math.round(sa), hoAdv: Math.round(ha), totalAdv, totalDed, netAmt };
   }
 
   function buildEstimateCard(est, opts) {
@@ -55,7 +73,7 @@
       dupTip = '',
       isDuplicate = false,
       title = 'Salary Estimation Breakdown',
-      subtitle = 'Basic = Present × Rate · 12 hrs OT = 1 Present · Fooding excluded from amount'
+      subtitle = 'Basic = Present × Rate · 12 hrs OT = 1 Present · PF 12% (cap ₹25k/mo) · PT ₹200 (Gross ≥ ₹12k/mo)'
     } = opts || {};
     const foodTotal = (Number(foodPh) || 0) + (Number(foodF) || 0);
     const isNeg = est.netAmt < 0;
@@ -63,6 +81,12 @@
     const otSub = est.hasRate
       ? `${fmtNum(est.otHrs)}h ÷ 12 = ${fmtNum(est.otDays)}d (${fmtInrDec(est.otRateHr)}/hr)`
       : `${fmtNum(est.otHrs)}h ÷ 12 = ${fmtNum(est.otDays)}d · No Rate`;
+    const pfSub = est.hasRate
+      ? `12% of ${fmtInr(est.pfBase)}${est.statMonths > 1 ? ` (${est.statMonths} mo)` : ' (cap ₹25k)'}`
+      : '12% of Basic';
+    const ptSub = est.hasRate
+      ? (est.ptAmt > 0 ? `Gujarat slab (≥ ₹12k/mo)` : 'Gross < ₹12k/mo')
+      : 'Gujarat slab';
 
     return `
       <section class="cd est-card" aria-label="Salary estimation calculation breakdown">
@@ -95,6 +119,18 @@
             <small class="est-sub">Basic + OT</small>
           </div>
           <span class="est-op minus">&minus;</span>
+          <div class="est-item ded">
+            <span class="est-lbl">PF (12%)</span>
+            <b class="est-val">${est.hasRate ? fmtInr(est.pfAmt) : '&mdash;'}</b>
+            <small class="est-sub">${HR.E(pfSub)}</small>
+          </div>
+          <span class="est-op minus">&minus;</span>
+          <div class="est-item ded">
+            <span class="est-lbl">PT (Prof. Tax)</span>
+            <b class="est-val">${est.hasRate ? fmtInr(est.ptAmt) : '&mdash;'}</b>
+            <small class="est-sub">${HR.E(ptSub)}</small>
+          </div>
+          <span class="est-op minus">&minus;</span>
           <div class="est-item ded${isDuplicate ? ' is-dup' : ''}"${dupTip ? ` title="${HR.E(dupTip)}"` : ''}>
             <span class="est-lbl">Supplier Adv.${isDuplicate ? ' *' : ''}</span>
             <b class="est-val">${est.supAdv > 0 ? fmtInr(est.supAdv) : fmtInr(0)}</b>
@@ -110,7 +146,7 @@
           <div class="est-item net${isNeg ? ' is-neg' : ''}">
             <span class="est-lbl">${isNeg ? 'Recovery / Balance' : 'Net Est. Payable'}</span>
             <b class="est-val">${fmtInr(est.netAmt)}</b>
-            <small class="est-sub">Gross &minus; Total Adv (${fmtInr(est.totalAdv)})</small>
+            <small class="est-sub">Gross &minus; Total Ded (${fmtInr(est.totalDed)})</small>
           </div>
         </div>
       </section>
@@ -320,7 +356,7 @@
     let totalFoodPh = 0, totalFoodF = 0, totalWo = 0, totalAb = 0, totalLv = 0;
     let activeCount = 0, otManCount = 0, foodManCount = 0;
     let ratedCount = 0, rateSum = 0, advManCount = 0, hoAdvManCount = 0;
-    let totalBasic = 0, totalOtAmt = 0, totalGross = 0, totalAdv = 0, totalHoAdv = 0, totalNet = 0, dupCount = 0;
+    let totalBasic = 0, totalOtAmt = 0, totalGross = 0, totalPf = 0, totalPt = 0, totalAdv = 0, totalHoAdv = 0, totalNet = 0, dupCount = 0;
 
     const supMap = new Map();
 
@@ -331,7 +367,7 @@
           sup: sKey, count: 0, active: 0, edited: 0,
           p: 0, paid: 0, ot: 0, ph: 0, f: 0, foodTotal: 0,
           wo: 0, lv: 0, ab: 0,
-          rated: 0, basic: 0, otAmt: 0, gross: 0, adv: 0, hoAdv: 0, net: 0
+          rated: 0, basic: 0, otAmt: 0, gross: 0, pf: 0, pt: 0, adv: 0, hoAdv: 0, net: 0
         });
       }
       const sp = supMap.get(sKey);
@@ -383,7 +419,7 @@
       const empRate = (ra && ra.rate !== null && ra.rate > 0) ? ra.rate : 0;
       const empSupAdv = (ra && ra.adv !== null && ra.adv > 0) ? ra.adv : 0;
       const empHoAdv = Number(ho.total) > 0 ? Number(ho.total) : 0;
-      const est = calcEst(empP, empOt, empRate, empSupAdv, empHoAdv);
+      const est = calcEst(empP, empOt, empRate, empSupAdv, empHoAdv, emp.byMonth);
 
       if (ra?.isDuplicate) dupCount++;
       if (empRate > 0) {
@@ -397,6 +433,8 @@
       totalBasic += est.basicAmt;
       totalOtAmt += est.otAmt;
       totalGross += est.grossAmt;
+      totalPf += est.pfAmt;
+      totalPt += est.ptAmt;
       totalAdv += est.supAdv;
       totalHoAdv += est.hoAdv;
       totalNet += est.netAmt;
@@ -404,6 +442,8 @@
       sp.basic += est.basicAmt;
       sp.otAmt += est.otAmt;
       sp.gross += est.grossAmt;
+      sp.pf += est.pfAmt;
+      sp.pt += est.ptAmt;
       sp.adv += est.supAdv;
       sp.hoAdv += est.hoAdv;
       sp.net += est.netAmt;
@@ -418,7 +458,9 @@
     const avgOtPerWorker = otManCount ? r2(totalOt / otManCount) : 0;
     const showMoney = hasRateAdv || hasHoAdv || ratedCount > 0 || advManCount > 0 || hoAdvManCount > 0;
     const totalOtDays = totalOt > 0 ? r2(totalOt / 12) : 0;
+    const totalStatDed = totalPf + totalPt;
     const totalAllAdv = totalAdv + totalHoAdv;
+    const totalAllDed = totalStatDed + totalAllAdv;
     const isReg = mode === 'register';
 
     const monthRows = monthKeys.map((mk) => {
@@ -518,7 +560,12 @@
             <div class="adx-kpi c-teal">
               <div class="adx-kpi-top"><span>Est. Net Payable</span><i class="adx-ico">${IC.wallet}</i></div>
               <b${totalNet < 0 ? ' class="est-neg-txt"' : ''}>${fmtInr(totalNet)}</b>
-              <small>Gross ${fmtInr(totalGross)} &minus; Adv ${fmtInr(totalAllAdv)}</small>
+              <small>Gross ${fmtInr(totalGross)} &minus; Ded ${fmtInr(totalAllDed)}</small>
+            </div>
+            <div class="adx-kpi c-rose">
+              <div class="adx-kpi-top"><span>PF &amp; PT Ded.</span><i class="adx-ico">${IC.coins}</i></div>
+              <b>${fmtInr(totalStatDed)}</b>
+              <small>PF ${fmtInr(totalPf)} &middot; PT ${fmtInr(totalPt)}</small>
             </div>
             <div class="adx-kpi c-rose">
               <div class="adx-kpi-top"><span>Supplier Advance</span><i class="adx-ico">${IC.coins}</i></div>
@@ -540,7 +587,7 @@
           <div class="est-hd">
             <div>
               <h4>Combined Salary Estimation Formula</h4>
-              <small>Basic = Present &times; Rate &middot; 12 hrs OT = 1 Present (${HR.N(totalOtDays)} OT days) &middot; Avg rate ${fmtInr(avgRate)}/day (${HR.N(ratedCount)}/${HR.N(totalMan)} rated)</small>
+              <small>Basic = Present &times; Rate &middot; 12 hrs OT = 1 Present (${HR.N(totalOtDays)} OT days) &middot; PF 12% (cap ₹25k/mo) &middot; PT ₹200 (Gross &ge; ₹12k/mo)</small>
             </div>
             <div class="est-food-sep" title="Fooding is shown in days only — no rupee amount included in wages.">
               <span class="est-food-dot">F</span>
@@ -549,9 +596,9 @@
           </div>
           <div class="est-strip">
             <div class="est-item">
-              <span class="est-lbl">Basic (Present &times; Rate)</span>
+              <span class="est-lbl">Basic (P &times; Rate)</span>
               <b class="est-val">${fmtInr(totalBasic)}</b>
-              <small class="est-sub">${HR.N(r2(totalMandays))} Mandays (P)</small>
+              <small class="est-sub">${HR.N(r2(totalMandays))} Mandays (Avg ${fmtInr(avgRate)}/d)</small>
             </div>
             <span class="est-op">+</span>
             <div class="est-item ot">
@@ -564,6 +611,18 @@
               <span class="est-lbl">Gross Estimated</span>
               <b class="est-val">${fmtInr(totalGross)}</b>
               <small class="est-sub">Basic + OT</small>
+            </div>
+            <span class="est-op minus">&minus;</span>
+            <div class="est-item ded">
+              <span class="est-lbl">PF (12%)</span>
+              <b class="est-val">${fmtInr(totalPf)}</b>
+              <small class="est-sub">Cap ₹25k/mo Basic</small>
+            </div>
+            <span class="est-op minus">&minus;</span>
+            <div class="est-item ded">
+              <span class="est-lbl">PT (Prof. Tax)</span>
+              <b class="est-val">${fmtInr(totalPt)}</b>
+              <small class="est-sub">Gujarat slab (&ge; ₹12k/mo)</small>
             </div>
             <span class="est-op minus">&minus;</span>
             <div class="est-item ded">
@@ -581,7 +640,7 @@
             <div class="est-item net${totalNet < 0 ? ' is-neg' : ''}">
               <span class="est-lbl">Est. Net Payable</span>
               <b class="est-val">${fmtInr(totalNet)}</b>
-              <small class="est-sub">Total Adv: ${fmtInr(totalAllAdv)}</small>
+              <small class="est-sub">Total Ded: ${fmtInr(totalAllDed)}</small>
             </div>
           </div>
         </div>
@@ -783,7 +842,7 @@
                   <th class="num">Paid Days</th>
                   <th class="num">OT Hrs</th>
                   <th class="num">Fooding (Days)</th>
-                  ${showMoney ? '<th class="num">Rated</th><th class="num">Basic (P&times;R)</th><th class="num">OT Amt</th><th class="num">Gross</th><th class="num">Sup. Adv.</th><th class="num">HO Adv.</th><th class="num">Net Est.</th>' : ''}
+                  ${showMoney ? '<th class="num">Rated</th><th class="num">Basic (P&times;R)</th><th class="num">OT Amt</th><th class="num">Gross</th><th class="num">PF (12%)</th><th class="num">PT</th><th class="num">Sup. Adv.</th><th class="num">HO Adv.</th><th class="num">Net Est.</th>' : ''}
                 </tr>
               </thead>
               <tbody>
@@ -800,7 +859,7 @@
                       <td class="num">${HR.N(r2(sp.paid))}</td>
                       <td class="num">${sp.ot ? `${HR.N(r2(sp.ot))}h` : '&mdash;'}</td>
                       <td class="num" title="P/H: ${sp.ph} · F: ${sp.f} (Days only)">${sp.foodTotal ? `<span class="adx-fd-num">${HR.N(sp.foodTotal)}d</span>` : '0'}</td>
-                      ${showMoney ? `<td class="num">${sp.rated}/${sp.count}</td><td class="num">${sp.basic > 0 ? fmtInr(sp.basic) : '&mdash;'}</td><td class="num">${sp.otAmt > 0 ? fmtInr(sp.otAmt) : '&mdash;'}</td><td class="num">${sp.gross > 0 ? `<b>${fmtInr(sp.gross)}</b>` : '&mdash;'}</td><td class="num">${sp.adv > 0 ? `<span class="ra-adv-txt">${fmtInr(sp.adv)}</span>` : '&mdash;'}</td><td class="num">${sp.hoAdv > 0 ? `<span class="ra-adv-txt">${fmtInr(sp.hoAdv)}</span>` : '&mdash;'}</td><td class="num"><b${sp.net < 0 ? ' class="est-neg-txt"' : ''}>${(sp.gross || sp.adv || sp.hoAdv) ? fmtInr(sp.net) : '&mdash;'}</b></td>` : ''}
+                      ${showMoney ? `<td class="num">${sp.rated}/${sp.count}</td><td class="num">${sp.basic > 0 ? fmtInr(sp.basic) : '&mdash;'}</td><td class="num">${sp.otAmt > 0 ? fmtInr(sp.otAmt) : '&mdash;'}</td><td class="num">${sp.gross > 0 ? `<b>${fmtInr(sp.gross)}</b>` : '&mdash;'}</td><td class="num">${sp.pf > 0 ? fmtInr(sp.pf) : '&mdash;'}</td><td class="num">${sp.pt > 0 ? fmtInr(sp.pt) : '&mdash;'}</td><td class="num">${sp.adv > 0 ? `<span class="ra-adv-txt">${fmtInr(sp.adv)}</span>` : '&mdash;'}</td><td class="num">${sp.hoAdv > 0 ? `<span class="ra-adv-txt">${fmtInr(sp.hoAdv)}</span>` : '&mdash;'}</td><td class="num"><b${sp.net < 0 ? ' class="est-neg-txt"' : ''}>${(sp.gross || sp.adv || sp.hoAdv) ? fmtInr(sp.net) : '&mdash;'}</b></td>` : ''}
                     </tr>
                   `;
                 }).join('')}
@@ -816,7 +875,7 @@
                   <td class="num"><b>${HR.N(r2(totalPaid))}</b></td>
                   <td class="num"><b>${HR.N(r2(totalOt))}h</b></td>
                   <td class="num"><b>${HR.N(totalFood)}d</b></td>
-                  ${showMoney ? `<td class="num"><b>${HR.N(ratedCount)}/${HR.N(totalMan)}</b></td><td class="num"><b>${fmtInr(totalBasic)}</b></td><td class="num"><b>${fmtInr(totalOtAmt)}</b></td><td class="num"><b>${fmtInr(totalGross)}</b></td><td class="num"><b>${fmtInr(totalAdv)}</b></td><td class="num"><b>${fmtInr(totalHoAdv)}</b></td><td class="num"><b${totalNet < 0 ? ' class="est-neg-txt"' : ''}>${fmtInr(totalNet)}</b></td>` : ''}
+                  ${showMoney ? `<td class="num"><b>${HR.N(ratedCount)}/${HR.N(totalMan)}</b></td><td class="num"><b>${fmtInr(totalBasic)}</b></td><td class="num"><b>${fmtInr(totalOtAmt)}</b></td><td class="num"><b>${fmtInr(totalGross)}</b></td><td class="num"><b>${fmtInr(totalPf)}</b></td><td class="num"><b>${fmtInr(totalPt)}</b></td><td class="num"><b>${fmtInr(totalAdv)}</b></td><td class="num"><b>${fmtInr(totalHoAdv)}</b></td><td class="num"><b${totalNet < 0 ? ' class="est-neg-txt"' : ''}>${fmtInr(totalNet)}</b></td>` : ''}
                 </tr>
               </tfoot>
             </table>

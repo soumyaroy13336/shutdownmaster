@@ -610,13 +610,13 @@
     return HR.employee360.getHoAdvance(emp.ep, emp.name, emp.uan, emp.mob);
   }
 
-  function calcEmpEst(present, otHrs, ra, ho) {
+  function calcEmpEst(present, otHrs, ra, ho, byMonth) {
     const rate = ra?.rate !== null && ra?.rate !== undefined ? Number(ra.rate) : 0;
     const supAdv = ra?.adv !== null && ra?.adv !== undefined ? Number(ra.adv) : 0;
     const hoAdv = Number(ho?.total) || 0;
     return HR.rateAdvance?.calcEstimate
-      ? HR.rateAdvance.calcEstimate(present, otHrs, rate, supAdv, hoAdv)
-      : HR.attDashboard.calcEst(present, otHrs, rate, supAdv, hoAdv);
+      ? HR.rateAdvance.calcEstimate(present, otHrs, rate, supAdv, hoAdv, byMonth)
+      : HR.attDashboard.calcEst(present, otHrs, rate, supAdv, hoAdv, byMonth);
   }
 
   function renderRateAdvChip() {
@@ -867,7 +867,7 @@
     out.hidden = false;
     const ra = getEmpRateAdv(emp);
     const ho = getEmpHoAdv(emp);
-    const est = calcEmpEst(emp.totalPresent, emp.totalOt, ra, ho);
+    const est = calcEmpEst(emp.totalPresent, emp.totalOt, ra, ho, emp.byMonth);
     const fmtInr = HR.rateAdvance?.fmtInr || ((n) => '₹' + Number(n || 0).toLocaleString('en-IN'));
     const hasMoney = !!(ra || ho.total > 0 || HR.rateAdvance?.hasData?.() || HR.employee360?.hasHoAdvanceData?.());
     const dupTip = ra?.isDuplicate ? HR.rateAdvance.buildDupTooltip(ra) : '';
@@ -910,7 +910,7 @@
                 <span>Sup. Adv</span><b>${est.supAdv > 0 ? fmtInr(est.supAdv) : '&mdash;'}</b>
               </div>
               ${(ho.total > 0 || HR.employee360?.hasHoAdvanceData?.()) ? `<div class="ac-kpi-pill ra-kpi-adv" title="${HR.E(`HO Advance from Profile 360: ${fmtInr(est.hoAdv)} (${ho.count} txn${ho.count === 1 ? '' : 's'})`)}"><span>HO Adv</span><b>${est.hoAdv > 0 ? fmtInr(est.hoAdv) : '&mdash;'}</b></div>` : ''}
-              ${(est.hasRate || est.totalAdv > 0) ? `<div class="ac-kpi-pill ra-kpi-est${est.netAmt < 0 ? ' is-neg' : ''}" title="Net Est. = Basic (${fmtInr(est.basicAmt)}) + OT (${fmtInr(est.otAmt)}) − Sup. Adv (${fmtInr(est.supAdv)}) − HO Adv (${fmtInr(est.hoAdv)})"><span>Net Est.</span><b>${fmtInr(est.netAmt)}</b></div>` : ''}
+              ${(est.hasRate || est.totalDed > 0) ? `<div class="ac-kpi-pill ra-kpi-est${est.netAmt < 0 ? ' is-neg' : ''}" title="Net Est. = Basic (${fmtInr(est.basicAmt)}) + OT (${fmtInr(est.otAmt)}) − PF (${fmtInr(est.pfAmt)}) − PT (${fmtInr(est.ptAmt)}) − Sup. Adv (${fmtInr(est.supAdv)}) − HO Adv (${fmtInr(est.hoAdv)})"><span>Net Est.</span><b>${fmtInr(est.netAmt)}</b></div>` : ''}
             ` : ''}
             <div class="ac-emp-actions no-print">
               <button type="button" class="bt o s" id="ac-export-xl" title="Export Excel">Excel</button>
@@ -983,7 +983,7 @@
     const wb = w.XLSX.utils.book_new();
     const ra = getEmpRateAdv(emp);
     const ho = getEmpHoAdv(emp);
-    const est = calcEmpEst(emp.totalPresent, emp.totalOt, ra, ho);
+    const est = calcEmpEst(emp.totalPresent, emp.totalOt, ra, ho, emp.byMonth);
     const hasMoney = !!(ra || ho.total > 0 || HR.rateAdvance?.hasData?.() || HR.employee360?.hasHoAdvanceData?.());
     const aoa = [
       ['Employee Attendance Calendar Report'],
@@ -991,9 +991,9 @@
       ['Designation', emp.desig, 'Supplier', emp.sup, 'DOJ', emp.doj],
       ['Fooding Days (P/H + F — Days Only)', emp.totalFooding || 0, 'P/H', emp.totalFoodPh || 0, 'F', emp.totalFoodF || 0],
       ...(hasMoney ? [
-        ['Salary Estimation Breakdown (12 hrs OT = 1 Present; Fooding excluded from amount)'],
-        ['Present', 'Daily Rate', 'Basic Amt (P×Rate)', 'OT Hrs', 'OT Days (÷12)', 'OT Rate/hr', 'OT Amt', 'Gross Amt', 'Supplier Adv', 'HO Adv', 'Net Est. Payable'],
-        [est.present, est.hasRate ? est.rate : '', est.hasRate ? est.basicAmt : '', est.otHrs, est.otDays, est.hasRate ? est.otRateHr : '', est.hasRate ? est.otAmt : '', est.hasRate ? est.grossAmt : '', est.supAdv, est.hoAdv, est.netAmt]
+        ['Salary Estimation Breakdown (12 hrs OT = 1 Present; PF 12% cap ₹25k/mo; PT ₹200 if Gross ≥ ₹12k/mo; Fooding excluded from amount)'],
+        ['Present', 'Daily Rate', 'Basic Amt (P×Rate)', 'OT Hrs', 'OT Days (÷12)', 'OT Rate/hr', 'OT Amt', 'Gross Amt', 'PF (12%)', 'PT (Prof. Tax)', 'Supplier Adv', 'HO Adv', 'Net Est. Payable'],
+        [est.present, est.hasRate ? est.rate : '', est.hasRate ? est.basicAmt : '', est.otHrs, est.otDays, est.hasRate ? est.otRateHr : '', est.hasRate ? est.otAmt : '', est.hasRate ? est.grossAmt : '', est.hasRate ? est.pfAmt : '', est.hasRate ? est.ptAmt : '', est.supAdv, est.hoAdv, est.netAmt]
       ] : []),
       []
     ];
@@ -1064,7 +1064,7 @@
           const hd = ['Sr', 'EP Number', 'UAN No', 'Name', 'Designation', 'Supplier', 'DOJ', 'Mobile'];
           for (let d = 1; d <= m.daysInMonth; d++) hd.push(String(d).padStart(2, '0'));
           hd.push('Present', 'W/Off', 'P/H', 'Leave', 'Absent', 'NH', 'Total Paid', 'OT Hrs', 'Fooding (Days)');
-          if (hasMoneyFb) hd.push('OT Days (÷12)', 'Daily Rate', 'OT Rate/hr', 'Basic Amt', 'OT Amt', 'Gross Amt', 'Supplier Adv', 'HO Adv', 'Net Payable');
+          if (hasMoneyFb) hd.push('OT Days (÷12)', 'Daily Rate', 'OT Rate/hr', 'Basic Amt', 'OT Amt', 'Gross Amt', 'PF (12%)', 'PT', 'Supplier Adv', 'HO Adv', 'Net Payable');
           hd.push('Remark');
           const aoa = [
             [`Attendance Register — ${m.monthName} ${m.year} | Supplier: ${supTitle}`],
@@ -1078,8 +1078,8 @@
             const empFood = (Number(s.ph) || 0) + (Number(emp.f) || 0);
             line.push(s.p || 0, s.wo || 0, s.ph || 0, s.lv || 0, s.ab || 0, s.nh || 0, s.paid || 0, s.ot || 0, empFood);
             if (hasMoneyFb) {
-              const est = calcEmpEst(s.p || 0, s.ot || 0, getEmpRateAdv(emp), getEmpHoAdv(emp));
-              line.push(est.otDays || '', est.hasRate ? est.rate : '', est.hasRate ? est.otRateHr : '', est.hasRate ? est.basicAmt : '', est.hasRate ? est.otAmt : '', est.hasRate ? est.grossAmt : '', est.supAdv || '', est.hoAdv || '', (est.hasRate || est.totalAdv > 0) ? est.netAmt : '');
+              const est = calcEmpEst(s.p || 0, s.ot || 0, getEmpRateAdv(emp), getEmpHoAdv(emp), { [m.monthKey || 'm']: emp });
+              line.push(est.otDays || '', est.hasRate ? est.rate : '', est.hasRate ? est.otRateHr : '', est.hasRate ? est.basicAmt : '', est.hasRate ? est.otAmt : '', est.hasRate ? est.grossAmt : '', est.hasRate ? est.pfAmt : '', est.hasRate ? est.ptAmt : '', est.supAdv || '', est.hoAdv || '', (est.hasRate || est.totalDed > 0) ? est.netAmt : '');
             }
             line.push(emp.rem || '');
             aoa.push(line);
@@ -1106,7 +1106,7 @@
         const fixedLeft = ['Sr', 'EP Number', 'UAN No', 'Name', 'Designation', 'Supplier', 'DOJ', 'Mobile'];
         const hasMoneyCols = !!HR.rateAdvance?.hasData?.() || !!HR.employee360?.hasHoAdvanceData?.();
         const fixedRight = hasMoneyCols
-          ? ['Present', 'W/Off', 'P/H', 'Leave', 'Absent', 'NH', 'Total Paid', 'OT Hrs', 'Fooding (Days)', 'OT Days (÷12)', 'Daily Rate', 'OT Rate/hr', 'Basic Amt', 'OT Amt', 'Gross Amt', 'Supplier Adv', 'HO Adv', 'Net Payable', 'Remark']
+          ? ['Present', 'W/Off', 'P/H', 'Leave', 'Absent', 'NH', 'Total Paid', 'OT Hrs', 'Fooding (Days)', 'OT Days (÷12)', 'Daily Rate', 'OT Rate/hr', 'Basic Amt', 'OT Amt', 'Gross Amt', 'PF (12%)', 'PT', 'Supplier Adv', 'HO Adv', 'Net Payable', 'Remark']
           : ['Present', 'W/Off', 'P/H', 'Leave', 'Absent', 'NH', 'Total Paid', 'OT Hrs', 'Fooding (Days)', 'Remark'];
         const totalCols = fixedLeft.length + m.daysInMonth + fixedRight.length;
 
@@ -1162,12 +1162,12 @@
         }
 
         // Data rows
-        const totals = { p: 0, wo: 0, ph: 0, lv: 0, ab: 0, nh: 0, paid: 0, ot: 0, f: 0, otDays: 0, basic: 0, otAmt: 0, gross: 0, adv: 0, hoAdv: 0, net: 0 };
+        const totals = { p: 0, wo: 0, ph: 0, lv: 0, ab: 0, nh: 0, paid: 0, ot: 0, f: 0, otDays: 0, basic: 0, otAmt: 0, gross: 0, pf: 0, pt: 0, adv: 0, hoAdv: 0, net: 0 };
         rows.forEach((emp, idx) => {
           const s = emp.sum || {};
           const ra = hasMoneyCols ? getEmpRateAdv(emp) : null;
           const ho = hasMoneyCols ? getEmpHoAdv(emp) : { total: 0, count: 0 };
-          const est = hasMoneyCols ? calcEmpEst(s.p || 0, s.ot || 0, ra, ho) : null;
+          const est = hasMoneyCols ? calcEmpEst(s.p || 0, s.ot || 0, ra, ho, { [m.monthKey || 'm']: emp }) : null;
           const empFood = (Number(s.ph) || 0) + (Number(emp.f) || 0);
           totals.p += Number(s.p) || 0;
           totals.wo += Number(s.wo) || 0;
@@ -1183,6 +1183,8 @@
             totals.basic += est.basicAmt;
             totals.otAmt += est.otAmt;
             totals.gross += est.grossAmt;
+            totals.pf += est.pfAmt;
+            totals.pt += est.ptAmt;
             totals.adv += est.supAdv;
             totals.hoAdv += est.hoAdv;
             totals.net += est.netAmt;
@@ -1199,9 +1201,11 @@
               est.hasRate ? est.basicAmt : '',
               est.hasRate ? est.otAmt : '',
               est.hasRate ? est.grossAmt : '',
+              est.hasRate ? est.pfAmt : '',
+              est.hasRate ? est.ptAmt : '',
               est.supAdv || '',
               est.hoAdv || '',
-              (est.hasRate || est.totalAdv > 0) ? est.netAmt : ''
+              (est.hasRate || est.totalDed > 0) ? est.netAmt : ''
             );
           }
           vals.push(emp.rem || (ra?.remarks || ''));
@@ -1249,7 +1253,7 @@
         const totArr = ['', '', '', `TOTAL (${rows.length} Employees)`, '', '', '', ''];
         for (let d = 1; d <= m.daysInMonth; d++) totArr.push('');
         totArr.push(totals.p, totals.wo, totals.ph, totals.lv, totals.ab, totals.nh, totals.paid, totals.ot, totals.f);
-        if (hasMoneyCols) totArr.push(Math.round(totals.otDays * 100) / 100, '', '', totals.basic, totals.otAmt, totals.gross, totals.adv, totals.hoAdv, totals.net);
+        if (hasMoneyCols) totArr.push(Math.round(totals.otDays * 100) / 100, '', '', totals.basic, totals.otAmt, totals.gross, totals.pf, totals.pt, totals.adv, totals.hoAdv, totals.net);
         totArr.push('');
         const tRow = ws.addRow(totArr);
         tRow.height = 22;
@@ -1266,7 +1270,7 @@
         widths.forEach((wd, i) => { ws.getColumn(i + 1).width = wd; });
         for (let d = 1; d <= m.daysInMonth; d++) ws.getColumn(fixedLeft.length + d).width = 5.4;
         const rightWidths = hasMoneyCols
-          ? [8, 7, 6.5, 7, 7, 6, 9.5, 8, 11, 10, 10, 10, 12, 11, 12, 12, 11, 13, 18]
+          ? [8, 7, 6.5, 7, 7, 6, 9.5, 8, 11, 10, 10, 10, 12, 11, 12, 10.5, 8.5, 12, 11, 13, 18]
           : [8, 7, 6.5, 7, 7, 6, 9.5, 8, 11, 18];
         rightWidths.forEach((wd, i) => {
           ws.getColumn(fixedLeft.length + m.daysInMonth + i + 1).width = wd;
@@ -1327,7 +1331,7 @@
           hd.push(`${sm} P`, `${sm} OT`, `${sm} Food(d)`);
         });
         hd.push('Total Present', 'Total Paid', 'Total OT Hrs', 'Total Fooding (Days)');
-        if (hasMoneySum) hd.push('OT Days (÷12)', 'Daily Rate', 'OT Rate/hr', 'Basic Amt', 'OT Amt', 'Gross Amt', 'Supplier Adv', 'HO Adv', 'Net Payable');
+        if (hasMoneySum) hd.push('OT Days (÷12)', 'Daily Rate', 'OT Rate/hr', 'Basic Amt', 'OT Amt', 'Gross Amt', 'PF (12%)', 'PT', 'Supplier Adv', 'HO Adv', 'Net Payable');
         ws.addRow([`Combined Attendance Summary   |   Supplier: ${supTitle}`]);
         ws.mergeCells(1, 1, 1, hd.length);
         const tc = ws.getCell(1, 1);
@@ -1335,7 +1339,7 @@
         tc.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F3A5F' } };
         tc.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
         ws.getRow(1).height = 28;
-        ws.addRow([`Months: ${datasets.map((d) => `${d.m.monthName} ${d.m.year}`).join(', ')}   |   Employees: ${sumList.length}   |   12 hrs OT = 1 Present   |   Fooding: Days only (no amount)   |   Generated: ${new Date().toLocaleDateString('en-GB')}`]);
+        ws.addRow([`Months: ${datasets.map((d) => `${d.m.monthName} ${d.m.year}`).join(', ')}   |   Employees: ${sumList.length}   |   12 hrs OT = 1 Present   |   PF 12% (cap ₹25k/mo) · PT ₹200 (Gross ≥ ₹12k/mo)   |   Fooding: Days only   |   Generated: ${new Date().toLocaleDateString('en-GB')}`]);
         ws.mergeCells(2, 1, 2, hd.length);
         ws.getCell(2, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
         ws.getCell(2, 1).font = { italic: true, size: 9.5, color: { argb: 'FF334155' } };
@@ -1350,7 +1354,7 @@
           c.border = allBorder;
         });
 
-        let sumOtDays = 0, sumBasic = 0, sumOtAmt = 0, sumGross = 0, sumAdv = 0, sumHoAdv = 0, sumNet = 0;
+        let sumOtDays = 0, sumBasic = 0, sumOtAmt = 0, sumGross = 0, sumPf = 0, sumPt = 0, sumAdv = 0, sumHoAdv = 0, sumNet = 0;
         sumList.forEach((en, idx) => {
           const vals = [idx + 1, en.ep, en.uan, en.name, en.desig, en.sup, en.mob];
           datasets.forEach(({ mk }) => {
@@ -1360,11 +1364,13 @@
           });
           vals.push(en.totP, en.totPaid, en.totOt, en.totF);
           if (hasMoneySum) {
-            const est = calcEmpEst(en.totP, en.totOt, getEmpRateAdv(en), getEmpHoAdv(en));
+            const est = calcEmpEst(en.totP, en.totOt, getEmpRateAdv(en), getEmpHoAdv(en), en.byM);
             sumOtDays += est.otDays;
             sumBasic += est.basicAmt;
             sumOtAmt += est.otAmt;
             sumGross += est.grossAmt;
+            sumPf += est.pfAmt;
+            sumPt += est.ptAmt;
             sumAdv += est.supAdv;
             sumHoAdv += est.hoAdv;
             sumNet += est.netAmt;
@@ -1375,9 +1381,11 @@
               est.hasRate ? est.basicAmt : '',
               est.hasRate ? est.otAmt : '',
               est.hasRate ? est.grossAmt : '',
+              est.hasRate ? est.pfAmt : '',
+              est.hasRate ? est.ptAmt : '',
               est.supAdv || '',
               est.hoAdv || '',
-              (est.hasRate || est.totalAdv > 0) ? est.netAmt : ''
+              (est.hasRate || est.totalDed > 0) ? est.netAmt : ''
             );
           }
           const r = ws.addRow(vals);
@@ -1408,7 +1416,7 @@
           sumList.reduce((s, e) => s + e.totF, 0)
         );
         if (hasMoneySum) {
-          totVals.push(Math.round(sumOtDays * 100) / 100, '', '', sumBasic, sumOtAmt, sumGross, sumAdv, sumHoAdv, sumNet);
+          totVals.push(Math.round(sumOtDays * 100) / 100, '', '', sumBasic, sumOtAmt, sumGross, sumPf, sumPt, sumAdv, sumHoAdv, sumNet);
         }
         const tr = ws.addRow(totVals);
         tr.height = 22;

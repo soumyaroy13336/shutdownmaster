@@ -577,13 +577,13 @@
     return HR.employee360.getHoAdvance(emp.ep, emp.name, emp.uan, emp.mob);
   }
 
-  function calcEmpEst(present, otHrs, ra, ho) {
+  function calcEmpEst(present, otHrs, ra, ho, byMonth) {
     const rate = ra?.rate !== null && ra?.rate !== undefined ? Number(ra.rate) : 0;
     const supAdv = ra?.adv !== null && ra?.adv !== undefined ? Number(ra.adv) : 0;
     const hoAdv = Number(ho?.total) || 0;
     return HR.rateAdvance?.calcEstimate
-      ? HR.rateAdvance.calcEstimate(present, otHrs, rate, supAdv, hoAdv)
-      : HR.attDashboard.calcEst(present, otHrs, rate, supAdv, hoAdv);
+      ? HR.rateAdvance.calcEstimate(present, otHrs, rate, supAdv, hoAdv, byMonth)
+      : HR.attDashboard.calcEst(present, otHrs, rate, supAdv, hoAdv, byMonth);
   }
 
   function renderRateAdvChip() {
@@ -1178,7 +1178,7 @@
     const empEdits = getEmpTotalEdits(emp.key);
     const ra = getEmpRateAdv(emp);
     const ho = getEmpHoAdv(emp);
-    const est = calcEmpEst(emp.totalPresent, emp.totalOt, ra, ho);
+    const est = calcEmpEst(emp.totalPresent, emp.totalOt, ra, ho, emp.byMonth);
     const fmtInr = HR.rateAdvance?.fmtInr || ((n) => '₹' + Number(n || 0).toLocaleString('en-IN'));
     const hasMoney = !!(ra || ho.total > 0 || HR.rateAdvance?.hasData?.() || HR.employee360?.hasHoAdvanceData?.());
     const dupTip = ra?.isDuplicate ? HR.rateAdvance.buildDupTooltip(ra) : '';
@@ -1221,7 +1221,7 @@
                 <span>Sup. Adv</span><b>${est.supAdv > 0 ? fmtInr(est.supAdv) : '&mdash;'}</b>
               </div>
               ${(ho.total > 0 || HR.employee360?.hasHoAdvanceData?.()) ? `<div class="ac-kpi-pill ra-kpi-adv" title="${HR.E(`HO Advance from Profile 360: ${fmtInr(est.hoAdv)} (${ho.count} txn${ho.count === 1 ? '' : 's'})`)}"><span>HO Adv</span><b>${est.hoAdv > 0 ? fmtInr(est.hoAdv) : '&mdash;'}</b></div>` : ''}
-              ${(est.hasRate || est.totalAdv > 0) ? `<div class="ac-kpi-pill ra-kpi-est${est.netAmt < 0 ? ' is-neg' : ''}" title="Net Est. = Basic (${fmtInr(est.basicAmt)}) + OT (${fmtInr(est.otAmt)}) − Sup. Adv (${fmtInr(est.supAdv)}) − HO Adv (${fmtInr(est.hoAdv)})"><span>Net Est.</span><b>${fmtInr(est.netAmt)}</b></div>` : ''}
+              ${(est.hasRate || est.totalDed > 0) ? `<div class="ac-kpi-pill ra-kpi-est${est.netAmt < 0 ? ' is-neg' : ''}" title="Net Est. = Basic (${fmtInr(est.basicAmt)}) + OT (${fmtInr(est.otAmt)}) − PF (${fmtInr(est.pfAmt)}) − PT (${fmtInr(est.ptAmt)}) − Sup. Adv (${fmtInr(est.supAdv)}) − HO Adv (${fmtInr(est.hoAdv)})"><span>Net Est.</span><b>${fmtInr(est.netAmt)}</b></div>` : ''}
             ` : ''}
             ${empEdits ? `<div class="ac-kpi-pill ar-kpi-ed"><span>Edited</span><b>${empEdits}</b></div>` : ''}
             <div class="ac-emp-actions no-print">
