@@ -64,45 +64,47 @@
     };
 
     const kpis = [
-      ['Employees', HR.N(R.length), activeOnly ? 'Active pool' : `${HR.N(exited)} exited in sheet`, ''],
-      ['Suppliers', HR.N(sel.value === '*' ? Gmap.size : 1), D.fw >= 0 ? `${HR.N(woCount)} work orders` : '', ''],
-      ['Gate pass valid', g < 0 ? '-' : HR.N(R.length - pend.length), g < 0 ? '' : `${pc(R.length - pend.length)}% cleared`, ''],
-      ['Gate pass pending', g < 0 ? '-' : HR.N(pend.length), pend.length ? 'Needs follow-up' : 'All cleared', pend.length ? 'warn' : ''],
-      ['With doc gaps', HR.N(gaps), 'Missing KYC / Bank / WO', gaps ? 'err' : '']
+      ['Total', HR.N(R.length), activeOnly ? 'Active' : `${HR.N(exited)} left`, ''],
+      ['Suppliers', HR.N(sel.value === '*' ? Gmap.size : 1), D.fw >= 0 ? `${HR.N(woCount)} WOs` : '', ''],
+      ['GP Valid', g < 0 ? '-' : HR.N(R.length - pend.length), g < 0 ? '' : `${pc(R.length - pend.length)}%`, 'ok'],
+      ['GP Pending', g < 0 ? '-' : HR.N(pend.length), pend.length ? 'Action' : 'Clear', pend.length ? 'warn' : ''],
+      ['Doc Gaps', HR.N(gaps), 'KYC / Bank', gaps ? 'err' : '']
     ];
     $('#hk').innerHTML = kpis.map(([lbl, val, sub, cls]) =>
       `<div class="k ${cls}"><b>${val}</b><span>${lbl}</span>${sub ? `<small>${sub}</small>` : ''}</div>`
     ).join('');
     $('#hk').hidden = false;
 
-    const bar = (l, v, w) => `<div class="br"><div><span>${HR.E(l)}</span><span>${HR.E(v)}</span></div><i><b style="width:${Math.max(0, Math.min(100, w))}%"></b></i></div>`;
-    const card = (t, h) => `<section class="cd" style="margin:0"><h3>${t}</h3>${h}</section>`;
-    const topList = (colIdx, normalizeFn) => {
-      if (colIdx < 0) return '<p class="mu">Column not found.</p>';
+    const bar = (l, v, w, tone) =>
+      `<div class="br ${tone || ''}"><div><span class="br-l" title="${HR.E(l)}">${HR.E(l)}</span><span class="br-v">${HR.E(v)}</span></div><i><b style="width:${Math.max(w > 0 ? 4 : 0, Math.min(100, w))}%"></b></i></div>`;
+    const card = (t, h, cls) => `<section class="cd an-card ${cls || ''}"><h3>${t}</h3>${h}</section>`;
+    const topList = (colIdx, normalizeFn, tone) => {
+      if (colIdx < 0) return '<p class="mu">N/A</p>';
       const m = new Map();
       R.forEach((r) => {
         const k = normalizeFn ? normalizeFn(r[colIdx]) : (HR.key(r[colIdx]) || '(Blank)');
         m.set(k, (m.get(k) || 0) + 1);
       });
-      const a = [...m].sort((x, y) => y[1] - x[1]).slice(0, 7);
-      if (!a.length) return '<p class="mu">No records.</p>';
-      return a.map(([k, n]) => bar(k, HR.N(n), (n / a[0][1]) * 100)).join('');
+      const a = [...m].sort((x, y) => y[1] - x[1]).slice(0, 5);
+      if (!a.length) return '<p class="mu">No data</p>';
+      return a.map(([k, n]) => bar(k, HR.N(n), (n / a[0][1]) * 100, tone)).join('');
     };
 
     const pValid = pc(R.length - pend.length);
-    const woCard = D.fw >= 0 ? card('Top work orders', topList(D.fw, (v) => String(v ?? '').trim() || '(No WO)')) : '';
-    const bkCard = D.bn >= 0 ? card('Top bank networks', topList(D.bn)) : '';
+    const woCard = D.fw >= 0 ? card('Work Orders', topList(D.fw, (v) => String(v ?? '').trim() || '(No WO)', 'tone-cyan')) : '';
+    const bkCard = D.bn >= 0 ? card('Top Banks', topList(D.bn, null, 'tone-violet')) : '';
 
     $('#ang').innerHTML =
-      card('Gate pass clearance', g < 0
-        ? '<p class="mu">No gate pass column found.</p>'
-        : `<div class="dn" style="background:conic-gradient(var(--ok) ${pValid}%, var(--ac) 0)"><span>${pValid}%</span></div><p class="mu" style="text-align:center">${HR.N(R.length - pend.length)} valid &middot; ${HR.N(pend.length)} pending</p>`) +
-      card('Document completeness', checks.map((f) => {
+      card('Gate Pass', g < 0
+        ? '<p class="mu">No column</p>'
+        : `<div class="an-gp-wrap"><div class="dn" style="background:conic-gradient(#10b981 ${pValid}%, #4349F5 0)"><span>${pValid}%</span></div><div class="an-gp-pills"><span class="an-pill ok"><b>${HR.N(R.length - pend.length)}</b> Valid</span><span class="an-pill wn"><b>${HR.N(pend.length)}</b> Pend</span></div></div>`, 'an-card-gp') +
+      card('Documents', checks.map((f) => {
         const v = pc(R.filter((r) => has(r, f[1])).length);
-        return bar(f[0], v + '%', v);
+        const tone = v >= 95 ? 'tone-mint' : v >= 80 ? 'tone-blue' : 'tone-amber';
+        return bar(f[0], v + '%', v, tone);
       }).join('')) +
-      card('Top trades (normalized)', topList(D.tc, HR.normalizeTrade)) +
-      card('Top suppliers', topList(D.sc)) +
+      card('Top Trades', topList(D.tc, HR.normalizeTrade, 'tone-blue')) +
+      card('Top Suppliers', topList(D.sc, null, 'tone-amber')) +
       woCard +
       bkCard;
 
