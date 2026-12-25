@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/styles.css?v=9.0">
+<link rel="stylesheet" href="css/styles.css?v=10.0">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -285,7 +285,7 @@
       <!-- ANALYZER / SUMMARY / EXPORTS -->
       <div class="view" id="v-an" hidden>
         <section class="cd" id="sel" aria-labelledby="h2s">
-          <div class="sh"><span class="no">2</span><div><h2 id="h2s">Choose suppliers and columns</h2><p class="sub">Tick the suppliers and columns to include in the summary, trade pivot, work order summary and report packs.</p></div></div>
+          <div class="sh"><span class="no">2</span><div><h2 id="h2s">Suppliers &amp; Columns</h2><p class="sub">Pick rows &amp; fields</p></div></div>
           <div class="tb">
             <label for="sc"><strong>Supplier column</strong></label>
             <select id="sc"></select>
@@ -331,7 +331,7 @@
         </section>
 
         <section class="cd" id="dls" hidden aria-labelledby="h4d">
-          <div class="sh"><span class="no"><svg class="i"><use href="#i-up"/></svg></span><div><h2 id="h4d">Download reports</h2><p class="sub">Landscape PDFs automatically scale columns to page width and repeat headers on every page.</p></div></div>
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-up"/></svg></span><div><h2 id="h4d">Downloads</h2><p class="sub">Auto-scaled Excel &amp; PDF</p></div></div>
           <div class="dg">
             <div class="dc"><span class="ic x"><svg class="i"><use href="#i-tb"/></svg></span><h3>Combined report</h3><p>All selected suppliers and columns in one Excel workbook or one PDF sorted by supplier.</p><div class="row"><button class="bt" id="bx" type="button">Excel (.xlsx)</button><button class="bt o" id="bp" type="button">PDF (landscape)</button></div></div>
             <div class="dc"><span class="ic z"><svg class="i"><use href="#i-zp"/></svg></span><h3>Supplier-wise ZIP</h3><p>Individual Excel + PDF packs for every selected supplier bundled into one ZIP archive.</p><div class="row"><button class="bt" id="bz" type="button">Supplier ZIP (Excel + PDF)</button></div></div>
@@ -344,7 +344,7 @@
       <!-- FARMATE & CUSTOM REPORT STUDIO -->
       <div class="view" id="v-fm" hidden>
         <section class="cd">
-          <div class="sh"><span class="no"><svg class="i"><use href="#i-sp"/></svg></span><div><h2>FARMATE &amp; Custom Report Studio</h2><p class="sub">Generate exact <code>FARMATE</code> gate pass lists, Work Order rosters, Bank payout sheets or custom extracts with column ordering &amp; masking.</p></div></div>
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-sp"/></svg></span><div><h2>FARMATE Studio</h2><p class="sub">Presets &amp; custom packs</p></div></div>
           <div class="g4">
             <label class="fl">Format preset
               <select id="fm-preset">
@@ -375,7 +375,7 @@
             </div>
             <div class="pn">
               <div class="tb"><strong>Export Extract</strong><span class="mu" id="fm-cnt"></span></div>
-              <p class="sub" style="margin-bottom:14px">Use presets for instant site submissions (<code>EP NO</code>, <code>Emp Name</code>, <code>Aadhar No</code>, <code>DESIGNATION</code>, <code>SUPPLIER</code>) or customize column order with ↑/↓ arrows.</p>
+              <p class="sub" style="margin-bottom:14px">Pick a preset or toggle columns</p>
               <div class="row">
                 <button class="bt" id="fm-xl" type="button">Excel (.xlsx)</button>
                 <button class="bt o" id="fm-pdf" type="button">PDF (landscape)</button>
@@ -392,7 +392,7 @@
       <!-- FOODING SHEET -->
       <div class="view" id="v-fd" hidden>
         <section class="cd" id="fd" aria-labelledby="h5f">
-          <div class="sh"><span class="no"><svg class="i"><use href="#i-fl"/></svg></span><div><h2 id="h5f">Fooding sheet (month-wise)</h2><p class="sub">Create the monthly fooding sheet: Sr. No., Ep Number, Emp Name, Designation, day columns 1..N, Total and Remark. Handles mixed M/D/YYYY &amp; DD-MM-YYYY DOJ formats.</p></div></div>
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-fl"/></svg></span><div><h2 id="h5f">Fooding Sheet</h2><p class="sub">Monthly day-grid &amp; counts</p></div></div>
           <div class="g3"><label class="fl">Supplier<select id="fs"></select></label><label class="fl">Month<input type="month" id="fd-m"></label><label class="fl">Cost per meal / day (INR)<input type="number" id="f-rate" min="0" step="5" value="0"></label></div>
           <div class="tb" style="margin-top:14px">
             <label class="ck"><input type="checkbox" id="fj" checked>Only employees who joined on or before month end</label>
@@ -436,7 +436,7 @@
       <!-- EMPLOYEE DIRECTORY -->
       <div class="view" id="v-dir" hidden>
         <section class="cd">
-          <div class="sh"><span class="no"><svg class="i"><use href="#i-us"/></svg></span><div><h2>Employee Directory 360&deg;</h2><p class="sub">Filter by supplier, work order, designation, gate pass or quality flags. Click any employee row to open the 360&deg; profile drawer.</p></div></div>
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-us"/></svg></span><div><h2>Directory 360&deg;</h2><p class="sub">Filter &amp; click any profile</p></div></div>
           <div class="g4">
             <label class="fl">Search<input type="search" id="dq" placeholder="Name, EP, Aadhaar, Contact, A/C"></label>
             <label class="fl">Supplier<select id="dir-sup"></select></label>
@@ -464,7 +464,7 @@
       <!-- JOINING & GATE PASS -->
       <div class="view" id="v-jn" hidden>
         <section class="cd">
-          <div class="sh"><span class="no"><svg class="i"><use href="#i-us"/></svg></span><div><h2>New Joining and Gate Pass</h2><p class="sub">Complete onboarding form with Aadhaar duplicate cross-check against both Joining Register and Master Sheet, document checklist &amp; gate pass expiry tracker.</p></div></div>
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-us"/></svg></span><div><h2>Joining &amp; Gate Pass</h2><p class="sub">Onboarding + Aadhaar check</p></div></div>
           <div id="jnf"></div>
           <div class="bar"><span class="ms" id="m14" style="margin:0" role="status"></span><span class="row"><button class="bt" id="jns" type="button">Save record</button><button class="bt gold" id="jns-sync" type="button">Save &amp; Sync to Workforce</button><button class="bt o" id="jnp" type="button">Joining form (PDF)</button><button class="bt g" id="jnn" type="button">Clear form</button></span></div>
         </section>
@@ -682,7 +682,7 @@
       <!-- MONTHLY PAYROLL -->
       <div class="view" id="v-py" hidden>
         <section class="cd">
-          <div class="sh"><span class="no"><svg class="i"><use href="#i-rs"/></svg></span><div><h2>Monthly Payroll</h2><p class="sub">Paid days &amp; OT pull directly from Attendance Register (P = 1, HD = 0.5). Export Salary Register, Bank Advice, or Bulk Supplier Payslip ZIP.</p></div></div>
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-rs"/></svg></span><div><h2>Monthly Payroll</h2><p class="sub">Synced from Attendance Register</p></div></div>
           <div class="g4" id="pys">
             <label class="fl">Supplier<select id="pyv"></select></label>
             <label class="fl">Month<input type="month" id="pym"></label>
@@ -738,7 +738,7 @@
       <!-- STATUTORY PAYROLL REGISTER -->
       <div class="view" id="v-reg" hidden>
         <section class="cd">
-          <div class="sh"><span class="no"><svg class="i"><use href="#i-tb"/></svg></span><div><h2>Statutory Payroll Register</h2><p class="sub">Complete wage &amp; statutory register showing Employee &amp; Employer PF (12% + 12%: EPF 3.67% / EPS 8.33%), Employee &amp; Employer ESIC (0.75% + 3.25%), Net Pay and Employer CTC.</p></div></div>
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-tb"/></svg></span><div><h2>Payroll Register</h2><p class="sub">PF, ESIC, PT &amp; wages</p></div></div>
           <div class="g2">
             <label class="fl">Supplier<select id="reg-sup"></select></label>
             <label class="fl">Month (synced with Monthly Payroll)<input type="month" id="reg-m"></label>
@@ -791,7 +791,7 @@
       <!-- PAYSLIP GENERATOR -->
       <div class="view" id="v-ps" hidden>
         <section class="cd">
-          <div class="sh"><span class="no"><svg class="i"><use href="#i-cc"/></svg></span><div><h2>Payslip Generator</h2><p class="sub">Official company payslip format with live paper preview, master/payroll sync and PIN-protected PDF download.</p></div></div>
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-cc"/></svg></span><div><h2>Payslip Generator</h2><p class="sub">Live preview &amp; ZIP export</p></div></div>
           <h3 style="margin-top:0">1. Employee details &amp; calculation mode</h3>
           <div class="g4">
             <label class="fl">Calculation Mode
@@ -858,7 +858,7 @@
       <!-- MANPOWER PLANNING -->
       <div class="view" id="v-pl" hidden>
         <section class="cd">
-          <div class="sh"><span class="no"><svg class="i"><use href="#i-cal"/></svg></span><div><h2>Shift-Wise Manpower Planning &amp; Shortage Board</h2><p class="sub">Track Required vs Rostered vs Valid Gate Pass vs Present Today per Trade &amp; Shift. Shortages are never cancelled by surplus in another trade.</p></div></div>
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-cal"/></svg></span><div><h2>Manpower Planning</h2><p class="sub">Req vs Roster vs GP vs Live</p></div></div>
           <div class="g4" style="margin-bottom:12px">
             <label class="fl">Work Order Filter<select id="pl-wo"></select></label>
             <label class="fl">Date (Presence Check)<input type="date" id="pl-date"></label>
@@ -883,7 +883,7 @@
       <!-- BUDGET ESTIMATOR -->
       <div class="view" id="v-bu" hidden>
         <section class="cd">
-          <div class="sh"><span class="no"><svg class="i"><use href="#i-rs"/></svg></span><div><h2>Manpower Budget Estimator</h2><p class="sub">Estimate shutdown manpower cost with daily rate, fooding add-on, OT factor and contractor margin/GST (rates auto-saved locally).</p></div></div>
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-rs"/></svg></span><div><h2>Budget Estimator</h2><p class="sub">Rate, OT, food &amp; GST</p></div></div>
           <div class="g4">
             <label class="fl">Days in plan<input type="number" id="nbd" value="30" min="1"></label>
             <label class="fl">Fooding / Add-on / day (INR)<input type="number" id="nba" value="0" min="0"></label>
@@ -916,7 +916,7 @@
       <!-- COMPLIANCE TRACKER -->
       <div class="view" id="v-cp" hidden>
         <section class="cd">
-          <div class="sh"><span class="no"><svg class="i"><use href="#i-cl"/></svg></span><div><h2>Onboarding and Compliance Tracker</h2><p class="sub">Completeness of Aadhaar, UAN, contact, bank, gate pass and work order details across every supplier.</p></div></div>
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-cl"/></svg></span><div><h2>Compliance</h2><p class="sub">KYC, Bank, GP &amp; WO</p></div></div>
           <div class="pn" style="margin-bottom:14px">
             <div class="tb">
               <strong>1. Choose suppliers</strong>
@@ -967,14 +967,14 @@
       <!-- BANK CHECK & AUDIT -->
       <div class="view" id="v-bk" hidden>
         <section class="cd" id="bk" aria-labelledby="h6b">
-          <div class="sh"><span class="no"><svg class="i"><use href="#i-sh"/></svg></span><div><h2 id="h6b">Bank account details check</h2><p class="sub">Validate account number and 11-character IFSC format, resolve bank name (including Gramin &amp; Payments banks) and match against your sheet.</p></div></div>
+          <div class="sh"><span class="no"><svg class="i"><use href="#i-sh"/></svg></span><div><h2 id="h6b">Bank Check</h2><p class="sub">Account &amp; IFSC validator</p></div></div>
           <div class="g2"><label class="fl">Bank account number<input type="text" id="ba" inputmode="numeric" autocomplete="off" placeholder="e.g. 123456789012"></label><label class="fl">IFSC code<input type="text" id="bi" autocomplete="off" maxlength="14" placeholder="e.g. SBIN0001234" style="text-transform:uppercase"></label></div>
           <div class="tb" style="margin-top:14px"><button class="bt" id="bc" type="button">Check details</button></div>
           <p class="nt"><b>Note:</b> Browser check validates IFSC structure, sponsor/bank prefix, account digits and cross-checks your uploaded sheet. Live beneficiary penny-drop requires a bank API.</p>
           <div id="bo" aria-live="polite"></div>
 
           <h3 id="audh" style="margin-top:26px">Audit the whole sheet (9 checks)</h3>
-          <p class="sub">Scan every record for missing/malformed accounts, invalid IFSCs, bank-IFSC mismatches, shared accounts and name mismatches.</p>
+          <p class="sub">Audit missing, invalid &amp; duplicate accounts</p>
           <div class="tb" style="margin-top:12px">
             <button class="bt o" id="ar" type="button">Run bank details audit</button>
             <button class="bt" id="ad" type="button" hidden>Download audit (Excel)</button>
@@ -1042,14 +1042,14 @@
             <span class="no"><svg class="i"><use href="#i-sh"/></svg></span>
             <div style="flex:1">
               <h2>UAN &amp; Aadhar Directory</h2>
-              <p class="sub">Password-protected Aadhar &harr; UAN directory. Unlock to search records, upload Excel/CSV/PDF files, view history &amp; export.</p>
+              <p class="sub">Protected Aadhaar &harr; UAN lookup</p>
             </div>
             <button class="bt g s" id="uan-lk" type="button" hidden>Lock Directory</button>
           </div>
 
           <div class="pn uan-gate" id="uan-lp">
             <strong id="uan-lp-title">UAN Directory is Password Protected</strong>
-            <p class="sub" id="uan-lp-desc" style="margin:4px 0 10px">Enter the password to access Search, Local Import, Upload History, and Excel Export.</p>
+            <p class="sub" id="uan-lp-desc" style="margin:3px 0 8px">Unlock directory</p>
             <div class="row">
               <input id="uan-pw" type="password" placeholder="Enter directory password" autocomplete="off" style="flex:1;min-width:200px">
               <button id="uan-go" class="bt" type="button">Unlock</button>
@@ -1106,7 +1106,7 @@
             <span class="no"><svg class="i"><use href="#i-cc"/></svg></span>
             <div style="flex:1">
               <h2>Account QR &amp; Bank Audit</h2>
-              <p class="sub">UPI Account Verification QR Generator (Single &amp; Bulk Excel/CSV/PDF/Screenshot OCR with in-cell QR Excel) &amp; Master Sheet Bank Auditor.</p>
+              <p class="sub">Single &amp; bulk UPI verification QR</p>
             </div>
           </div>
 
@@ -1127,7 +1127,7 @@
                 <div class="tb" style="justify-content:space-between;margin-bottom:10px">
                   <div>
                     <strong style="display:block">Account Details</strong>
-                    <span class="sub">Enter EP Number (from Master Sheet) or Account Number &amp; IFSC to generate an instant UPI verification QR.</span>
+                    <span class="sub">Enter EP No or Account &amp; IFSC</span>
                   </div>
                   <div class="row" style="gap:6px">
                     <button id="qa-ep-clear" class="bt g s" type="button">Clear</button>
@@ -1326,7 +1326,7 @@
       </div>
       <p class="ms" id="cfg-pw-msg" role="status" style="margin-top:4px"></p>
       <hr style="border:0;border-top:1px solid var(--ln);margin:12px 0">
-      <p class="sub" style="margin-bottom:12px">Customize the optional company name and address shown on PDF reports and joining forms (left blank by default).</p>
+      <p class="sub" style="margin-bottom:8px">Optional PDF header details</p>
       <label class="fl" style="margin-bottom:10px">Company Name<input type="text" id="cfg-co-n" placeholder="Enter company name (optional)"></label>
       <label class="fl" style="margin-bottom:14px">Registered Address<textarea id="cfg-co-a" rows="3" placeholder="Enter registered address (optional)"></textarea></label>
       <div class="row" style="margin-bottom:18px">
@@ -1335,7 +1335,7 @@
       </div>
       <hr style="border:0;border-top:1px solid var(--ln);margin:14px 0">
       <h3 style="margin-top:6px">Full Browser Workspace Backup (v2)</h3>
-      <p class="sub" style="margin-bottom:10px">Export Attendance, Field Drafts, Payroll rates/locks/batches, Joining, Supplier Accounts, Room Rent, Cash Book, Plans, Budgets &amp; Audit Log into one portable <code>.json</code>.</p>
+      <p class="sub" style="margin-bottom:8px">Portable <code>.json</code> workspace backup</p>
       <div class="g2" style="margin-bottom:10px">
         <label class="ck"><input type="checkbox" id="cfg-inc-master" checked> Include loaded Master Sheet inside backup (for new device)</label>
         <label class="fl">Optional Encryption Passphrase (AES-256-GCM)<input type="password" id="cfg-bak-pass" autocomplete="off" placeholder="Leave blank for unencrypted JSON"></label>
@@ -1488,7 +1488,7 @@
       <button class="ib" id="pin-close" type="button" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
     </div>
     <div class="modal-bd">
-      <p class="sub" style="margin-bottom:12px">Enter your Payslip Download PIN to generate and download individual PDFs packed into a supplier-wise ZIP.</p>
+      <p class="sub" style="margin-bottom:8px">Enter PIN to export payslip ZIP</p>
       <label class="fl" style="margin-bottom:10px">Payslip PIN
         <input type="password" id="pin-modal-input" autocomplete="off" placeholder="Enter PIN">
       </label>
@@ -1510,7 +1510,7 @@
       <button class="ib" id="lock-close" type="button" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
     </div>
     <div class="modal-bd">
-      <p class="sub" id="lock-sub" style="margin-bottom:12px">Reopening a locked month creates a new Revision number and logs your reason in the Audit Trail.</p>
+      <p class="sub" id="lock-sub" style="margin-bottom:8px">Creates a new revision in Audit Trail</p>
       <label class="fl" style="margin-bottom:10px">Correction Reason (Required)<input type="text" id="lock-reason" autocomplete="off" placeholder="e.g. Verified OT hours or arrear day adjustment"></label>
       <p class="ms" id="lock-msg" role="status"></p>
       <div class="row" style="margin-top:12px;justify-content:flex-end">
@@ -2055,6 +2055,6 @@
 <script src="js/modules/uan.js?v=1.1" defer></script>
 <script src="js/modules/qr-audit.js" defer></script>
 <script src="js/modules/att-calendar.js?v=6.0" defer></script>
-<script src="js/app.js?v=6.1" defer></script>
+<script src="js/app.js?v=6.3" defer></script>
 </body>
 </html>

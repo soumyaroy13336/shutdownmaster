@@ -1169,7 +1169,7 @@
 
   function applyDisplayPrefs(prefs) {
     const fontKey = FONT_STACKS[prefs.font] ? prefs.font : 'inter';
-    const fs = Math.min(18, Math.max(11, Number(prefs.size) || 13.5));
+    const fs = Math.min(18, Math.max(11, Number(prefs.size) || 12.5));
     const root = document.documentElement;
     root.style.setProperty('--app-font', FONT_STACKS[fontKey]);
     root.style.setProperty('--app-fs', fs + 'px');
@@ -1190,8 +1190,8 @@
 
     // Display Typography Preferences (Poppins default matching Prouple 3D theme)
     const loadDisp = () => {
-      try { return { font: 'poppins', size: 13.5, ...(JSON.parse(localStorage.getItem('display-prefs-v1') || '{}')) }; }
-      catch (e) { return { font: 'poppins', size: 13.5 }; }
+      try { return { font: 'poppins', size: 12.5, ...(JSON.parse(localStorage.getItem('display-prefs-v1') || '{}')) }; }
+      catch (e) { return { font: 'poppins', size: 12.5 }; }
     };
     const saveDisp = (p) => { try { localStorage.setItem('display-prefs-v1', JSON.stringify(p)); } catch (e) {} };
     let disp = loadDisp();
@@ -1203,19 +1203,19 @@
       applyDisplayPrefs(disp);
     });
     $('#disp-fs')?.addEventListener('input', (e) => {
-      disp = { ...disp, size: Number(e.target.value) || 13.5 };
+      disp = { ...disp, size: Number(e.target.value) || 12.5 };
       saveDisp(disp);
       applyDisplayPrefs(disp);
     });
     HR.$$('.disp-chip[data-disp-fs]').forEach((b) => {
       b.addEventListener('click', () => {
-        disp = { ...disp, size: Number(b.dataset.dispFs) || 13.5 };
+        disp = { ...disp, size: Number(b.dataset.dispFs) || 12.5 };
         saveDisp(disp);
         applyDisplayPrefs(disp);
       });
     });
     $('#disp-reset')?.addEventListener('click', () => {
-      disp = { font: 'poppins', size: 13.5 };
+      disp = { font: 'poppins', size: 12.5 };
       saveDisp(disp);
       applyDisplayPrefs(disp);
       HR.toast('Display settings reset', 'ok');
@@ -1261,6 +1261,9 @@
       if (side && side.classList.contains('open') && !side.contains(e.target) && !e.target.closest('#sb-toggle')) {
         closeSide();
       }
+    });
+    w.addEventListener('resize', () => {
+      if (w.innerWidth > 980) closeSide();
     });
     $('#tdy').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     $('#th').onclick = () => {
