@@ -875,7 +875,7 @@
       ));
     };
 
-    $('#at-imp').onchange = (e) => {
+    if ($('#at-imp')) $('#at-imp').onchange = (e) => {
       const f = e.target.files[0];
       if (f) prepareImportPreview(f);
       e.target.value = '';
@@ -885,8 +885,8 @@
     if ($('#at-imp-confirm')) $('#at-imp-confirm').onclick = applyPendingAttendanceImport;
     if ($('#at-undo')) $('#at-undo').onclick = undoLastImport;
 
-    $('#atb').onclick = () => HR.saveBlob(`Attendance_Backup_${pid()}.json`, new Blob([JSON.stringify({ version: 2, projectId: pid(), att: AT, attDrafts: DRAFTS, attBatches: BATCHES })], { type: 'application/json' }), '#m12');
-    $('#atr').onchange = async (e) => {
+    if ($('#atb')) $('#atb').onclick = () => HR.saveBlob(`Attendance_Backup_${pid()}.json`, new Blob([JSON.stringify({ version: 2, projectId: pid(), att: AT, attDrafts: DRAFTS, attBatches: BATCHES })], { type: 'application/json' }), '#m12');
+    if ($('#atr')) $('#atr').onchange = async (e) => {
       const f = e.target.files[0];
       if (f && HR.openRestoreFile) await HR.openRestoreFile(f);
       e.target.value = '';

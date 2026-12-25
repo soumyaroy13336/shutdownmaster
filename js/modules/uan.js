@@ -562,6 +562,7 @@
   function drawImp() {
     const box = $('#uan-imp');
     if (!box || !S.length) return;
+    HR.expandUploadTile?.('uan-fi');
     const all = !!$('#uan-re')?.checked;
     const use = S.filter((s) => !s.err && (!s.dupe || all));
     const recs = use.flatMap((s) => s.out.recs);

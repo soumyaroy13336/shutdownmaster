@@ -334,10 +334,12 @@
         editId: null
       };
 
-      $('#e360-sheets-panel').hidden = false;
+      HR.expandUploadTile?.('e360-file');
       renderMapper();
+      HR.reportUploadStatus?.('e360-file', `Loaded "${file.name}" — verify column mapping below and click Save.`, '');
     } catch (err) {
       HR.say('#e360-msg', 'Could not read file: ' + (err?.message || err), 1);
+      HR.reportUploadStatus?.('e360-file', 'Could not read file: ' + (err?.message || err), 'er');
     }
   }
 
@@ -455,6 +457,7 @@
       renderMapper();
       renderSheetsList();
       if (SELECTED_IDX >= 0) renderProfile();
+      HR.reportUploadStatus?.('e360-file', `Saved "${title}" (${HR.N(entry.rows.length)} rows) and linked to Profile 360.`, 'ok');
       HR.toast(`"${title}" linked to Employee 360 profiles!`, 'ok');
     };
   }
@@ -463,7 +466,7 @@
     const wrap = $('#e360-sheets-list');
     if (!wrap) return;
     if (!EXTRA_SHEETS.length) {
-      wrap.innerHTML = '<p class="mu">No HO Advance / extra sheets uploaded yet. Use the <b>Upload</b> button in the top bar to attach an <b>HO Advance Sheet</b> or Custom Excel/CSV sheet.</p>';
+      wrap.innerHTML = '<p class="mu" style="margin:4px 0">No sheets linked yet.</p>';
       return;
     }
 
@@ -511,6 +514,7 @@
           customTitle: sh.title,
           editId: sh.id
         };
+        HR.expandUploadTile?.('e360-file');
         renderMapper();
       }
     };
@@ -1330,6 +1334,8 @@
     const fileInp = $('#e360-file');
     if (upBtn && fileInp) {
       upBtn.onclick = () => fileInp.click();
+    }
+    if (fileInp) {
       fileInp.onchange = (e) => {
         const f = e.target.files?.[0];
         if (f) handleFileUpload(f);

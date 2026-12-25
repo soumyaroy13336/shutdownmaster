@@ -118,7 +118,8 @@
     const ss = [...new Set(RR.map((r) => r.site).filter(Boolean))].sort();
     $('#rrs').innerHTML = '<option value="">All sites</option>' + ss.map((s) => `<option value="${HR.E(s)}">${HR.E(s)}</option>`).join('');
     $('#rrs').value = ss.includes(o) ? o : '';
-    $('#rrn').textContent = RR.length ? `${HR.N(RR.length)} records loaded` : 'No data loaded';
+    if ($('#rrn')) $('#rrn').textContent = RR.length ? `${HR.N(RR.length)} records loaded` : 'No data loaded';
+    HR.refreshUploadHub?.();
     rrRender();
     populateCashLinks();
   }
@@ -210,9 +211,12 @@
       if (!CBS.length) throw new Error('No sheet with Date and Amount columns found.');
       $('#cbsh').innerHTML = CBS.map((s, i) => `<option value="${i}">${HR.E(s.name)}${s.hid ? ' (hidden)' : ''} | ${HR.N(s.rows.length)} rows</option>`).join('');
       $('#cbsh').value = Math.max(0, CBS.findIndex((s) => !s.hid));
-      $('#cbm').hidden = false;
-      HR.say('#m17', 'File read. Confirm sheet and click Import.', 'ok');
+      if ($('#cbm')) $('#cbm').hidden = false;
+      HR.expandUploadTile?.('cbf');
+      HR.reportUploadStatus?.('cbf', `Read "${f.name}" — choose sheet below & click Import.`, '');
+      HR.say('#m17', 'File read. Confirm sheet in Upload Center and click Import.', 'ok');
     } catch (e) {
+      HR.reportUploadStatus?.('cbf', 'Could not read file: ' + (e && e.message || e), 'er');
       HR.say('#m17', 'Could not read file: ' + (e && e.message || e), 1);
     }
   }
@@ -230,6 +234,7 @@
       });
       HR.saveLS('cash-v1', CB, '#m17');
       cbInitUI();
+      HR.reportUploadStatus?.('cbf', `Imported ${HR.N(add)} entries (${HR.N(dup)} duplicates skipped).`, 'ok');
       HR.say('#m17', `Imported ${HR.N(add)} entries (${HR.N(dup)} duplicates, ${HR.N(R.skip)} blank/total skipped).`, 'ok');
     } catch (e) {
       HR.say('#m17', e.message, 1);

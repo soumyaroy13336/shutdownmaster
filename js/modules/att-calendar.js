@@ -936,14 +936,6 @@
         </div>
       </section>
 
-      ${hasMoney ? (HR.attDashboard?.buildEstimateCard?.(est, {
-        foodPh: emp.totalFoodPh || 0,
-        foodF: emp.totalFoodF || 0,
-        hoCount: ho.count || 0,
-        isDuplicate: !!ra?.isDuplicate,
-        dupTip
-      }) || '') : ''}
-
       <div class="ac-calendars-wrap">
         ${monthKeys.map((mk) => renderMonthCalendarCard(STORE.months[mk], emp.byMonth[mk])).join('')}
       </div>
@@ -958,6 +950,14 @@
         <span><i class="ac-dot st-fd">F</i> Fooding (F)</span>
         <span><i class="ac-dot st-ot">+Xh</i> Overtime</span>
       </div>
+
+      ${hasMoney ? (HR.attDashboard?.buildEstimateCard?.(est, {
+        foodPh: emp.totalFoodPh || 0,
+        foodF: emp.totalFoodF || 0,
+        hoCount: ho.count || 0,
+        isDuplicate: !!ra?.isDuplicate,
+        dupTip
+      }) || '') : ''}
     `;
 
     $('#ac-print')?.addEventListener('click', () => w.print());
@@ -1698,14 +1698,18 @@
     if (!file || !HR.rateAdvance) return;
     try {
       HR.say('#ac-msg', `Reading Rate & Advance sheet "${file.name}"...`, 0);
+      HR.reportUploadStatus?.('ar-ra-file', `Reading "${file.name}"...`, '');
       const parsed = await HR.rateAdvance.importFile(file);
       renderRateAdvChip();
       renderReport();
       renderDashboard();
-      HR.say('#ac-msg', `Loaded Rate & Advance: ${HR.N(parsed.uniqueEpCount)} unique EPs (${HR.N(parsed.ratedCount)} rated, ${HR.N(parsed.advCount)} advances, ${HR.rateAdvance.fmtInr(parsed.totalAdvance)} total${parsed.duplicateEpCount ? `, ${parsed.duplicateEpCount} dup EPs` : ''}).`, 'ok');
+      const okMsg = `Loaded Rate & Advance: ${HR.N(parsed.uniqueEpCount)} unique EPs (${HR.N(parsed.ratedCount)} rated, ${HR.N(parsed.advCount)} advances, ${HR.rateAdvance.fmtInr(parsed.totalAdvance)} total${parsed.duplicateEpCount ? `, ${parsed.duplicateEpCount} dup EPs` : ''}).`;
+      HR.say('#ac-msg', okMsg, 'ok');
+      HR.reportUploadStatus?.('ar-ra-file', okMsg, 'ok');
       HR.toast(`Rate & Advance loaded (${HR.N(parsed.uniqueEpCount)} EPs)`, 'ok');
     } catch (err) {
       HR.say('#ac-msg', `Rate/Advance import failed: ${err.message || err}`, 1);
+      HR.reportUploadStatus?.('ar-ra-file', `Import failed: ${err.message || err}`, 'er');
       HR.toast('Rate/Advance import failed', 'er');
     }
   }
@@ -2098,6 +2102,29 @@
     refresh,
     bindEvents,
     parseWorkbook,
-    getStore: () => STORE
+    getStore: () => STORE,
+    removeMonth: (k) => {
+      if (!STORE.months[k]) return;
+      delete STORE.months[k];
+      INDEX_CACHE = { sig: '', data: null };
+      saveStore();
+      renderMonthsBar();
+      renderSuggestions(false);
+      renderReport();
+      renderDashboard();
+      HR.refreshUploadHub?.();
+    },
+    clearAll: () => {
+      STORE = { months: {} };
+      SELECTED_KEY = '';
+      SELECTED_SUP = '__ALL__';
+      INDEX_CACHE = { sig: '', data: null };
+      saveStore();
+      renderMonthsBar();
+      renderSuggestions(false);
+      renderReport();
+      renderDashboard();
+      HR.refreshUploadHub?.();
+    }
   };
 })(window);

@@ -188,8 +188,11 @@
         HR.$('#sheet-pick').innerHTML = D.sheetNames.map((nm, idx) => `<option value="${idx}"${idx === D.activeSheetIdx ? ' selected' : ''}>${HR.E(nm)}</option>`).join('');
       }
     }
-    HR.$('#chip').textContent = `${D.name} | ${HR.N(D.rows.length)} records`;
-    HR.$('#chip').className = 'chip ok';
+    if (HR.$('#chip')) {
+      HR.$('#chip').textContent = `${D.name} | ${HR.N(D.rows.length)} records`;
+      HR.$('#chip').className = 'chip ok';
+    }
+    HR.refreshUploadHub?.();
 
     // Default month across modules based on max DOJ
     let mx = null;
@@ -573,6 +576,7 @@
       PENDING_IMPORT = null;
       HR.audit('MASTER_IMPORT', `${HR.D.name} (${pid})`, '', `${HR.D.rows.length} rows (${HR.D.epStats.dupEpCount} dup EP, ${HR.D.epStats.blankEpCount} blank EP)`, `Date format: ${HR.datePref}`);
       await HR.applyParsedSheetToUI(true);
+      HR.reportUploadStatus?.('fi', `Imported ${HR.N(HR.D.rows.length)} records into "${pname}".`, 'ok');
       HR.say('#m1', `Loaded ${HR.N(HR.D.rows.length)} records (${HR.N(HR.G.size)} suppliers) into project "${pname}".`, 'ok');
       HR.toast(`Imported ${HR.N(HR.D.rows.length)} records into ${pname}`, 'ok');
     };
@@ -582,7 +586,7 @@
     if (!/\.xls[xm]$/i.test(file.name)) {
       return HR.say('#m1', 'Please choose an .xlsx or .xlsm file.', 1);
     }
-    HR.$('#fn').textContent = file.name;
+    if (HR.$('#fn')) HR.$('#fn').textContent = file.name;
     HR.say('#m1', 'Reading Excel workbook in browser, please wait...');
     await HR.tick();
     try {

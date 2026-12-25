@@ -113,27 +113,30 @@
   function bindHome() {
     const $ = HR.$;
     const dz = $('#dz');
-    $('#fi').onchange = (e) => e.target.files[0] && HR.loadWorkbookFile(e.target.files[0]);
-    ['dragenter', 'dragover'].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add('on'); }));
-    ['dragleave', 'drop'].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove('on'); }));
-    dz.addEventListener('drop', (e) => {
-      const f = e.dataTransfer.files[0];
-      if (f) HR.loadWorkbookFile(f);
-    });
+    if ($('#fi')) $('#fi').onchange = (e) => e.target.files[0] && HR.loadWorkbookFile(e.target.files[0]);
+    if (dz) {
+      ['dragenter', 'dragover'].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add('on'); }));
+      ['dragleave', 'drop'].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove('on'); }));
+      dz.addEventListener('drop', (e) => {
+        const f = e.dataTransfer.files[0];
+        if (f) HR.loadWorkbookFile(f);
+      });
+    }
 
     $('#demo-load').onclick = () => HR.loadSampleMaster();
-    $('#idb-clear').onclick = async () => {
+    if ($('#idb-clear')) $('#idb-clear').onclick = async () => {
       await HR.idbDel('masterWorkbook');
       HR.D = null;
       HR.S = null;
       HR.G = new Map();
-      $('#fn').textContent = 'No file selected';
-      $('#chip').textContent = 'No file loaded';
-      $('#chip').className = 'chip';
-      $('#hk').hidden = true;
-      $('#anw').hidden = true;
-      $('#idb-clear').hidden = true;
-      $('#sheet-pick-wrap').hidden = true;
+      if ($('#fn')) $('#fn').textContent = 'No file selected';
+      if ($('#chip')) { $('#chip').textContent = 'No file loaded'; $('#chip').className = 'chip'; }
+      if ($('#hk')) $('#hk').hidden = true;
+      if ($('#anw')) $('#anw').hidden = true;
+      if ($('#idb-clear')) $('#idb-clear').hidden = true;
+      if ($('#sheet-pick-wrap')) $('#sheet-pick-wrap').hidden = true;
+      HR.refreshUploadHub?.();
+      HR.reportUploadStatus?.('fi', 'Cleared cached master sheet.', '');
       HR.say('#m1', 'Cleared cached master sheet from browser.');
       HR.toast('Cached master sheet cleared');
     };

@@ -370,6 +370,7 @@
     $('#cfg-open').onclick = () => {
       $('#cfg-co-n').value = HR.CO.n;
       $('#cfg-co-a').value = HR.CO.a;
+      renderAuditTable();
       $('#cfg-modal').hidden = false;
     };
     $('#cfg-close').onclick = () => { $('#cfg-modal').hidden = true; };
@@ -608,13 +609,46 @@
       setTimeout(() => w.location.reload(), 450);
     };
 
-    // Unified Upload Center Hub (Standalone — never forces navigation away from current page)
+    // Unified Upload Center Hub (Standalone — upload, settings & mapping inside each tile)
     const setUhMsg = (text, kind = '') => {
       const el = $('#uh-live-msg');
       if (!el) return;
       el.textContent = text || '';
       el.className = 'uh-live-msg' + (kind ? ' ' + kind : '');
       el.hidden = !text;
+    };
+
+    const expandUploadTile = (targetId, open = true) => {
+      const body = document.querySelector(`[data-uh-body="${targetId}"]`);
+      const card = document.querySelector(`[data-uh-card="${targetId}"]`);
+      const btn = document.querySelector(`[data-uh-expand="${targetId}"]`);
+      if (body) body.hidden = !open;
+      if (card) card.classList.toggle('expanded', !!open);
+      if (btn) btn.classList.toggle('on', !!open);
+      const hub = $('#upload-hub-modal');
+      if (open && hub && hub.hidden) {
+        hub.hidden = false;
+      }
+      if (open && card) {
+        setTimeout(() => card.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 40);
+      }
+    };
+
+    const SHORT_M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+    const renderTileMonthChips = (wrapSel, monthsMap, attr) => {
+      const wrap = $(wrapSel);
+      if (!wrap) return;
+      const keys = Object.keys(monthsMap || {}).sort();
+      if (!keys.length) {
+        wrap.innerHTML = '<span class="mu" style="font-size:11px">No months loaded.</span>';
+        return;
+      }
+      wrap.innerHTML = keys.map((k) => {
+        const m = monthsMap[k];
+        const lbl = `${SHORT_M[m.monthIdx] || k} ${String(m.year || '').slice(-2)}`;
+        return `<span class="ac-mchip"><b>${HR.E(lbl)}</b><small>${HR.N(m.activeCount || 0)}</small><button type="button" class="ac-m-del" ${attr}="${HR.E(k)}" title="Remove ${HR.E(lbl)}">&times;</button></span>`;
+      }).join('');
     };
 
     const refreshUploadHubStatuses = () => {
@@ -625,37 +659,61 @@
         el.className = 'uh-stat' + (ok ? ' ok' : '');
       };
 
-      // Master Sheet
-      if (HR.D && HR.D.rows?.length) setStat('fi', `${HR.N(HR.D.rows.length)} rows`, true);
-      else setStat('fi', 'Not loaded', false);
+      // Master sheet
+      if (HR.D && HR.D.rows?.length) {
+        setStat('fi', `${HR.N(HR.D.rows.length)} rows`, true);
+        if ($('#idb-clear')) $('#idb-clear').hidden = !!HR.D.isSample;
+        if ($('#sheet-pick-wrap')) {
+          const showPick = HR.D.sheetNames && HR.D.sheetNames.length > 1;
+          $('#sheet-pick-wrap').hidden = !showPick;
+          if (showPick && $('#sheet-pick')) {
+            $('#sheet-pick').innerHTML = HR.D.sheetNames.map((nm, idx) => `<option value="${idx}"${idx === HR.D.activeSheetIdx ? ' selected' : ''}>${HR.E(nm)}</option>`).join('');
+          }
+        }
+      } else {
+        setStat('fi', 'Not loaded', false);
+        if ($('#idb-clear')) $('#idb-clear').hidden = true;
+        if ($('#sheet-pick-wrap')) $('#sheet-pick-wrap').hidden = true;
+      }
 
       // Attendance Register (Live Excel)
-      const arMonths = Object.keys(HR.attRegisterCal?.getStore?.()?.months || {});
-      if (arMonths.length) setStat('ar-file', `${arMonths.length} month${arMonths.length > 1 ? 's' : ''}`, true);
-      else setStat('ar-file', 'Not loaded', false);
+      const arMap = HR.attRegisterCal?.getStore?.()?.months || {};
+      const arMonths = Object.keys(arMap);
+      setStat('ar-file', arMonths.length ? `${arMonths.length} month${arMonths.length > 1 ? 's' : ''}` : 'Not loaded', arMonths.length > 0);
+      renderTileMonthChips('#uh-ar-months', arMap, 'data-uh-del-ar');
 
-      // Attendance Calendar
-      const acMonths = Object.keys(HR.attCalendar?.getStore?.()?.months || {});
-      if (acMonths.length) setStat('ac-file', `${acMonths.length} month${acMonths.length > 1 ? 's' : ''}`, true);
-      else setStat('ac-file', 'Not loaded', false);
+      // Attendance sheet (Attendance Calendar)
+      const acMap = HR.attCalendar?.getStore?.()?.months || {};
+      const acMonths = Object.keys(acMap);
+      setStat('ac-file', acMonths.length ? `${acMonths.length} month${acMonths.length > 1 ? 's' : ''}` : 'Not loaded', acMonths.length > 0);
+      renderTileMonthChips('#uh-ac-months', acMap, 'data-uh-del-ac');
 
-      // Rate & Supplier Advance
+      // Rate sheet & Supplier Advance
       if (HR.rateAdvance?.hasData?.()) {
         const rm = HR.rateAdvance.getMeta();
         setStat('ar-ra-file', `${HR.N(rm.uniqueEpCount)} EPs`, true);
-      } else setStat('ar-ra-file', 'Not loaded', false);
+        if ($('#uh-ra-info')) {
+          $('#uh-ra-info').textContent = `${rm.fileName || 'Loaded'} · ${HR.N(rm.uniqueEpCount)} EPs · ${HR.N(rm.ratedCount)} rated · ${HR.N(rm.advCount)} adv${rm.duplicateEpCount ? ` · ${rm.duplicateEpCount} dup` : ''}`;
+        }
+        if ($('#uh-ra-summary')) $('#uh-ra-summary').hidden = false;
+        if ($('#uh-ra-clear')) $('#uh-ra-clear').hidden = false;
+      } else {
+        setStat('ar-ra-file', 'Not loaded', false);
+        if ($('#uh-ra-info')) $('#uh-ra-info').textContent = 'No file loaded.';
+        if ($('#uh-ra-summary')) $('#uh-ra-summary').hidden = true;
+        if ($('#uh-ra-clear')) $('#uh-ra-clear').hidden = true;
+      }
 
-      // HO Advance (Profile 360)
+      // HO Advance sheet (Profile 360)
       const e360Cnt = +(document.getElementById('e360-sheet-cnt')?.textContent || 0);
-      if (e360Cnt > 0) setStat('e360-file', `${e360Cnt} sheet${e360Cnt > 1 ? 's' : ''}`, true);
-      else setStat('e360-file', 'Not loaded', false);
+      setStat('e360-file', e360Cnt > 0 ? `${e360Cnt} sheet${e360Cnt > 1 ? 's' : ''}` : 'Not loaded', e360Cnt > 0);
 
       // Other optional modules
-      const accCnt = HR.accounts?.getAll?.()?.length || 0;
+      const accCnt = HR.accounts?.getData?.()?.length || 0;
       setStat('axf', accCnt ? `${accCnt} entries` : 'Optional', accCnt > 0);
-      const rrCnt = HR.rooms?.getAll?.()?.length || 0;
+      const rrCnt = HR.project?.getRooms?.()?.length || 0;
       setStat('rrf', rrCnt ? `${rrCnt} records` : 'Optional', rrCnt > 0);
-      const cbCnt = HR.cashbook?.getAll?.()?.length || 0;
+      const cbCnt = HR.project?.getCash?.()?.length || 0;
       setStat('cbf', cbCnt ? `${cbCnt} entries` : 'Optional', cbCnt > 0);
     };
 
@@ -671,26 +729,38 @@
       if (m) m.hidden = true;
     };
     $('#upload-hub-open')?.addEventListener('click', openUploadHub);
-    $('#home-open-hub')?.addEventListener('click', openUploadHub);
     $('#uh-close')?.addEventListener('click', closeUploadHub);
+
     $('#upload-hub-modal')?.addEventListener('click', (e) => {
       if (e.target.id === 'upload-hub-modal') { closeUploadHub(); return; }
 
-      // Optional explicit "Open" link — only navigates if user clicks Open directly
-      const openBtn = e.target.closest('[data-uh-open]');
-      if (openBtn) {
-        e.stopPropagation();
-        const view = openBtn.dataset.uhOpen;
-        closeUploadHub();
-        if (view) w.location.hash = view;
+      // Never trigger file picker when interacting inside inline settings/mapping drawer
+      if (e.target.closest('.uh-tile-body')) {
+        const delAc = e.target.closest('[data-uh-del-ac]');
+        if (delAc) { HR.attCalendar?.removeMonth?.(delAc.dataset.uhDelAc); refreshUploadHubStatuses(); }
+        const delAr = e.target.closest('[data-uh-del-ar]');
+        if (delAr) { HR.attRegisterCal?.removeMonth?.(delAr.dataset.uhDelAr); refreshUploadHubStatuses(); }
         return;
       }
 
-      // Upload tile: trigger file input directly WITHOUT navigating away!
-      const tile = e.target.closest('[data-uh-target]');
-      if (!tile) return;
-      const targetId = tile.dataset.uhTarget;
-      const label = tile.querySelector('strong')?.textContent?.trim() || 'Sheet';
+      // Expand / collapse tile settings & mapping panel
+      const expBtn = e.target.closest('[data-uh-expand]');
+      if (expBtn) {
+        e.stopPropagation();
+        const tid = expBtn.dataset.uhExpand;
+        const body = document.querySelector(`[data-uh-body="${tid}"]`);
+        const nextOpen = body ? body.hidden : false;
+        expandUploadTile(tid, nextOpen);
+        refreshUploadHubStatuses();
+        return;
+      }
+
+      // Trigger file upload directly from tile header or Upload button
+      const trig = e.target.closest('[data-uh-target]');
+      if (!trig) return;
+      const targetId = trig.dataset.uhTarget;
+      const card = document.querySelector(`[data-uh-card="${targetId}"]`);
+      const label = card?.querySelector('strong')?.textContent?.trim() || 'Sheet';
       const inp = document.getElementById(targetId);
       if (!inp) {
         setUhMsg(`Could not open file picker for ${label}.`, 'er');
@@ -702,24 +772,38 @@
         if (inp.files?.length) {
           const names = Array.from(inp.files).map((f) => f.name).join(', ');
           setUhMsg(`Processing ${label}: ${names}...`, '');
-          [300, 1000, 2200].forEach((ms) => setTimeout(refreshUploadHubStatuses, ms));
-          // Fallback only for legacy modules that don't call HR.reportUploadStatus explicitly
-          if (targetId !== 'ac-file' && targetId !== 'ar-file') {
-            setTimeout(() => {
-              if ($('#uh-live-msg')?.textContent?.startsWith('Processing ')) {
-                refreshUploadHubStatuses();
-                setUhMsg(`Finished processing ${label}. Check module status badge above.`, 'ok');
-              }
-            }, 1800);
-          }
+          [350, 1200, 2400].forEach((ms) => setTimeout(refreshUploadHubStatuses, ms));
         }
       };
       inp.addEventListener('change', onPicked, { once: true });
       inp.click();
     });
+
+    $('#uh-ac-clear')?.addEventListener('click', () => {
+      HR.attCalendar?.clearAll?.();
+      setUhMsg('Cleared Attendance sheets.', '');
+      refreshUploadHubStatuses();
+    });
+    $('#uh-ar-clear')?.addEventListener('click', async () => {
+      await HR.attRegisterCal?.clearAll?.();
+      setUhMsg('Cleared Attendance Register sheets.', '');
+      refreshUploadHubStatuses();
+    });
+    $('#uh-ra-summary')?.addEventListener('click', () => HR.rateAdvance?.openSummaryModal?.());
+    $('#uh-ra-clear')?.addEventListener('click', async () => {
+      await HR.rateAdvance?.clear?.();
+      setUhMsg('Cleared Rate sheet & Supplier Advance.', '');
+      refreshUploadHubStatuses();
+    });
+
+    HR.expandUploadTile = expandUploadTile;
+    HR.refreshUploadHub = refreshUploadHubStatuses;
     HR.reportUploadStatus = (targetId, text, kind) => {
       setUhMsg(text, kind === 'er' ? 'er' : (kind === 'ok' ? 'ok' : ''));
       refreshUploadHubStatuses();
+      if (kind === 'ok' && targetId && document.querySelector(`[data-uh-body="${targetId}"]`)) {
+        expandUploadTile(targetId, true);
+      }
     };
     HR.rateAdvance?.onChange?.(() => refreshUploadHubStatuses());
     $('#uh-demo-master')?.addEventListener('click', () => {
@@ -742,20 +826,22 @@
     HR.onRoleChange = applyRoleUI;
     HR.onPrivacyChange = applyPrivacyUI;
 
-    // Audit Log Modal
+    // Audit Log inside Settings (<details id="cfg-audit-details">)
     function renderAuditTable() {
+      const tbl = $('#audit-tbl');
+      if (!tbl) return;
       const q = ($('#audit-q')?.value || '').trim().toLowerCase();
       const rows = HR.getAuditLog().filter((a) => !q || [a.action, a.entity, a.reason, a.before, a.after, a.role].join('|').toLowerCase().includes(q));
-      $('#audit-tbl').innerHTML = rows.length
+      tbl.innerHTML = rows.length
         ? `<table><thead><tr><th>Time</th><th>Role</th><th>Action</th><th>Entity</th><th>Before &rarr; After</th><th>Reason</th></tr></thead><tbody>` +
           rows.slice(0, 200).map((a) => `<tr><td><small>${HR.E(a.ts.slice(0, 19).replace('T', ' '))}</small></td><td><span class="pl in">${HR.E(a.role)}</span></td><td><b>${HR.E(a.action)}</b></td><td>${HR.E(a.entity)}</td><td><small>${HR.E(a.before || '-')} &rarr; ${HR.E(a.after || '-')}</small></td><td>${HR.E(a.reason || '-')}</td></tr>`).join('') + '</tbody></table>'
-        : '<p class="mu" style="padding:14px">No audit entries logged yet.</p>';
+        : '<p class="mu" style="padding:12px">No audit entries yet.</p>';
     }
-    $('#audit-open').onclick = () => { renderAuditTable(); $('#audit-modal').hidden = false; };
-    $('#audit-close').onclick = () => { $('#audit-modal').hidden = true; };
-    $('#audit-modal').onclick = (e) => { if (e.target.id === 'audit-modal') $('#audit-modal').hidden = true; };
-    $('#audit-q').oninput = renderAuditTable;
-    $('#audit-xl').onclick = () => {
+    $('#cfg-audit-details')?.addEventListener('toggle', () => {
+      if ($('#cfg-audit-details')?.open) renderAuditTable();
+    });
+    if ($('#audit-q')) $('#audit-q').oninput = renderAuditTable;
+    if ($('#audit-xl')) $('#audit-xl').onclick = () => {
       const list = HR.getAuditLog();
       if (!list.length) return HR.toast('No audit entries to export');
       HR.xo('#m1', 'Workspace_Audit_Log.xlsx', () => HR.xl(
@@ -774,7 +860,7 @@
         closeSide();
         if ($('#sd-prof-menu')) $('#sd-prof-menu').hidden = true;
         if ($('#sd-prof-btn')) $('#sd-prof-btn').setAttribute('aria-expanded', 'false');
-        ['#emp-drawer', '#cmd-modal', '#cfg-modal', '#pin-modal', '#imp-modal', '#res-modal', '#audit-modal', '#lock-modal', '#at-imp-modal', '#draft-modal', '#sup-followup-modal', '#qa-modal', '#ar-diff-modal'].forEach((s) => {
+        ['#emp-drawer', '#cmd-modal', '#cfg-modal', '#pin-modal', '#imp-modal', '#res-modal', '#upload-hub-modal', '#lock-modal', '#at-imp-modal', '#draft-modal', '#sup-followup-modal', '#qa-modal', '#ar-diff-modal', '#ra-dup-modal'].forEach((s) => {
           if ($(s)) $(s).hidden = true;
         });
       }
@@ -1040,7 +1126,12 @@
     $('#sd-prof-audit')?.addEventListener('click', () => {
       if (profMenu) profMenu.hidden = true;
       if (profBtn) profBtn.setAttribute('aria-expanded', 'false');
-      $('#audit-open')?.click();
+      $('#cfg-open')?.click();
+      const det = $('#cfg-audit-details');
+      if (det) {
+        det.open = true;
+        setTimeout(() => det.scrollIntoView({ block: 'start', behavior: 'smooth' }), 40);
+      }
     });
     $('#sd-prof-logout')?.addEventListener('click', doSignOut);
     $('#cfg-signout')?.addEventListener('click', doSignOut);
@@ -1066,21 +1157,108 @@
     syncMethod();
   }
 
-  async function boot() {
-    $('#mb').onclick = (e) => {
-      e.stopPropagation();
-      const open = $('#side').classList.toggle('open');
-      const bd = $('#side-backdrop');
-      if (bd) bd.hidden = !open;
+  const FONT_STACKS = {
+    inter: '"Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif',
+    jakarta: '"Plus Jakarta Sans", "Inter", system-ui, sans-serif',
+    poppins: '"Poppins", "Inter", system-ui, sans-serif',
+    roboto: '"Roboto", system-ui, -apple-system, Arial, sans-serif',
+    system: 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif',
+    mono: '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace',
+    serif: 'Georgia, "Times New Roman", serif'
+  };
+
+  function applyDisplayPrefs(prefs) {
+    const fontKey = FONT_STACKS[prefs.font] ? prefs.font : 'inter';
+    const fs = Math.min(18, Math.max(11, Number(prefs.size) || 13.5));
+    const root = document.documentElement;
+    root.style.setProperty('--app-font', FONT_STACKS[fontKey]);
+    root.style.setProperty('--app-fs', fs + 'px');
+    root.style.fontSize = fs + 'px';
+    if ($('#disp-font')) $('#disp-font').value = fontKey;
+    if ($('#disp-fs')) $('#disp-fs').value = String(fs);
+    if ($('#disp-fs-val')) $('#disp-fs-val').textContent = fs + 'px';
+    HR.$$('.disp-chip[data-disp-fs]').forEach((b) => {
+      b.classList.toggle('on', Number(b.dataset.dispFs) === fs);
+    });
+  }
+
+  function initDisplayAndSidebarPrefs() {
+    // Strip any legacy wallpaper attributes from earlier theme-studio versions
+    delete document.documentElement.dataset.wallpaper;
+    delete document.documentElement.dataset.wpTheme;
+    try { localStorage.removeItem('theme-studio-v4'); } catch (e) {}
+
+    // Display Typography Preferences
+    const loadDisp = () => {
+      try { return { font: 'inter', size: 13.5, ...(JSON.parse(localStorage.getItem('display-prefs-v1') || '{}')) }; }
+      catch (e) { return { font: 'inter', size: 13.5 }; }
     };
+    const saveDisp = (p) => { try { localStorage.setItem('display-prefs-v1', JSON.stringify(p)); } catch (e) {} };
+    let disp = loadDisp();
+    applyDisplayPrefs(disp);
+
+    $('#disp-font')?.addEventListener('change', (e) => {
+      disp = { ...disp, font: e.target.value || 'inter' };
+      saveDisp(disp);
+      applyDisplayPrefs(disp);
+    });
+    $('#disp-fs')?.addEventListener('input', (e) => {
+      disp = { ...disp, size: Number(e.target.value) || 13.5 };
+      saveDisp(disp);
+      applyDisplayPrefs(disp);
+    });
+    HR.$$('.disp-chip[data-disp-fs]').forEach((b) => {
+      b.addEventListener('click', () => {
+        disp = { ...disp, size: Number(b.dataset.dispFs) || 13.5 };
+        saveDisp(disp);
+        applyDisplayPrefs(disp);
+      });
+    });
+    $('#disp-reset')?.addEventListener('click', () => {
+      disp = { font: 'inter', size: 13.5 };
+      saveDisp(disp);
+      applyDisplayPrefs(disp);
+      HR.toast('Display settings reset', 'ok');
+    });
+
+    // Sidebar Hide / Unhide (Desktop collapse + Mobile drawer)
+    const applySidebarPref = (hidden) => {
+      if (hidden) document.documentElement.dataset.sidebar = 'hidden';
+      else delete document.documentElement.dataset.sidebar;
+      const btn = $('#sb-toggle');
+      if (btn) {
+        btn.setAttribute('aria-pressed', hidden ? 'true' : 'false');
+        btn.title = hidden ? 'Show Sidebar' : 'Hide Sidebar';
+      }
+    };
+    let sbHidden = false;
+    try { sbHidden = localStorage.getItem('sb-hidden-v1') === '1'; } catch (e) {}
+    applySidebarPref(sbHidden);
+
+    $('#sb-toggle')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (w.innerWidth <= 980) {
+        const open = $('#side')?.classList.toggle('open');
+        const bd = $('#side-backdrop');
+        if (bd) bd.hidden = !open;
+      } else {
+        sbHidden = !sbHidden;
+        try { localStorage.setItem('sb-hidden-v1', sbHidden ? '1' : '0'); } catch (err) {}
+        applySidebarPref(sbHidden);
+      }
+    });
+  }
+
+  async function boot() {
+    initDisplayAndSidebarPrefs();
     const bd = $('#side-backdrop');
     if (bd) bd.onclick = closeSide;
-    $('#side').addEventListener('click', (e) => {
+    $('#side')?.addEventListener('click', (e) => {
       if (e.target.closest('a')) closeSide();
     });
     document.addEventListener('click', (e) => {
       const side = $('#side');
-      if (side && side.classList.contains('open') && !side.contains(e.target) && !e.target.closest('#mb')) {
+      if (side && side.classList.contains('open') && !side.contains(e.target) && !e.target.closest('#sb-toggle')) {
         closeSide();
       }
     });
@@ -1117,7 +1295,6 @@
     HR.project.init();
     HR.uan?.init?.();
     HR.qrAudit?.init?.();
-    HR.themeStudio?.init?.();
     HR.bindImportModal?.();
     initModals();
     initLoginAndProfile();

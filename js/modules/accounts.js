@@ -48,9 +48,12 @@
       if (!AXS.length) throw new Error('No data rows found.');
       $('#axsh').innerHTML = AXS.map((s, i) => `<option value="${i}">${HR.E(s.name)} (${HR.N(s.rows.length)} rows)</option>`).join('');
       onSheetChange();
-      $('#axmap').hidden = false;
-      HR.say('#m15', 'File read. Confirm column mapping and click Import.', 'ok');
+      if ($('#axmap')) $('#axmap').hidden = false;
+      HR.expandUploadTile?.('axf');
+      HR.reportUploadStatus?.('axf', `Read "${f.name}" — confirm column mapping below & click Import.`, '');
+      HR.say('#m15', 'File read. Confirm column mapping in Upload Center and click Import.', 'ok');
     } catch (e) {
+      HR.reportUploadStatus?.('axf', 'Could not read file: ' + (e && e.message || e), 'er');
       HR.say('#m15', 'Could not read file: ' + (e && e.message || e), 1);
     }
   }
@@ -116,6 +119,7 @@
     AXL = ($('#axr').checked ? [] : AXL).concat([...mp.values()]);
     save();
     refreshControls();
+    HR.reportUploadStatus?.('axf', `Imported ${HR.N(used)} rows (${HR.N(mp.size)} supplier-month entries).`, 'ok');
     HR.say('#m15', `Imported ${HR.N(used)} rows as ${HR.N(mp.size)} supplier-month entries (${HR.N(skip)} skipped).`, 'ok');
   }
 
