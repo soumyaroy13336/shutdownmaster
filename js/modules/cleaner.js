@@ -259,7 +259,8 @@
     $('#cl-dl-pdf').onclick = exportAuditPdf;
     $('#cl-cat').onchange = () => { curPage = 1; renderScanResult(); };
     $('#cl-sup').onchange = () => { curPage = 1; renderScanResult(); };
-    $('#cl-search').oninput = () => { curPage = 1; renderScanResult(); };
+    const debouncedCl = HR.debounce ? HR.debounce(() => { curPage = 1; renderScanResult(); }, 140) : () => { curPage = 1; renderScanResult(); };
+    $('#cl-search').oninput = debouncedCl;
     $('#cl-summary').onclick = (e) => {
       const btn = e.target.closest('[data-pick-cat]');
       if (!btn) return;

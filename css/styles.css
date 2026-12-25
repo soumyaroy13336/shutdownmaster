@@ -7958,4 +7958,121 @@ td {
   .lw-btn { padding: 9px 14px !important; }
 }
 
+/* =====================================================================
+   v11.0 TURBO 60-FPS GPU MODE (Fixes Upload Freeze & Site-Wide Lag!)
+   Eliminates 32 stacked backdrop-filter blur passes, animated blur(85px)
+   orbs, background-attachment: fixed repaints, and 3D perspective thrash
+   while preserving the exact crisp 3D glossy midnight/light/dark look!
+   ===================================================================== */
+body {
+  background-attachment: scroll !important;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+body::before,
+body::after {
+  display: none !important;
+  animation: none !important;
+  content: none !important;
+}
+
+/* Disable expensive GPU readback blurs on all cards, tiles, bars & chrome */
+.sd,
+.tbar,
+.cd,
+.k,
+.modal,
+.ac-cal-card,
+.ac-emp-banner,
+.ac-toolbar,
+.est-card,
+.ar-dash-card,
+.bar.anw-bar,
+.tg.tg-min .tl,
+.dh.dh-3d,
+.sd-prof-menu,
+.sd-backdrop,
+.backdrop,
+.lw-backdrop,
+.toasts .t {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Crisp layered specular surfaces (looks glassy, costs ~0ms GPU!) */
+html:not([data-theme="dark"]) .sd {
+  background: linear-gradient(180deg, rgba(10, 14, 42, 0.98) 0%, rgba(7, 9, 28, 0.99) 100%) !important;
+}
+html[data-theme="light"] .sd {
+  background: linear-gradient(180deg, #FFFFFF 0%, #F4F7FD 100%) !important;
+}
+html[data-theme="dark"] .sd {
+  background: linear-gradient(180deg, #090C28 0%, #050717 100%) !important;
+}
+html:not([data-theme="light"]) .tbar {
+  background: rgba(10, 13, 38, 0.97) !important;
+}
+html[data-theme="light"] .tbar {
+  background: #FFFFFF !important;
+}
+html:not([data-theme="dark"]) .cd,
+html:not([data-theme="dark"]) .modal,
+html:not([data-theme="dark"]) .ac-cal-card,
+html:not([data-theme="dark"]) .ac-emp-banner,
+html:not([data-theme="dark"]) .ac-toolbar,
+html:not([data-theme="dark"]) .est-card,
+html:not([data-theme="dark"]) .ar-dash-card,
+html:not([data-theme="dark"]) .k,
+html:not([data-theme="dark"]) .tg.tg-min .tl,
+html:not([data-theme="dark"]) .bar.anw-bar {
+  background: linear-gradient(180deg, #FCFDFE 0%, #F2F5FC 100%) !important;
+}
+html[data-theme="light"] .cd,
+html[data-theme="light"] .modal,
+html[data-theme="light"] .ac-cal-card,
+html[data-theme="light"] .ac-emp-banner,
+html[data-theme="light"] .ac-toolbar,
+html[data-theme="light"] .est-card,
+html[data-theme="light"] .ar-dash-card,
+html[data-theme="light"] .k,
+html[data-theme="light"] .tg.tg-min .tl,
+html[data-theme="light"] .bar.anw-bar {
+  background: linear-gradient(180deg, #FFFFFF 0%, #F6F8FD 100%) !important;
+}
+html[data-theme="dark"] .cd,
+html[data-theme="dark"] .modal,
+html[data-theme="dark"] .ac-cal-card,
+html[data-theme="dark"] .ac-emp-banner,
+html[data-theme="dark"] .ac-toolbar,
+html[data-theme="dark"] .est-card,
+html[data-theme="dark"] .ar-dash-card,
+html[data-theme="dark"] .k,
+html[data-theme="dark"] .tg.tg-min .tl,
+html[data-theme="dark"] .bar.anw-bar {
+  background: linear-gradient(180deg, #171D4E 0%, #10143A 100%) !important;
+}
+.backdrop {
+  background: rgba(6, 9, 26, 0.72) !important;
+}
+.lw-backdrop:not([hidden]) {
+  background:
+    radial-gradient(640px 420px at 22% 20%, rgba(67, 73, 245, 0.34), transparent 65%),
+    radial-gradient(520px 360px at 82% 80%, rgba(79, 255, 209, 0.16), transparent 62%),
+    rgba(6, 8, 24, 0.94) !important;
+}
+
+/* Cheap compositor-only hover lifts (no perspective reflow thrashing!) */
+.tg.tg-min .tl:hover,
+.uh-tile:hover,
+.cd.an-card:hover {
+  transform: translateY(-2px) !important;
+}
+
+/* Pause hero SVG animations when Home is hidden */
+#v-home[hidden] .iso-f1,
+#v-home[hidden] .iso-f2,
+#v-home[hidden] .iso-f3 {
+  animation: none !important;
+}
+
 

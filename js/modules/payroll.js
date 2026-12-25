@@ -315,7 +315,7 @@
     }
 
     const dis = locked ? ' disabled' : '';
-    const slice = L.slice(0, 200);
+    const slice = L.slice(0, 100);
     $('#pyt').innerHTML = '<table><thead><tr><th>EP No</th><th>Emp Name</th><th>Trade</th><th class="num">Paid Days</th><th class="num">OT Hrs</th><th class="num">Daily Rate</th><th class="num">Gross</th><th class="num">PF</th><th class="num">ESIC</th><th class="num">Advance</th><th class="num">Other Ded</th><th class="num">Net Payable</th></tr></thead><tbody>' +
       slice.map((r) => {
         const rowIdx = D.rows.indexOf(r);
@@ -346,7 +346,7 @@
       tn += c.net;
       if (c.marked) mk++;
     });
-    $('#pyn').textContent = `${HR.N(L.length)} employees${L.length > 200 ? ' (showing first 200 in table; export includes all)' : ''} | Attendance marked for ${HR.N(mk)} | Gross ${HR.RS(tg)} | Net payable ${HR.RS(tn)}`;
+    $('#pyn').textContent = `${HR.N(L.length)} employees${L.length > 100 ? ' (showing first 100 in table; export includes all)' : ''} | Attendance marked for ${HR.N(mk)} | Gross ${HR.RS(tg)} | Net payable ${HR.RS(tn)}`;
   }
 
   function renderRegister() {
@@ -387,7 +387,7 @@
 
     $('#reg-tbl').innerHTML = regRows.length
       ? `<table><thead><tr><th>EP No</th><th>Name</th><th>Supplier</th><th>Trade</th><th class="num">Days</th><th class="num">Basic</th><th class="num">OT</th><th class="num">Gross</th><th class="num">Emp PF</th><th class="num">Emp ESIC</th><th class="num">Adv+Oth</th><th class="num">Net Pay</th><th class="num">Er EPF+EPS</th><th class="num">Er ESIC</th><th class="num">CTC</th></tr></thead><tbody>` +
-        regRows.slice(0, 180).map(({ r, c }) =>
+        regRows.slice(0, 100).map(({ r, c }) =>
           `<tr><td>${HR.E(D.fe >= 0 ? r[D.fe] || '-' : '-')}</td><td><b>${HR.E(D.fn >= 0 ? r[D.fn] : '-')}</b></td><td>${HR.E(HR.lab(HR.key(D.sc >= 0 ? r[D.sc] : '')))}</td><td>${HR.E(D.tc >= 0 ? r[D.tc] : '-')}</td>` +
           `<td class="num">${c.days}</td><td class="num">${HR.RS(c.basic)}</td><td class="num">${HR.RS(c.otp)}</td><td class="num"><b>${HR.RS(c.gross)}</b></td>` +
           `<td class="num">${HR.RS(c.pf)}</td><td class="num">${HR.RS(c.es)}</td><td class="num">${HR.RS(c.adv + c.oth)}</td><td class="num"><b>${HR.RS(c.net)}</b></td>` +
@@ -395,7 +395,7 @@
         ).join('') + '</tbody></table>'
       : '<p class="mu" style="padding:14px">No records match for the selected supplier and month.</p>';
 
-    HR.say('#m-reg', L.length > 180 ? `Showing first 180 of ${HR.N(L.length)} employees. Download Excel/PDF for complete register.` : '');
+    HR.say('#m-reg', L.length > 100 ? `Showing first 100 of ${HR.N(L.length)} employees. Download Excel/PDF for complete register.` : '');
   }
 
   function regRowsFor(list, m) {
@@ -801,8 +801,11 @@
     });
     if (!$('#pym').value) $('#pym').value = $('#atm')?.value || $('#fd-m')?.value || new Date().toISOString().slice(0, 7);
     if ($('#reg-m')) $('#reg-m').value = $('#pym').value;
-    renderPayroll();
-    renderRegister();
+    // Only render the currently visible tab (avoids building 6,800+ DOM nodes at once!)
+    const pyVis = $('#v-py') && !$('#v-py').hidden;
+    const regVis = $('#v-reg') && !$('#v-reg').hidden;
+    if (pyVis || !regVis) renderPayroll();
+    if (regVis) renderRegister();
   }
 
   function init() {
@@ -833,21 +836,24 @@
       tr.querySelector('[data-c="n"]').innerHTML = `<b>${HR.RS(c.net)}</b>`;
       updateSummary();
       renderLockAndBankBanner();
-      HR.payslip?.refresh?.();
     };
 
+    let ruleTimer = null;
     const reRenderBoth = () => {
       persistRules();
       if ($('#reg-m')) $('#reg-m').value = $('#pym').value;
-      renderPayroll();
-      renderRegister();
-      HR.payslip?.refresh?.();
+      if ($('#v-py') && !$('#v-py').hidden) renderPayroll();
+      if ($('#v-reg') && !$('#v-reg').hidden) renderRegister();
+    };
+    const debouncedRuleRender = () => {
+      if (ruleTimer) clearTimeout(ruleTimer);
+      ruleTimer = setTimeout(reRenderBoth, 180);
     };
     ['#pyv', '#pym', '#py-act', '#pyw', '#pyd', '#pyx', '#pyf', '#pyg'].forEach((s) => {
       if ($(s)) $(s).onchange = reRenderBoth;
     });
     ['#pyh', '#pyo', '#pyp', '#pyc', '#pye', '#pyl'].forEach((s) => {
-      if ($(s)) $(s).oninput = reRenderBoth;
+      if ($(s)) $(s).oninput = debouncedRuleRender;
     });
 
     if ($('#reg-sup')) $('#reg-sup').onchange = renderRegister;

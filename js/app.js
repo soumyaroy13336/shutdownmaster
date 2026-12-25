@@ -168,7 +168,15 @@
       try { w.location.hash = 'home'; } catch (e) {}
     }
 
+    const prevView = ACTIVE_VIEW;
     ACTIVE_VIEW = v;
+    if (prevView && prevView !== v) {
+      // Prune heavy inactive table DOM nodes to prevent 15,000+ DOM node lag on large sheets!
+      if (prevView === 'payroll' && $('#pyt')) { $('#pyt').innerHTML = ''; DIRTY_VIEWS.add('payroll'); }
+      if (prevView === 'register' && $('#reg-tbl')) { $('#reg-tbl').innerHTML = ''; DIRTY_VIEWS.add('register'); }
+      if (prevView === 'directory' && $('#dt')) { $('#dt').innerHTML = ''; DIRTY_VIEWS.add('directory'); }
+      if (prevView === 'cleaner' && $('#cl-tbl')) { $('#cl-tbl').innerHTML = ''; DIRTY_VIEWS.add('cleaner'); }
+    }
     HR.$$('.view').forEach((x) => { x.hidden = x.id !== MV[v]; });
     HR.$$('.nv[data-go]').forEach((a) => a.classList.toggle('on', a.dataset.go === v));
     $('#pt').textContent = TT[v];

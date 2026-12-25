@@ -1731,11 +1731,13 @@
 
     HR.say('#ac-msg', `Reading ${files.length} Excel file(s)...`, 0);
     HR.reportUploadStatus?.('ac-file', `Reading ${files.length} Attendance Calendar file(s)...`, '');
+    await new Promise((r) => setTimeout(r, 16)); // let browser paint status before heavy XLSX.read
     const loadedLabels = [];
     const errors = [];
 
     for (const file of files) {
       try {
+        await new Promise((r) => setTimeout(r, 0));
         const buf = await file.arrayBuffer();
         const wb = w.XLSX.read(buf, { type: 'array' });
         // Always try parsing as Form XVI Attendance FIRST so multi-tab workbooks (Attendance + WAGES SHEET)
