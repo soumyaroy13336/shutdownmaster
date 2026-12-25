@@ -1188,17 +1188,17 @@
     delete document.documentElement.dataset.wpTheme;
     try { localStorage.removeItem('theme-studio-v4'); } catch (e) {}
 
-    // Display Typography Preferences
+    // Display Typography Preferences (Poppins default matching Prouple 3D theme)
     const loadDisp = () => {
-      try { return { font: 'inter', size: 13.5, ...(JSON.parse(localStorage.getItem('display-prefs-v1') || '{}')) }; }
-      catch (e) { return { font: 'inter', size: 13.5 }; }
+      try { return { font: 'poppins', size: 13.5, ...(JSON.parse(localStorage.getItem('display-prefs-v1') || '{}')) }; }
+      catch (e) { return { font: 'poppins', size: 13.5 }; }
     };
     const saveDisp = (p) => { try { localStorage.setItem('display-prefs-v1', JSON.stringify(p)); } catch (e) {} };
     let disp = loadDisp();
     applyDisplayPrefs(disp);
 
     $('#disp-font')?.addEventListener('change', (e) => {
-      disp = { ...disp, font: e.target.value || 'inter' };
+      disp = { ...disp, font: e.target.value || 'poppins' };
       saveDisp(disp);
       applyDisplayPrefs(disp);
     });
@@ -1215,7 +1215,7 @@
       });
     });
     $('#disp-reset')?.addEventListener('click', () => {
-      disp = { font: 'inter', size: 13.5 };
+      disp = { font: 'poppins', size: 13.5 };
       saveDisp(disp);
       applyDisplayPrefs(disp);
       HR.toast('Display settings reset', 'ok');
