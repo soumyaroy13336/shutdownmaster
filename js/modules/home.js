@@ -4,7 +4,137 @@
   const HR = w.HR;
   let AN = { hd: [], rows: [] };
 
+  function fmtShortInr(n) {
+    const v = Number(n) || 0;
+    const abs = Math.abs(v);
+    const sign = v < 0 ? '-' : '';
+    if (abs >= 1e7) return `${sign}\u20B9${(abs / 1e7).toFixed(2)}Cr`;
+    if (abs >= 1e5) return `${sign}\u20B9${(abs / 1e5).toFixed(2)}L`;
+    if (abs >= 1e3) return `${sign}\u20B9${(abs / 1e3).toFixed(1)}K`;
+    return `${sign}\u20B9${Math.round(abs)}`;
+  }
+
+  function renderPulse() {
+    const $ = HR.$;
+    const host = $('#hpulse');
+    if (!host) return;
+    const D = HR.D;
+    const bar = (pct, cls) => `<div class="hp-bar"><i class="${cls || ''}" style="width:${Math.max(pct > 0 ? 4 : 0, Math.min(100, pct))}%"></i></div>`;
+
+    // 1. Attendance Calendar summary
+    const attStore = HR.attCalendar?.getStore?.() || null;
+    const mKeys = attStore && attStore.months ? Object.keys(attStore.months).sort() : [];
+    let attWorkers = 0, attMandays = 0, attOt = 0;
+    mKeys.forEach((mk) => {
+      const m = attStore.months[mk];
+      if (!m) return;
+      const list = m.employees || m.records || [];
+      attWorkers = Math.max(attWorkers, m.activeCount || list.length || 0);
+      list.forEach((e) => {
+        const s = e.sum || {};
+        attMandays += Number(s.p ?? s.paid ?? e.present ?? 0) || 0;
+        attOt += Number(s.ot ?? e.ot ?? 0) || 0;
+      });
+    });
+    const attPct = D && D.rows.length ? Math.round((attWorkers / D.rows.length) * 100) : (mKeys.length ? 100 : 0);
+
+    // 2. Rate & Supplier Advance
+    const raMeta = HR.rateAdvance?.getMeta?.() || null;
+    const raHas = !!(raMeta && (raMeta.uniqueEpCount || raMeta.ratedCount || raMeta.advCount));
+    const raPct = D && D.rows.length && raMeta ? Math.round(((raMeta.ratedCount || 0) / D.rows.length) * 100) : (raHas ? 100 : 0);
+
+    // 3. HO Advance (Employee 360)
+    const hoMeta = HR.employee360?.getHoAdvanceMeta?.() || null;
+    const hoHas = !!(hoMeta && hoMeta.rowCount > 0);
+
+    // 4. Workforce Active vs Left (Master)
+    let wfActive = 0, wfLeft = 0;
+    if (D) {
+      D.rows.forEach((r) => { if (HR.isExitedRow(r, D)) wfLeft++; else wfActive++; });
+    }
+    const wfPct = D && D.rows.length ? Math.round((wfActive / D.rows.length) * 100) : 0;
+
+    // 5. Bank & IFSC Check (Master)
+    let bkOk = 0, ifscOk = 0, bkMiss = 0;
+    if (D) {
+      D.rows.forEach((r) => {
+        const ac = D.ba >= 0 ? String(r[D.ba] ?? '').replace(/\D/g, '') : '';
+        const ifc = D.bf >= 0 ? String(r[D.bf] ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
+        const aOk = /^\d{9,18}$/.test(ac);
+        const iOk = /^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifc);
+        if (aOk) bkOk++;
+        if (iOk) ifscOk++;
+        if (!aOk || !iOk) bkMiss++;
+      });
+    }
+    const bkPct = D && D.rows.length ? Math.round((bkOk / D.rows.length) * 100) : 0;
+
+    // 6. Data Health (KYC completeness ring)
+    let kycScore = 0, kycGaps = 0;
+    if (D && D.rows.length) {
+      const cols = [D.fa, D.fu, D.fc, D.ba, D.bf, D.fw].filter((i) => i >= 0);
+      let okCells = 0;
+      const totCells = D.rows.length * Math.max(1, cols.length);
+      D.rows.forEach((r) => {
+        let miss = false;
+        cols.forEach((i) => {
+          const s = String(r[i] ?? '').trim();
+          if (s && s !== '#N/A') okCells++; else miss = true;
+        });
+        if (miss) kycGaps++;
+      });
+      kycScore = Math.round((okCells / totCells) * 100);
+    }
+
+    // 7. Room Rent & 8. Cash Book
+    const proj = HR.project?.getSiteCostSummary?.() || { roomTotal: 0, roomUnpaid: 0, cashReceipts: 0, cashExpenses: 0 };
+    const rooms = HR.project?.getRooms?.() || [];
+    const cash = HR.project?.getCash?.() || [];
+    const rmPaidPct = proj.roomTotal > 0 ? Math.round(((proj.roomTotal - proj.roomUnpaid) / proj.roomTotal) * 100) : 0;
+    const cbNet = (proj.cashReceipts || 0) - (proj.cashExpenses || 0);
+    const cbMax = Math.max(1, proj.cashReceipts || 0, proj.cashExpenses || 0);
+    const cbPct = Math.round(((proj.cashExpenses || 0) / cbMax) * 100);
+
+    const tile = (href, tone, title, val, sub, graphic) =>
+      `<a class="hp-card ${tone}" href="${href}"><div class="hp-hd"><span>${title}</span><i class="hp-dot"></i></div><div class="hp-val">${val}</div><div class="hp-sub">${sub}</div>${graphic}</a>`;
+
+    host.innerHTML =
+      tile('#att-calendar', 't-blue', 'Attendance',
+        mKeys.length ? `${HR.N(attWorkers)}` : '&mdash;',
+        mKeys.length ? `${mKeys.length} mo &middot; ${HR.N(Math.round(attMandays))} d &middot; ${HR.N(Math.round(attOt))}h` : 'Upload sheet',
+        bar(attPct, 'b-blue')) +
+      tile('#att-calendar', 't-mint', 'Rate &amp; Adv',
+        raHas ? fmtShortInr(raMeta.totalAdvance || 0) : '&mdash;',
+        raHas ? `${HR.N(raMeta.ratedCount || 0)} rated${raMeta.duplicateEpCount ? ` &middot; ${raMeta.duplicateEpCount} dup` : ''}` : 'No rate sheet',
+        bar(raPct, 'b-mint')) +
+      tile('#employee360', 't-violet', 'HO Advance',
+        hoHas ? fmtShortInr(hoMeta.totalAmount || 0) : '&mdash;',
+        hoHas ? `${HR.N(hoMeta.rowCount)} rows &middot; ${hoMeta.sheetCount} sh` : 'No HO sheet',
+        bar(hoHas ? 100 : 0, 'b-violet')) +
+      tile('#directory', 't-cyan', 'Workforce',
+        D ? `${wfPct}%` : '&mdash;',
+        D ? `${HR.N(wfActive)} act &middot; ${HR.N(wfLeft)} left` : 'Load Master',
+        `<div class="hp-bar hp-stack"><i class="b-mint" style="width:${wfPct}%"></i><i class="b-amber" style="width:${D ? 100 - wfPct : 0}%"></i></div>`) +
+      tile('#bank', 't-blue', 'Bank &amp; IFSC',
+        D ? `${bkPct}%` : '&mdash;',
+        D ? `${HR.N(bkMiss)} issues &middot; ${HR.N(ifscOk)} IFSC` : 'Load Master',
+        bar(bkPct, bkPct >= 90 ? 'b-mint' : 'b-amber')) +
+      tile('#cleaner', kycScore >= 90 ? 't-mint' : 't-amber', 'Data Health',
+        D ? `${kycScore}%` : '&mdash;',
+        D ? `${HR.N(kycGaps)} gap rows` : 'Scan ready',
+        `<div class="hp-ring-row">${bar(kycScore, kycScore >= 90 ? 'b-mint' : 'b-amber')}<span class="hp-mini-ring" style="background:conic-gradient(${kycScore >= 90 ? '#10b981' : '#f59e0b'} ${kycScore}%, rgba(100,116,160,0.2) 0)"></span></div>`) +
+      tile('#rooms', 't-amber', 'Room Rent',
+        rooms.length ? fmtShortInr(proj.roomTotal) : '&mdash;',
+        rooms.length ? `${rooms.length} rm &middot; due ${fmtShortInr(proj.roomUnpaid)}` : 'No entries',
+        bar(rmPaidPct, 'b-amber')) +
+      tile('#cashbook', cbNet >= 0 ? 't-mint' : 't-amber', 'Cash Book',
+        cash.length ? fmtShortInr(cbNet) : '&mdash;',
+        cash.length ? `In ${fmtShortInr(proj.cashReceipts)} &middot; Out ${fmtShortInr(proj.cashExpenses)}` : 'No entries',
+        bar(cbPct, cbNet >= 0 ? 'b-cyan' : 'b-amber'));
+  }
+
   function renderAnalytics() {
+    renderPulse();
     const D = HR.D;
     const $ = HR.$;
     if (!D) {
@@ -152,7 +282,10 @@
     $('#anp').onclick = () => {
       if (AN.rows.length) HR.xo('#m11', HR.D.base + '_Pending_Gate_Pass.pdf', () => HR.pdf(HR.D.base + ' | Pending Gate Pass', `Employees pending: ${HR.N(AN.rows.length)} | Generated: ${new Date().toLocaleDateString('en-GB')}`, AN.hd, AN.rows));
     };
+    HR.rateAdvance?.onChange?.(renderPulse);
+    HR.employee360?.onSheetsChange?.(renderPulse);
+    renderPulse();
   }
 
-  HR.home = { init: bindHome, render: renderAnalytics };
+  HR.home = { init: bindHome, render: renderAnalytics, renderPulse };
 })(window);
