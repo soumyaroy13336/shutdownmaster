@@ -211,13 +211,14 @@
     };
 
     if (epCompact) {
+      // Strict EP-number primary key: when employee has an EP Number, NEVER fall back to UAN/Mobile/Name!
       collect(idx.byEp.get(epCompact));
       if (epNum && epNum !== epCompact) collect(idx.byEpNum.get(epNum));
+    } else {
+      if (uanDig.length === 12) collect(idx.byUan.get(uanDig));
+      if (mobDig.length === 10) collect(idx.byMob.get(mobDig));
+      if (nmNorm) collect(idx.byName.get(nmNorm));
     }
-    if (uanDig.length === 12) collect(idx.byUan.get(uanDig));
-    if (mobDig.length === 10) collect(idx.byMob.get(mobDig));
-    // Name fallback ONLY picks up rows that had NO EP/UAN/Mobile (never steals another worker's EP row!)
-    if (nmNorm) collect(idx.byName.get(nmNorm));
 
     return {
       total: Math.round(total * 100) / 100,

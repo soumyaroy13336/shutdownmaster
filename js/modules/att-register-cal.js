@@ -258,20 +258,17 @@
     const dojCol = colOf(/date\s*of\s*joining/i, -1);
     const uanCol = colOf(/uan\s*no/i, -1);
     const desigCol = colOf(/designation/i, -1);
-    const rateCol = colOf(/daily\s*rate|wage\s*rate|per\s*day|\brate\b/i, -1);
-    const advCol = colOf(/sup+lier\s*adv|adv(ance)?\s*(amt|amount)|^adv(ance)?$/i, -1);
 
     for (let r = hdrIdx + 1; r < rows.length; r++) {
       const row = rows[r] || [];
       const ep = normEp(row[epCol]);
       if (!ep) continue;
+      // Only enrich metadata; NEVER pull daily rate/advance from embedded WAGES SHEET!
       map.set(ep, {
         sup: supCol >= 0 ? normStr(row[supCol]) : '',
         doj: dojCol >= 0 ? fmtExcelDate(row[dojCol]) : '',
         uan: uanCol >= 0 ? normStr(row[uanCol]) : '',
-        desig: desigCol >= 0 ? normStr(row[desigCol]) : '',
-        rate: rateCol >= 0 ? (HR.rateAdvance?.parseNum?.(row[rateCol]) ?? null) : null,
-        adv: advCol >= 0 ? (HR.rateAdvance?.parseNum?.(row[advCol]) ?? null) : null
+        desig: desigCol >= 0 ? normStr(row[desigCol]) : ''
       });
     }
     return map;
@@ -579,8 +576,9 @@
   }
 
   function getEmpRateAdv(emp) {
-    if (!emp || !HR.rateAdvance) return null;
-    return HR.rateAdvance.resolve(emp.ep, emp.sup, emp.name, { rate: emp.rate, adv: emp.adv });
+    if (!emp || !HR.rateAdvance || !emp.ep) return null;
+    // Strict EP-number primary key match from uploaded Rate Sheet ONLY
+    return HR.rateAdvance.lookup(emp.ep, emp.sup);
   }
 
   function getEmpHoAdv(emp, seenIds) {

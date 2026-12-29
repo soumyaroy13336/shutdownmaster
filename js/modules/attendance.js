@@ -155,7 +155,7 @@
         const epVal = D.fe >= 0 ? (r[D.fe] || '-') : '-';
         const nmVal = D.fn >= 0 ? r[D.fn] : '-';
         const supVal = D.sc >= 0 ? (r[D.sc] || '') : '';
-        const ra = showRA ? HR.rateAdvance.lookup(epVal, supVal, nmVal) : null;
+        const ra = showRA ? HR.rateAdvance.lookup(epVal, supVal) : null;
         const raCells = showRA
           ? `<td class="num">${ra?.rate !== null && ra?.rate !== undefined ? fmtInr(ra.rate) : '&mdash;'}</td><td class="num">${ra?.adv !== null && ra?.adv !== undefined ? `<span class="ra-adv-txt">${fmtInr(ra.adv)}</span>` : '&mdash;'}</td>`
           : '';

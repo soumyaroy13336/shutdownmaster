@@ -218,8 +218,10 @@
     const desig = ix(/desig|trade|role|category/i);
     const supplier = ix(/^sup+lier$|contractor/i, /master|adv|amt|amount/i);
     const masterSupplier = ix(/master\s*sup+lier/i);
-    const rate = ix(/\brate\b|daily\s*rate|wage\s*rate|per\s*day/i, /remark|date|status/i);
-    const adv = ix(/sup+lier\s*adv|adv(ance)?\s*(amt|amount)|^adv(ance)?$/i, /remark|date/i);
+    const rateExcl = /ot|over\s*time|hour|\bhr\b|old|prev|diff|remark|date|status/i;
+    let rate = ix(/daily\s*rate|wage\s*rate|per\s*day|rate\s*\/\s*day/i, rateExcl);
+    if (rate < 0) rate = ix(/\brate\b/i, rateExcl);
+    const adv = ix(/sup+lier\s*adv|adv(ance)?\s*(amt|amount)|^adv(ance)?$/i, /remark|date|ho\s*adv/i);
     const remarks = ix(/remark|note|comment|reason/i);
     return { ep, name, masterName, desig, supplier, masterSupplier, rate, adv, remarks };
   }
@@ -352,19 +354,15 @@
   }
 
   /**
-   * Look up Rate & Supplier Advance for an employee.
-   * Prefers exact EP + Supplier match, then Master Supplier match, then rated entry.
+   * Look up Rate & Supplier Advance strictly by EP Number (Primary Key).
+   * NEVER searches or falls back by employee name.
+   * For duplicate EPs across suppliers, matches supplierHint strictly first.
    */
-  function lookup(ep, supplierHint, nameHint) {
+  function lookup(ep, supplierHint) {
     if (!hasData()) return null;
     const ek = normEp(ep);
-    let bucket = ek ? STORE.byEp[ek] : null;
-
-    // Fallback by unique name match if EP missing or unmatched
-    if (!bucket && nameHint) {
-      const candidates = STORE.byName[normKey(nameHint)] || [];
-      if (candidates.length === 1) bucket = STORE.byEp[candidates[0]];
-    }
+    if (!ek) return null;
+    const bucket = STORE.byEp[ek];
     if (!bucket || !bucket.entries || !bucket.entries.length) return null;
 
     const entries = bucket.entries;
@@ -377,8 +375,6 @@
           || entries.find((e) => supMatches(e.masterSupplier, supplierHint));
       }
       if (!best) best = entries.find((e) => e.masterSupplier && supMatches(e.supplier, e.masterSupplier));
-      if (!best) best = entries.find((e) => e.rate !== null && e.rate > 0);
-      if (!best) best = entries.find((e) => e.adv !== null && e.adv > 0);
       if (!best) best = entries[0];
     }
 
@@ -395,39 +391,11 @@
   }
 
   /**
-   * Unified resolver combining uploaded Rate/Advance sheet + Attendance Excel embedded fallback.
+   * Strict Rate Sheet resolver: ALWAYS reads Rate & Supplier Advance from the
+   * uploaded Rate Sheet matched strictly by EP Number (ignores name & embedded WAGES SHEET).
    */
-  function resolve(ep, supplierHint, nameHint, fallback) {
-    const hit = lookup(ep, supplierHint, nameHint);
-    const fbRate = fallback && fallback.rate !== null && fallback.rate !== undefined && fallback.rate !== '' ? parseNum(fallback.rate) : null;
-    const fbAdv = fallback && fallback.adv !== null && fallback.adv !== undefined && fallback.adv !== '' ? parseNum(fallback.adv) : null;
-
-    if (hit) {
-      return {
-        ...hit,
-        rate: hit.rate !== null ? hit.rate : fbRate,
-        adv: hit.adv !== null ? hit.adv : fbAdv
-      };
-    }
-    if (fbRate !== null || fbAdv !== null) {
-      return {
-        ep: normStr(ep),
-        epKey: normEp(ep),
-        name: normStr(nameHint),
-        supplier: normStr(supplierHint),
-        masterSupplier: '',
-        rate: fbRate,
-        rateNote: '',
-        adv: fbAdv,
-        remarks: '',
-        isDuplicate: false,
-        entryCount: 1,
-        entries: [],
-        totalAdvAll: fbAdv || 0,
-        source: 'wages'
-      };
-    }
-    return null;
+  function resolve(ep, supplierHint) {
+    return lookup(ep, supplierHint);
   }
 
   function buildDupTooltip(info) {
@@ -530,7 +498,7 @@
     const body = $('#ra-dup-body');
     if (title) title.textContent = `${empName || info.name || 'Employee'} — Rate & Advance Details`;
     if (sub) {
-      sub.textContent = `EP: ${ep || info.ep || '-'} · ${entries.length} entr${entries.length === 1 ? 'y' : 'ies'} from "${STORE.fileName || 'Embedded Wages Sheet'}"`;
+      sub.textContent = `EP: ${ep || info.ep || '-'} · ${entries.length} entr${entries.length === 1 ? 'y' : 'ies'} from "${STORE.fileName || 'Rate Sheet'}" (strict EP match)`;
     }
     if (body) {
       body.innerHTML = `

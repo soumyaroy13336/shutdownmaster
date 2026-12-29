@@ -207,20 +207,17 @@
     const dojCol = colOf(/date\s*of\s*joining/i, -1);
     const uanCol = colOf(/uan\s*no/i, -1);
     const desigCol = colOf(/designation/i, -1);
-    const rateCol = colOf(/daily\s*rate|wage\s*rate|per\s*day|\brate\b/i, -1);
-    const advCol = colOf(/sup+lier\s*adv|adv(ance)?\s*(amt|amount)|^adv(ance)?$/i, -1);
 
     for (let r = hdrIdx + 1; r < rows.length; r++) {
       const row = rows[r] || [];
       const ep = normEp(row[epCol]);
       if (!ep) continue;
+      // Only enrich metadata from Attendance workbook; NEVER pull daily rate/advance from here!
       map.set(ep, {
         sup: supCol >= 0 ? normStr(row[supCol]) : '',
         doj: dojCol >= 0 ? fmtExcelDate(row[dojCol]) : '',
         uan: uanCol >= 0 ? normStr(row[uanCol]) : '',
-        desig: desigCol >= 0 ? normStr(row[desigCol]) : '',
-        rate: rateCol >= 0 ? (HR.rateAdvance?.parseNum?.(row[rateCol]) ?? null) : null,
-        adv: advCol >= 0 ? (HR.rateAdvance?.parseNum?.(row[advCol]) ?? null) : null
+        desig: desigCol >= 0 ? normStr(row[desigCol]) : ''
       });
     }
     return map;
@@ -405,8 +402,8 @@
         doj,
         mob: info.mobileCol >= 0 ? normStr(row[info.mobileCol]) : '',
         rem: info.remarkCol >= 0 ? normStr(row[info.remarkCol]) : '',
-        rate: wExtra?.rate ?? null,
-        adv: wExtra?.adv ?? null,
+        rate: null,
+        adv: null,
         days,
         ot: otDays,
         f: foodingOnly,
@@ -445,8 +442,10 @@
     const map = new Map();
     for (const mk of monthKeys) {
       const m = STORE.months[mk];
-      for (const emp of m.employees || []) {
-        const key = emp.ep || `NAME:${emp.name.toUpperCase()}`;
+      const emps = m.employees || [];
+      for (let ei = 0; ei < emps.length; ei++) {
+        const emp = emps[ei];
+        const key = normEp(emp.ep) || `__NOEP_${mk}_${ei}`;
         if (!map.has(key)) {
           map.set(key, {
             key,
@@ -617,8 +616,9 @@
   }
 
   function getEmpRateAdv(emp) {
-    if (!emp || !HR.rateAdvance) return null;
-    return HR.rateAdvance.resolve(emp.ep, emp.sup, emp.name, { rate: emp.rate, adv: emp.adv });
+    if (!emp || !HR.rateAdvance || !emp.ep) return null;
+    // Strict EP-number primary key match from uploaded Rate Sheet ONLY (no name fallback, no embedded WAGES SHEET fallback)
+    return HR.rateAdvance.lookup(emp.ep, emp.sup);
   }
 
   function getEmpHoAdv(emp, seenIds) {
@@ -1313,8 +1313,8 @@
         const hasMoneySum = !!HR.rateAdvance?.hasData?.() || !!HR.employee360?.hasHoAdvanceData?.();
         const sumMap = new Map();
         datasets.forEach(({ mk, rows }) => {
-          rows.forEach((emp) => {
-            const key = emp.ep || `NAME:${(emp.name || '').toUpperCase()}`;
+          rows.forEach((emp, ri) => {
+            const key = normEp(emp.ep) || `__NOEP_${mk}_${ri}`;
             if (!sumMap.has(key)) {
               sumMap.set(key, {
                 ep: emp.ep || '',
