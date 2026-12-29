@@ -1340,6 +1340,21 @@
           });
         });
         const sumList = Array.from(sumMap.values()).sort((a, b) => a.sup.localeCompare(b.sup) || a.name.localeCompare(b.name));
+        // Build strict EP-number-only Bank details lookup from Master Sheet (HR.D)
+        const masterBankMap = new Map();
+        if (HR.D && HR.D.fe >= 0 && Array.isArray(HR.D.rows)) {
+          const md = HR.D;
+          for (let ri = 0; ri < md.rows.length; ri++) {
+            const mr = md.rows[ri];
+            const mep = normEp(mr[md.fe]);
+            if (!mep || masterBankMap.has(mep)) continue;
+            masterBankMap.set(mep, {
+              ac: md.ba >= 0 ? normStr(mr[md.ba]) : '',
+              ifsc: md.bf >= 0 ? normStr(mr[md.bf]).toUpperCase() : '',
+              bank: md.bn >= 0 ? normStr(mr[md.bn]) : ''
+            });
+          }
+        }
         const ws = wb.addWorksheet(uniqueSheetName('Total Summary', used), {
           views: [{ state: 'frozen', xSplit: 4, ySplit: 3 }]
         });
@@ -1349,7 +1364,15 @@
           hd.push(`${sm} P`, `${sm} OT`, `${sm} Food(d)`);
         });
         hd.push('Total Present', 'Total Paid', 'Total OT Hrs', 'Total Fooding (Days)');
-        if (hasMoneySum) hd.push('OT Days (÷12)', 'Daily Rate', 'OT Rate/hr', 'Basic Amt', 'OT Amt', 'Gross Amt', 'PF (12%)', 'PT', 'Supplier Adv', 'HO Adv', 'Net Payable');
+        let netColIdx = -1;
+        if (hasMoneySum) {
+          hd.push('OT Days (÷12)', 'Daily Rate', 'OT Rate/hr', 'Basic Amt', 'OT Amt', 'Gross Amt', 'PF (12%)', 'PT', 'Supplier Adv', 'HO Adv', 'Net Payable');
+          netColIdx = hd.length;
+        }
+        const acColIdx = hd.length + 1;
+        const ifscColIdx = hd.length + 2;
+        const bankColIdx = hd.length + 3;
+        hd.push('A/c No.', 'IFSC', 'Bank name');
         ws.addRow([`Combined Attendance Summary   |   Supplier: ${supTitle}`]);
         ws.mergeCells(1, 1, 1, hd.length);
         const tc = ws.getCell(1, 1);
@@ -1357,7 +1380,7 @@
         tc.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F3A5F' } };
         tc.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
         ws.getRow(1).height = 28;
-        ws.addRow([`Months: ${datasets.map((d) => `${d.m.monthName} ${d.m.year}`).join(', ')}   |   Employees: ${sumList.length}   |   12 hrs OT = 1 Present   |   PF 12% (cap ₹25k/mo) · PT ₹200 (Gross ≥ ₹12k/mo)   |   Fooding: Days only   |   Generated: ${new Date().toLocaleDateString('en-GB')}`]);
+        ws.addRow([`Months: ${datasets.map((d) => `${d.m.monthName} ${d.m.year}`).join(', ')}   |   Employees: ${sumList.length}   |   12 hrs OT = 1 Present   |   PF 12% (cap ₹25k/mo) · PT ₹200 (Gross ≥ ₹12k/mo)   |   Fooding: Days only   |   Bank details: Master Sheet (EP match)   |   Generated: ${new Date().toLocaleDateString('en-GB')}`]);
         ws.mergeCells(2, 1, 2, hd.length);
         ws.getCell(2, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
         ws.getCell(2, 1).font = { italic: true, size: 9.5, color: { argb: 'FF334155' } };
@@ -1407,13 +1430,16 @@
               (est.hasRate || est.totalDed > 0) ? est.netAmt : ''
             );
           }
+          const bInfo = en.ep ? masterBankMap.get(normEp(en.ep)) : null;
+          vals.push(bInfo?.ac || '', bInfo?.ifsc || '', bInfo?.bank || '');
           const r = ws.addRow(vals);
           r.height = 19;
           for (let c = 1; c <= hd.length; c++) {
             const cell = r.getCell(c);
             cell.border = allBorder;
-            cell.font = { size: 9.5, bold: c === 4 || (hasMoneySum && c === hd.length) };
-            cell.alignment = { vertical: 'middle', horizontal: c === 4 || c === 5 || c === 6 ? 'left' : 'center' };
+            cell.font = { size: 9.5, bold: c === 4 || c === netColIdx };
+            cell.alignment = { vertical: 'middle', horizontal: (c === 4 || c === 5 || c === 6 || c === bankColIdx) ? 'left' : 'center' };
+            if (c === acColIdx && vals[c - 1]) cell.numFmt = '@';
           }
         });
 
@@ -1437,6 +1463,7 @@
         if (hasMoneySum) {
           totVals.push(Math.round(sumOtDays * 100) / 100, '', '', sumBasic, sumOtAmt, sumGross, sumPf, sumPt, sumAdv, sumHoAdv, sumNet);
         }
+        totVals.push('', '', '');
         const tr = ws.addRow(totVals);
         tr.height = 22;
         for (let c = 1; c <= hd.length; c++) {
@@ -1449,6 +1476,9 @@
 
         [5, 15, 14, 26, 20, 18, 13].forEach((wd, i) => { ws.getColumn(i + 1).width = wd; });
         for (let c = 8; c <= hd.length; c++) ws.getColumn(c).width = 11.5;
+        ws.getColumn(acColIdx).width = 21;
+        ws.getColumn(ifscColIdx).width = 15;
+        ws.getColumn(bankColIdx).width = 26;
         ws.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3 + sumList.length, column: hd.length } };
         ws.pageSetup = { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '1:3' };
       }
