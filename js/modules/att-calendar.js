@@ -243,7 +243,7 @@
     };
 
     const epCol = colOf(/ep\s*number/i, 1);
-    const uanCol = colOf(/uan\s*no/i, 2);
+    const uanCol = colOf(/\buan\b/i, -1);
     const workmanNameCol = colOf(/name\s*of\s*workman/i, -1);
     const fullNameCol = colOf(/employee.*full\s*name|employee.*name/i, 3);
     const nameCol = workmanNameCol >= 0 ? workmanNameCol : fullNameCol;
@@ -363,12 +363,15 @@
         return isNaN(n) ? 0 : n;
       };
 
-      // Enrich missing fields (like SD Supplier in the new format) from WAGES SHEET tab
+      // Enrich metadata from Master Sheet (#1 priority) when available; Attendance/Wages Sheet only fills blanks
       const wExtra = ep ? wagesLookup.get(ep) : null;
-      const sup = (info.supCol >= 0 ? normStr(row[info.supCol]) : '') || wExtra?.sup || '';
-      const uan = normStr(row[info.uanCol]) || wExtra?.uan || '';
-      const desig = normStr(row[info.desigCol]) || wExtra?.desig || '';
-      const doj = (info.dojCol >= 0 ? fmtExcelDate(row[info.dojCol]) : '') || wExtra?.doj || '';
+      const mRec = (ep && HR.getMasterByEp) ? HR.getMasterByEp(ep) : null;
+      const sup = mRec?.sup || (info.supCol >= 0 ? normStr(row[info.supCol]) : '') || wExtra?.sup || '';
+      const uan = mRec?.uan || (info.uanCol >= 0 ? normStr(row[info.uanCol]) : '') || wExtra?.uan || '';
+      const desig = mRec?.desig || (info.desigCol >= 0 ? normStr(row[info.desigCol]) : '') || wExtra?.desig || '';
+      const doj = mRec?.doj || (info.dojCol >= 0 ? fmtExcelDate(row[info.dojCol]) : '') || wExtra?.doj || '';
+      const mob = mRec?.mob || (info.mobileCol >= 0 ? normStr(row[info.mobileCol]) : '');
+      const nameFinal = mRec?.name || name;
 
       // Compute summary directly from daily marks as fallback when Excel formula cache is 0/broken
       const calc = { p: 0, wo: 0, ph: 0, lv: 0, ab: 0, nh: 0 };
@@ -396,11 +399,11 @@
       const rec = {
         ep,
         uan,
-        name,
+        name: nameFinal,
         desig,
         sup,
         doj,
-        mob: info.mobileCol >= 0 ? normStr(row[info.mobileCol]) : '',
+        mob,
         rem: info.remarkCol >= 0 ? normStr(row[info.remarkCol]) : '',
         rate: null,
         adv: null,
@@ -433,7 +436,8 @@
 
   function buildUnifiedIndex() {
     const monthKeys = Object.keys(STORE.months).sort();
-    const sig = monthKeys.map((mk) => {
+    const mSig = HR.D ? `${HR.D.fingerprint || ''}:${HR.D.rows?.length || 0}` : 'noD';
+    const sig = mSig + '||' + monthKeys.map((mk) => {
       const m = STORE.months[mk];
       return `${mk}:${m.uploadedAt || ''}:${m.employees?.length || 0}`;
     }).join('|');
@@ -444,7 +448,9 @@
       const m = STORE.months[mk];
       const emps = m.employees || [];
       for (let ei = 0; ei < emps.length; ei++) {
-        const emp = emps[ei];
+        const rawEmp = emps[ei];
+        // ALWAYS prefer Master Sheet (#1 source of truth) keyed strictly by EP Number
+        const emp = HR.enrichWithMaster ? HR.enrichWithMaster(rawEmp) : rawEmp;
         const key = normEp(emp.ep) || `__NOEP_${mk}_${ei}`;
         if (!map.has(key)) {
           map.set(key, {
@@ -578,12 +584,14 @@
   }
 
   function getMonthExportRows(monthData) {
-    const list = (monthData?.employees || []).filter((emp) => {
-      if (SELECTED_SUP !== '__ALL__' && supKeyOf(emp.sup) !== SELECTED_SUP) return false;
-      if (EXPORT_ACTIVE_ONLY && !hasActivity(emp)) return false;
-      if (!matchesActiveFilter(emp)) return false;
-      return true;
-    });
+    const list = (monthData?.employees || [])
+      .map((raw) => (HR.enrichWithMaster ? HR.enrichWithMaster(raw) : raw))
+      .filter((emp) => {
+        if (SELECTED_SUP !== '__ALL__' && supKeyOf(emp.sup) !== SELECTED_SUP) return false;
+        if (EXPORT_ACTIVE_ONLY && !hasActivity(emp)) return false;
+        if (!matchesActiveFilter(emp)) return false;
+        return true;
+      });
     return list.slice().sort((a, b) => {
       const sa = supKeyOf(a.sup);
       const sb = supKeyOf(b.sup);
@@ -1239,6 +1247,7 @@
             } else if (c <= fixedLeft.length) {
               cell.alignment = { vertical: 'middle', horizontal: c === 2 || c === 3 || c === 7 || c === 8 ? 'center' : 'left' };
               if (c === 4) cell.font = { bold: true, size: 9.5, color: { argb: 'FF0F172A' } };
+              if ((c === 3 || c === 8) && vals[c - 1]) cell.numFmt = '@';
             } else if (c <= fixedLeft.length + m.daysInMonth) {
               const d = c - fixedLeft.length;
               const code = emp.days?.[d] || '';
@@ -1497,7 +1506,7 @@
             cell.border = allBorder;
             cell.font = { size: 9.5, bold: c === 4 || c === netColIdx };
             cell.alignment = { vertical: 'middle', horizontal: (c === 4 || c === 5 || c === 6 || c === bankColIdx || c === bankRemColIdx) ? 'left' : 'center', wrapText: c === bankRemColIdx };
-            if (c === acColIdx && vals[c - 1]) cell.numFmt = '@';
+            if ((c === 3 || c === 7 || c === acColIdx) && vals[c - 1]) cell.numFmt = '@';
             if (c === bankRemColIdx) {
               if (bInfo.status === 'ok') {
                 cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDCFCE7' } };

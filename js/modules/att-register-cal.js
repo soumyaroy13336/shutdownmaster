@@ -446,17 +446,18 @@
       }
 
       const wExtra = ep ? wagesLookup.get(ep) : null;
+      const mRec = (ep && HR.getMasterByEp) ? HR.getMasterByEp(ep) : null;
       const rec = {
         ep,
-        uan: (info.uanCol >= 0 ? normStr(row[info.uanCol]) : '') || wExtra?.uan || '',
-        name,
-        desig: (info.desigCol >= 0 ? normStr(row[info.desigCol]) : '') || wExtra?.desig || '',
-        sup: (info.supCol >= 0 ? normStr(row[info.supCol]) : '') || wExtra?.sup || '',
-        doj: (info.dojCol >= 0 ? fmtExcelDate(row[info.dojCol]) : '') || wExtra?.doj || '',
-        mob: info.mobileCol >= 0 ? normStr(row[info.mobileCol]) : '',
+        uan: mRec?.uan || (info.uanCol >= 0 ? normStr(row[info.uanCol]) : '') || wExtra?.uan || '',
+        name: mRec?.name || name,
+        desig: mRec?.desig || (info.desigCol >= 0 ? normStr(row[info.desigCol]) : '') || wExtra?.desig || '',
+        sup: mRec?.sup || (info.supCol >= 0 ? normStr(row[info.supCol]) : '') || wExtra?.sup || '',
+        doj: mRec?.doj || (info.dojCol >= 0 ? fmtExcelDate(row[info.dojCol]) : '') || wExtra?.doj || '',
+        mob: mRec?.mob || (info.mobileCol >= 0 ? normStr(row[info.mobileCol]) : ''),
         rem: info.remarkCol >= 0 ? normStr(row[info.remarkCol]) : '',
-        rate: wExtra?.rate ?? null,
-        adv: wExtra?.adv ?? null,
+        rate: null,
+        adv: null,
         excelRow,
         otExcelRow,
         dayStartCol: info.dayStart,
@@ -514,7 +515,8 @@
 
   function buildUnifiedIndex() {
     const monthKeys = Object.keys(STORE.months).sort();
-    const sig = monthKeys.map((mk) => {
+    const mSig = HR.D ? `${HR.D.fingerprint || ''}:${HR.D.rows?.length || 0}` : 'noD';
+    const sig = mSig + '||' + monthKeys.map((mk) => {
       const m = STORE.months[mk];
       return `${mk}:${m.uploadedAt || ''}:${m.employees?.length || 0}:${getMonthEditCount(m)}`;
     }).join('|') + `|totEd:${getTotalEditCount()}`;
@@ -523,7 +525,8 @@
     const map = new Map();
     for (const mk of monthKeys) {
       const m = STORE.months[mk];
-      for (const emp of m.employees || []) {
+      for (const rawEmp of m.employees || []) {
+        const emp = HR.enrichWithMaster ? HR.enrichWithMaster(rawEmp) : rawEmp;
         const key = empKeyOf(emp);
         if (!map.has(key)) {
           map.set(key, {

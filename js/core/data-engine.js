@@ -135,6 +135,7 @@
       ...cols
     };
     D._bi = null;
+    D._epMap = null;
     D.cs = null;
     D.ct = null;
     HR.D = D;
@@ -155,6 +156,7 @@
     const D = HR.D;
     if (!D) return;
     D._bi = null;
+    D._epMap = null;
     HR.G = new Map();
     const list = activeOnly ? D.rows.filter((r) => !HR.isExitedRow(r, D)) : D.rows;
     list.forEach((r) => {
@@ -163,6 +165,91 @@
       HR.G.get(k).push(r);
     });
     HR.selS = new Set(HR.G.keys());
+  };
+
+  /**
+   * Centralized Master Sheet (#1 Priority Source of Truth) lookup strictly by EP Number.
+   * Cached O(1) Map on HR.D._epMap, invalidated automatically whenever HR.D changes.
+   */
+  HR.normEpKey = function (v) {
+    return String(v ?? '').replace(/\s+/g, ' ').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  };
+
+  HR.getMasterMap = function () {
+    const D = HR.D;
+    if (!D || !Array.isArray(D.rows) || D.fe < 0) return null;
+    if (D._epMap) return D._epMap;
+    const map = new Map();
+    const cell = (r, i) => (i >= 0 ? String(r[i] ?? '').replace(/\s+/g, ' ').trim() : '');
+    const fmtDate = (v) => {
+      if (v === null || v === undefined || v === '') return '';
+      if (v instanceof Date && !isNaN(v.getTime())) {
+        const p = (n) => String(n).padStart(2, '0');
+        return `${p(v.getUTCDate())}-${p(v.getUTCMonth() + 1)}-${v.getUTCFullYear()}`;
+      }
+      if (typeof v === 'number' && v > 20000 && v < 80000) {
+        const d = HR.parseDateSmart ? HR.parseDateSmart(v) : null;
+        if (d && !isNaN(d.getTime())) {
+          const p = (n) => String(n).padStart(2, '0');
+          return `${p(d.getDate())}-${p(d.getMonth() + 1)}-${d.getFullYear()}`;
+        }
+      }
+      return String(v).replace(/\s+/g, ' ').trim();
+    };
+    for (let i = 0; i < D.rows.length; i++) {
+      const r = D.rows[i];
+      if (!r) continue;
+      const epRaw = cell(r, D.fe);
+      const ek = HR.normEpKey(epRaw);
+      if (!ek || map.has(ek)) continue;
+      map.set(ek, {
+        ep: epRaw,
+        uan: cell(r, D.fu),
+        name: cell(r, D.fn),
+        desig: cell(r, D.tc),
+        sup: cell(r, D.sc),
+        doj: D.fo >= 0 ? fmtDate(r[D.fo]) : '',
+        mob: cell(r, D.fc),
+        ac: cell(r, D.ba),
+        ifsc: cell(r, D.bf).toUpperCase(),
+        bank: cell(r, D.bn),
+        bp: cell(r, D.bp),
+        wo: cell(r, D.fw),
+        gp: cell(r, D.fg_st),
+        aadhaar: cell(r, D.fa),
+        remarks: cell(r, D.fr)
+      });
+    }
+    D._epMap = map;
+    return map;
+  };
+
+  HR.getMasterByEp = function (ep) {
+    const map = HR.getMasterMap();
+    if (!map) return null;
+    const ek = HR.normEpKey(ep);
+    return ek ? (map.get(ek) || null) : null;
+  };
+
+  /**
+   * Enrich any employee record so MASTER SHEET (HR.D) is ALWAYS #1 Priority
+   * for identity & metadata (Name, UAN, Designation, Supplier, DOJ, Mobile, Bank).
+   * Secondary sheet values are used ONLY if Master Sheet is missing or that field is blank.
+   */
+  HR.enrichWithMaster = function (emp) {
+    if (!emp) return emp;
+    const m = HR.getMasterByEp(emp.ep);
+    if (!m) return emp;
+    return {
+      ...emp,
+      uan: m.uan || emp.uan || '',
+      name: m.name || emp.name || '',
+      desig: m.desig || emp.desig || '',
+      sup: m.sup || emp.sup || '',
+      doj: m.doj || emp.doj || '',
+      mob: m.mob || emp.mob || '',
+      inMaster: true
+    };
   };
 
   HR.getActiveWorkOrders = function () {
